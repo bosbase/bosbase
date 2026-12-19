@@ -240,6 +240,9 @@ A project is a vault. Every note has a unique relative path, eg. `projects/bosba
 | `note_daily` | Daily note `daily/YYYY-MM-DD.md`; `append` adds a timestamped entry |
 | `note_tags` | Tag counts |
 | `note_history` / `note_restore` | List versions or view one / restore a version |
+| `note_import` | Bulk import up to 200 notes (16MB) per call, eg. a whole Obsidian vault: keep the relative paths, skip `.obsidian` and non markdown files. Links resolve whatever the order, re-importing is safe (`unchanged`), `onConflict: skip` keeps existing notes, and a failing note never aborts the batch |
+
+To migrate an Obsidian vault, the agent reads the `.md` files of the vault folder, sends them to `note_import` in batches of ~100 notes with the same `project`, then runs `note_graph` (orphans, hubs) and `knowledge_suggest_links` with `apply: true` to connect related notes. Everything is stored in the caller's own private vault; the same operations are available over HTTP under `/api/notes` (see the API reference).
 
 Example:
 

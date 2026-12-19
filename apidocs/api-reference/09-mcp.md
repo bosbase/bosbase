@@ -214,6 +214,7 @@ A project is a vault; every note has a unique vault relative path such as `proje
 | `note_backlinks` | Linking notes + unlinked mentions of the title/aliases. | `path` or `id`, `includeUnlinked` (default true) |
 | `note_daily` | Daily note `daily/YYYY-MM-DD.md` (created on demand), optional `- HH:MM text` entry. | `date`, `folder`, `append` |
 | `note_tags` | Tags with usage counts. | `project`, `includeShared` |
+| `note_import` | Bulk import notes (max 200 notes / 16MB per call), eg. an Obsidian vault. Returns a status per note: `created`, `updated`, `unchanged`, `skipped` or `failed`. | `notes[{path*, content*, title, tags, metadata}]*`, `project`, `onConflict` (`overwrite` default, `skip`) |
 | `note_history` | List versions or return one version's content. | `path` or `id`, `version` |
 | `note_restore` | Restore a version (the current content becomes a new version). | `path` or `id`, `version`* |
 

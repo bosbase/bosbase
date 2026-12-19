@@ -799,6 +799,12 @@ func memorySpaceMemberRemove(e *core.RequestEvent) error {
 
 func memorySpaceCall(e *core.RequestEvent, handler func(*core.RequestEvent, json.RawMessage) (any, error), args map[string]any) (any, error) {
 	args["space"] = e.Request.PathValue("space")
+	return mcpHTTPCall(e, handler, args)
+}
+
+// mcpHTTPCall runs an MCP tool handler from an HTTP route and maps the tool
+// errors to HTTP API errors.
+func mcpHTTPCall(e *core.RequestEvent, handler func(*core.RequestEvent, json.RawMessage) (any, error), args map[string]any) (any, error) {
 	raw, _ := json.Marshal(args)
 	normalized, err := mcpNormalizeArgs(raw)
 	if err != nil {

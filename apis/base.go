@@ -61,6 +61,8 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	bindLLMRelayApi(app, apiGroup)
 	bindEmbeddingApi(app, apiGroup)
 	bindMemorySpacesApi(app, apiGroup)
+	bindNotesApi(app, apiGroup)
+	bindS3Api(app, apiGroup)
 	bindChatApi(app, apiGroup)
 	bindDiagnosticsApi(app, apiGroup)
 	bindPubSubApi(app, apiGroup)

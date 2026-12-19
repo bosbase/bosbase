@@ -238,28 +238,28 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		if envVal := cast.ToInt(os.Getenv("PB_DATA_MAX_OPEN_CONNS")); envVal > 0 {
 			app.config.DataMaxOpenConns = envVal
 		} else {
-			app.config.DataMaxOpenConns = clampInt(effectiveCPUs*30, 8, 512)
+			app.config.DataMaxOpenConns = lowMemoryCap(clampInt(effectiveCPUs*30, 8, 512), 20)
 		}
 	}
 	if app.config.DataMaxIdleConns <= 0 {
 		if envVal := cast.ToInt(os.Getenv("PB_DATA_MAX_IDLE_CONNS")); envVal > 0 {
 			app.config.DataMaxIdleConns = envVal
 		} else {
-			app.config.DataMaxIdleConns = clampInt(effectiveCPUs*4-1, 2, 64)
+			app.config.DataMaxIdleConns = lowMemoryCap(clampInt(effectiveCPUs*4-1, 2, 64), 4)
 		}
 	}
 	if app.config.AuxMaxOpenConns <= 0 {
 		if envVal := cast.ToInt(os.Getenv("PB_AUX_MAX_OPEN_CONNS")); envVal > 0 {
 			app.config.AuxMaxOpenConns = envVal
 		} else {
-			app.config.AuxMaxOpenConns = clampInt(effectiveCPUs*5, 4, 128)
+			app.config.AuxMaxOpenConns = lowMemoryCap(clampInt(effectiveCPUs*5, 4, 128), 8)
 		}
 	}
 	if app.config.AuxMaxIdleConns <= 0 {
 		if envVal := cast.ToInt(os.Getenv("PB_AUX_MAX_IDLE_CONNS")); envVal > 0 {
 			app.config.AuxMaxIdleConns = envVal
 		} else {
-			app.config.AuxMaxIdleConns = clampInt(effectiveCPUs-1, 1, 32)
+			app.config.AuxMaxIdleConns = lowMemoryCap(clampInt(effectiveCPUs-1, 1, 32), 2)
 		}
 	}
 	if app.config.QueryTimeout <= 0 {
@@ -1733,4 +1733,13 @@ func (app *BaseApp) initLogger() error {
 	})
 
 	return nil
+}
+
+// lowMemoryCap lowers the default size of a connection pool on the machines with 1GB
+// of memory or less (every open connection costs memory here and in the database server).
+func lowMemoryCap(value, lowMemoryMax int) int {
+	if IsLowMemory() && value > lowMemoryMax {
+		return lowMemoryMax
+	}
+	return value
 }

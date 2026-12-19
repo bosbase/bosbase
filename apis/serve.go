@@ -61,6 +61,9 @@ func Serve(app core.App, config ServeConfig) error {
 		config.AllowedOrigins = []string{"*"}
 	}
 
+	// keep the Go heap inside the memory available to the process (container limit or RAM)
+	core.ApplyMemoryTuning(app.Logger())
+
 	// ensure that the latest migrations are applied before starting the server
 	err := app.RunAllMigrations()
 	if err != nil {

@@ -3,9 +3,11 @@ package cmd
 import (
 	"errors"
 	"net/http"
+	"os"
 
 	"github.com/bosbase/bosbase-enterprise/apis"
 	"github.com/bosbase/bosbase-enterprise/core"
+	"github.com/bosbase/bosbase-enterprise/s3gateway"
 	"github.com/spf13/cobra"
 )
 
@@ -15,6 +17,7 @@ func NewServeCommand(app core.App, showStartBanner bool) *cobra.Command {
 	var allowedOrigins []string
 	var httpAddr string
 	var httpsAddr string
+	var s3 s3gateway.Config
 
 	command := &cobra.Command{
 		Use:          "serve [domain(s)]",
@@ -35,6 +38,14 @@ func NewServeCommand(app core.App, showStartBanner bool) *cobra.Command {
 					httpAddr = "127.0.0.1:8090"
 				}
 			}
+
+			if s3.Addr == "" {
+				s3.Addr = os.Getenv("S3_ADDR")
+			}
+			if s3.PublicEndpoint == "" {
+				s3.PublicEndpoint = os.Getenv("S3_PUBLIC_ENDPOINT")
+			}
+			s3gateway.Register(app, s3gateway.NewStore(app), s3)
 
 			err := apis.Serve(app, apis.ServeConfig{
 				HttpAddr:           httpAddr,
@@ -72,6 +83,34 @@ func NewServeCommand(app core.App, showStartBanner bool) *cobra.Command {
 		"",
 		"TCP address to listen for the HTTPS server\n(if domain args are specified - default to 0.0.0.0:443, otherwise - default to empty string, aka. no TLS)\nThe incoming HTTP traffic also will be auto redirected to the HTTPS version",
 	)
+
+	command.PersistentFlags().StringVar(
+		&s3.Addr,
+		"s3",
+		"",
+		"TCP address of the built-in S3 server, eg. :9000\n(enabled by default on 127.0.0.1:9000, use \"off\" to disable it, can also be set with the S3_ADDR env variable)",
+	)
+
+	command.PersistentFlags().StringVar(
+		&s3.PublicEndpoint,
+		"s3-endpoint",
+		"",
+		"Public URL of the S3 server used in the presigned URLs and the built-in storage provider, eg. https://s3.example.com\n(can also be set with the S3_PUBLIC_ENDPOINT env variable)",
+	)
+
+	command.PersistentFlags().StringVar(
+		&s3.Dir,
+		"s3-dir",
+		"",
+		"Directory of the S3 buckets and objects (default to <data dir>/s3)",
+	)
+
+	command.PersistentFlags().StringVar(&s3.Region, "s3-region", "", "Region reported by the S3 server (default to us-east-1)")
+	command.PersistentFlags().StringVar(&s3.CertFile, "s3-cert", "", "TLS certificate file of the S3 server")
+	command.PersistentFlags().StringVar(&s3.KeyFile, "s3-key", "", "TLS private key file of the S3 server")
+	command.PersistentFlags().StringVar(&s3.VirtualDomain, "s3-domain", "", "Domain enabling the virtual-hosted style requests (bucket.<domain>)")
+	command.PersistentFlags().BoolVar(&s3.Sidecar, "s3-sidecar", false, "Keep the S3 object metadata in a sidecar directory instead of the extended attributes (automatic when the filesystem has no xattr support)")
+	command.PersistentFlags().BoolVar(&s3.Fsync, "s3-fsync", false, "Flush the uploaded objects to the disk before acknowledging them")
 
 	return command
 }

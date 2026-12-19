@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"dbx"
 	"github.com/bosbase/bosbase-enterprise/core"
@@ -32,6 +34,10 @@ const (
 
 	storageDefaultMaxUploadMB = 512
 	storageRequestTimeout     = 10 * time.Minute
+
+	// objects up to these sizes can be read inline (GET /objects/{id}/content)
+	storageDefaultInlineBytes = 1 << 20
+	storageMaxInlineBytes     = 8 << 20
 	storageDownloadURLExpiry  = time.Hour
 
 	storageMaxURLExpirySeconds = 7 * 24 * 3600
@@ -55,6 +61,8 @@ func bindStorageApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.GET("/objects/{id}", storageObjectView)
 	sub.POST("/objects/{id}/complete", storageObjectComplete)
 	sub.GET("/objects/{id}/download", storageObjectDownload)
+	sub.GET("/objects/{id}/content", storageObjectContent)
+	sub.PUT("/objects/{id}", storageObjectUpdate).Bind(BodyLimit(storageMaxUploadBytes()))
 	sub.DELETE("/objects/{id}", storageObjectDelete)
 }
 
@@ -668,21 +676,43 @@ func storageSanitizeFilename(name string) string {
 }
 
 // storageObjectKey returns the explicit key (sanitized) or generates a unique one.
-func storageObjectKey(p *storageProvider, explicitKey, prefix, filename string) (string, error) {
+// storageScopePrefix returns the key prefix that isolates the files of a user on a
+// shared provider (a provider without owner, like the built-in S3 server): the
+// regular users can only write under "u/<user id>/" so they can never overwrite
+// the files of other users. It is empty for superusers and for the providers
+// owned by the user.
+func storageScopePrefix(e *core.RequestEvent, p *storageProvider) string {
+	if p.Owner != "" || e.HasSuperuserAuth() {
+		return ""
+	}
+	return "u/" + e.Auth.Id
+}
+
+func storageObjectKey(e *core.RequestEvent, p *storageProvider, explicitKey, prefix, filename string) (string, error) {
+	scope := storageScopePrefix(e, p)
+	root := path.Join(p.Prefix, scope)
+
 	if k := strings.TrimSpace(explicitKey); k != "" {
 		k = strings.TrimLeft(path.Clean("/"+strings.ReplaceAll(k, "\\", "/")), "/")
 		if k == "" || k == "." {
 			return "", errors.New("invalid key")
 		}
-		if p.Prefix != "" && !strings.HasPrefix(k, p.Prefix+"/") {
-			k = p.Prefix + "/" + k
+		if root == "" {
+			return k, nil
 		}
-		return k, nil
+		rel := k
+		if p.Prefix != "" {
+			rel = strings.TrimPrefix(rel, p.Prefix+"/")
+		}
+		if scope != "" {
+			rel = strings.TrimPrefix(rel, scope+"/")
+		}
+		return path.Join(root, rel), nil
 	}
 
 	parts := []string{}
-	if p.Prefix != "" {
-		parts = append(parts, p.Prefix)
+	if root != "" {
+		parts = append(parts, root)
 	}
 	if prefix = strings.Trim(path.Clean("/"+strings.TrimSpace(prefix)), "/"); prefix != "" {
 		parts = append(parts, prefix)
@@ -853,7 +883,7 @@ func storageObjectUpload(e *core.RequestEvent) error {
 
 	results := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		objectKey, err := storageObjectKey(p, key, prefix, item.filename)
+		objectKey, err := storageObjectKey(e, p, key, prefix, item.filename)
 		if err != nil {
 			return e.BadRequestError("Invalid key.", nil)
 		}
@@ -915,7 +945,7 @@ func storageObjectPresign(e *core.RequestEvent) error {
 		return e.BadRequestError("The storage provider is disabled.", nil)
 	}
 
-	objectKey, err := storageObjectKey(p, payload.Key, payload.Prefix, payload.Filename)
+	objectKey, err := storageObjectKey(e, p, payload.Key, payload.Prefix, payload.Filename)
 	if err != nil {
 		return e.BadRequestError("Invalid key.", nil)
 	}
@@ -1158,4 +1188,215 @@ func storageObjectDelete(e *core.RequestEvent) error {
 	}
 
 	return e.NoContent(http.StatusNoContent)
+}
+
+// storageObjectContent returns the content of a small object inline (as UTF-8 text
+// or base64), so that clients without file access (eg. AI agents) can read it.
+func storageObjectContent(e *core.RequestEvent) error {
+	o, err := storageLoadObject(e)
+	if err != nil {
+		return err
+	}
+	if o.Status != "uploaded" {
+		return e.BadRequestError("The object is "+o.Status+".", nil)
+	}
+
+	maxBytes := cast.ToInt64(e.Request.URL.Query().Get("maxBytes"))
+	if maxBytes <= 0 {
+		maxBytes = storageDefaultInlineBytes
+	}
+	maxBytes = min(maxBytes, storageMaxInlineBytes)
+	if o.Size > maxBytes {
+		return e.BadRequestError(fmt.Sprintf("The object is too large to be read inline (%d bytes, max %d): use GET /api/storage/objects/%s/download.", o.Size, maxBytes, o.Id), nil)
+	}
+
+	p, err := storageObjectProvider(e, o)
+	if err != nil {
+		return err
+	}
+	fsys, err := p.filesystem(e.App)
+	if err != nil {
+		return storageUpstreamError(e, "Storage connection", err)
+	}
+	defer fsys.Close()
+
+	ctx, cancel := requestContextWithTimeout(e, storageRequestTimeout)
+	defer cancel()
+	fsys.SetContext(ctx)
+
+	r, err := fsys.GetReader(o.Key)
+	if err != nil {
+		return storageUpstreamError(e, "Download", err)
+	}
+	defer r.Close()
+
+	content, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		return storageUpstreamError(e, "Download", err)
+	}
+	if int64(len(content)) > maxBytes {
+		return e.BadRequestError("The object is too large to be read inline: use GET /api/storage/objects/"+o.Id+"/download.", nil)
+	}
+
+	res := map[string]any{
+		"id":          o.Id,
+		"key":         o.Key,
+		"filename":    o.Filename,
+		"contentType": o.ContentType,
+		"size":        len(content),
+	}
+	if utf8.Valid(content) && !bytes.Contains(content, []byte{0}) {
+		res["encoding"], res["content"] = "utf8", string(content)
+	} else {
+		res["encoding"], res["content"] = "base64", base64.StdEncoding.EncodeToString(content)
+	}
+	return e.JSON(http.StatusOK, res)
+}
+
+// storageObjectUpdate replaces the content of an object (same key) and/or updates
+// its file name and metadata. Only the owner of the object (or a superuser) can do it.
+func storageObjectUpdate(e *core.RequestEvent) error {
+	o, err := storageLoadObject(e)
+	if err != nil {
+		return err
+	}
+	if o.Status == "deleted" {
+		return e.BadRequestError("The object was deleted.", nil)
+	}
+
+	var (
+		filename, contentType string
+		metadata              map[string]any
+		content               []byte
+		hasContent            bool
+	)
+
+	if strings.HasPrefix(strings.ToLower(e.Request.Header.Get("Content-Type")), "multipart/form-data") {
+		if err := e.Request.ParseMultipartForm(32 << 20); err != nil {
+			return e.BadRequestError("Failed to parse the multipart form.", err)
+		}
+		form := e.Request.MultipartForm
+		get := func(name string) string {
+			if v := form.Value[name]; len(v) > 0 {
+				return v[0]
+			}
+			return ""
+		}
+		filename, contentType = get("filename"), get("contentType")
+		if raw := get("metadata"); raw != "" {
+			if err := json.Unmarshal([]byte(raw), &metadata); err != nil {
+				return e.BadRequestError("metadata must be a JSON object.", nil)
+			}
+		}
+		if files := form.File["file"]; len(files) > 0 {
+			f, err := files[0].Open()
+			if err != nil {
+				return e.BadRequestError("Failed to read the uploaded file.", err)
+			}
+			content, err = io.ReadAll(f)
+			f.Close()
+			if err != nil {
+				return e.BadRequestError("Failed to read the uploaded file.", err)
+			}
+			hasContent = true
+			if contentType == "" {
+				contentType = files[0].Header.Get("Content-Type")
+			}
+		}
+	} else {
+		payload := struct {
+			Filename      string         `json:"filename"`
+			ContentType   string         `json:"contentType"`
+			ContentBase64 string         `json:"contentBase64"`
+			Text          *string        `json:"text"`
+			Metadata      map[string]any `json:"metadata"`
+		}{}
+		if err := e.BindBody(&payload); err != nil {
+			return e.BadRequestError("Failed to read the request body.", err)
+		}
+		filename, contentType, metadata = payload.Filename, payload.ContentType, payload.Metadata
+		switch {
+		case payload.Text != nil:
+			content, hasContent = []byte(*payload.Text), true
+		case payload.ContentBase64 != "":
+			decoded, err := base64.StdEncoding.DecodeString(payload.ContentBase64)
+			if err != nil {
+				return e.BadRequestError("contentBase64 must be valid base64.", nil)
+			}
+			content, hasContent = decoded, true
+		}
+	}
+
+	if !hasContent && contentType != "" {
+		return e.BadRequestError("contentType can only be changed together with the content.", nil)
+	}
+	if !hasContent && filename == "" && metadata == nil {
+		return e.BadRequestError("Nothing to update: pass the new content (text, contentBase64 or the file field), filename and/or metadata.", nil)
+	}
+
+	sets := []string{"[[updated]] = NOW()"}
+	params := dbx.Params{"id": o.Id}
+
+	if hasContent {
+		if o.Status == "pending" {
+			return e.BadRequestError("The object is pending: finish the presigned upload with POST /api/storage/objects/"+o.Id+"/complete first.", nil)
+		}
+		p, err := storageObjectProvider(e, o)
+		if err != nil {
+			return err
+		}
+		if !p.Enabled {
+			return e.BadRequestError("The storage provider is disabled.", nil)
+		}
+		fsys, err := p.filesystem(e.App)
+		if err != nil {
+			return storageUpstreamError(e, "Storage connection", err)
+		}
+		defer fsys.Close()
+
+		ctx, cancel := requestContextWithTimeout(e, storageRequestTimeout)
+		defer cancel()
+		fsys.SetContext(ctx)
+
+		if contentType == "" {
+			contentType = o.ContentType
+		}
+		if err := fsys.UploadReader(bytes.NewReader(content), o.Key, contentType); err != nil {
+			return storageUpstreamError(e, "Upload", err)
+		}
+
+		size, etag := int64(len(content)), ""
+		if attrs, err := fsys.Attributes(o.Key); err == nil {
+			size, etag = attrs.Size, strings.Trim(attrs.ETag, `"`)
+			if contentType == "" {
+				contentType = attrs.ContentType
+			}
+		}
+		sets = append(sets, "[[size]] = {:size}", "[[etag]] = {:etag}", "[[contentType]] = {:contentType}", "[[status]] = 'uploaded'", "[[error]] = ''")
+		params["size"], params["etag"], params["contentType"] = size, etag, contentType
+	}
+	if filename != "" {
+		sets = append(sets, "[[filename]] = {:filename}")
+		params["filename"] = filename
+	}
+	if metadata != nil {
+		metadataJSON, _ := json.Marshal(metadata)
+		sets = append(sets, "[[metadata]] = {:metadata}::jsonb")
+		params["metadata"] = string(metadataJSON)
+	}
+
+	if _, err := e.App.DB().NewQuery(fmt.Sprintf(
+		"UPDATE {{%s}} SET %s WHERE [[id]] = {:id}", storageObjectsTable, strings.Join(sets, ", "),
+	)).Bind(params).Execute(); err != nil {
+		return e.InternalServerError("Failed to update the object.", err)
+	}
+
+	updated, err := storageLoadObjectById(e.App, o.Id)
+	if err != nil {
+		return e.InternalServerError("Failed to load the object.", err)
+	}
+	if p, err := storageObjectProvider(e, updated); err == nil {
+		return e.JSON(http.StatusOK, storageWithAccessURL(e, p, updated.public(), updated.Key, cast.ToInt(e.Request.URL.Query().Get("urlExpiresSeconds"))))
+	}
+	return e.JSON(http.StatusOK, updated.public())
 }

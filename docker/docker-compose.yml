@@ -15,9 +15,13 @@ services:
       PB_ACTIVATION_VERIFY_URL: ${PB_ACTIVATION_VERIFY_URL:-https://ve.bosbase.com/verify}
       # REDIS_URL: ${REDIS_URL:-192.168.1.60:6379}
       # REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      WASM_ENABLE: ${WASM_ENABLE:-true}
-      WASM_INSTANCE_NUM: ${WASM_INSTANCE_NUM:-32}
-      SCRIPT_CONCURRENCY: ${SCRIPT_CONCURRENCY:-32}
+      # Optional components, disabled by default to save memory (set to true to enable):
+      #   FUNCTIONS_ENABLE: Python functions service (gunicorn, ~130MB + ~85MB per extra worker)
+      #   WASM_ENABLE:      WasmEdge plugins (~20MB + the plugin instances)
+      FUNCTIONS_ENABLE: ${FUNCTIONS_ENABLE:-false}
+      WASM_ENABLE: ${WASM_ENABLE:-false}
+      WASM_INSTANCE_NUM: ${WASM_INSTANCE_NUM:-4}
+      SCRIPT_CONCURRENCY: ${SCRIPT_CONCURRENCY:-1}
       FUNCTION_CONN_NUM: ${FUNCTION_CONN_NUM:-10}
       EXECUTE_PATH: ${EXECUTE_PATH:-/pb/functions}
       # BOOSTER_PATH: ${BOOSTER_PATH:-/pb/booster-wasm}
@@ -30,9 +34,20 @@ services:
       PB_AUX_MAX_OPEN_CONNS: ${PB_AUX_MAX_OPEN_CONNS:-10}
       PB_AUX_MAX_IDLE_CONNS: ${PB_AUX_MAX_IDLE_CONNS:-3}
       PB_QUERY_TIMEOUT: ${PB_QUERY_TIMEOUT:-300s}
+      # Built-in S3 server, enabled by default and used as the default file storage provider
+      # (users can still add third party providers). The objects are stored in /pb/pb_data/s3 and the
+      # keys are issued with POST /api/s3/credentials. S3_ADDR=off disables it.
+      # Set S3_PUBLIC_ENDPOINT to the URL clients use to reach port 9000 (eg. https://s3.example.com):
+      # it is used in the presigned URLs. The nodes do not share their data directory, so the second
+      # node below disables its S3 server.
+      S3_ADDR: ${S3_ADDR:-0.0.0.0:9000}
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
+      S3_ROOT_ACCESS_KEY: ${S3_ROOT_ACCESS_KEY:-}
+      S3_ROOT_SECRET_KEY: ${S3_ROOT_SECRET_KEY:-}
     ports:
       - "8090:8090"
       - "2678:2678"
+      - "9000:9000"
     volumes:
       - ./bosbase-data:/pb/pb_data
       - ./pb_hooks:/pb_hooks
@@ -53,9 +68,13 @@ services:
       PB_ACTIVATION_VERIFY_URL: ${PB_ACTIVATION_VERIFY_URL:-https://ve.bosbase.com/verify}
       # REDIS_URL: ${REDIS_URL:-192.168.1.60:6379}
       # REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      WASM_ENABLE: ${WASM_ENABLE:-true}
-      WASM_INSTANCE_NUM: ${WASM_INSTANCE_NUM:-32}
-      SCRIPT_CONCURRENCY: ${SCRIPT_CONCURRENCY:-32}
+      # Optional components, disabled by default to save memory (set to true to enable):
+      #   FUNCTIONS_ENABLE: Python functions service (gunicorn, ~130MB + ~85MB per extra worker)
+      #   WASM_ENABLE:      WasmEdge plugins (~20MB + the plugin instances)
+      FUNCTIONS_ENABLE: ${FUNCTIONS_ENABLE:-false}
+      WASM_ENABLE: ${WASM_ENABLE:-false}
+      WASM_INSTANCE_NUM: ${WASM_INSTANCE_NUM:-4}
+      SCRIPT_CONCURRENCY: ${SCRIPT_CONCURRENCY:-1}
       FUNCTION_CONN_NUM: ${FUNCTION_CONN_NUM:-10}
       EXECUTE_PATH: ${EXECUTE_PATH:-/pb/functions}
       # BOOSTER_PATH: ${BOOSTER_PATH:-/pb/booster-wasm}
@@ -68,6 +87,7 @@ services:
       PB_AUX_MAX_OPEN_CONNS: ${PB_AUX_MAX_OPEN_CONNS:-10}
       PB_AUX_MAX_IDLE_CONNS: ${PB_AUX_MAX_IDLE_CONNS:-3}
       PB_QUERY_TIMEOUT: ${PB_QUERY_TIMEOUT:-300s}
+      S3_ADDR: "off"
     ports:
       - "8091:8090"
       - "2680:2678"

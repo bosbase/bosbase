@@ -57,6 +57,7 @@ Privacy: everything you store is private to the authenticated user and isolated 
 Knowledge vault (Obsidian style): notes are markdown files with a vault relative path inside a project.
 - note_write creates/edits notes (modes overwrite/create/append/prepend); frontmatter properties, #tags and [[wikilinks]] are parsed automatically and the links become graph edges ("links_to").
 - note_read returns a note with its resolved links and backlinks; note_list browses folders and filters by tags/properties; note_backlinks also finds unlinked mentions.
+- note_import saves many notes at once (up to 200 per call): use it to move a whole Obsidian vault (or any folder of markdown files) into BosBase, a batch at a time, keeping the relative paths; links between the notes are resolved whatever the order. Then use note_graph and knowledge_suggest_links to enrich the graph.
 - note_move renames a note and updates the links in the other notes; note_delete deletes it; note_history / note_restore give access to the previous versions.
 - note_daily is the daily journal; note_tags lists the tags. memory_search, memory_graph and memory_path also work on notes.
 - Knowledge graph: knowledge_associate retrieves related knowledge by association (links, backlinks, typed relations, semantic neighbours, shared tags) and explains each path; note_graph shows the graph of a vault (hubs, orphans, clusters); knowledge_suggest_links proposes (or creates) links between related notes.
@@ -261,7 +262,7 @@ func mcpInitialize(e *core.RequestEvent, req *mcpRequest) (any, *mcpRPCError) {
 
 // mcpAllTools returns all registered MCP tools.
 func mcpAllTools() []mcpTool {
-	tools := make([]mcpTool, 0, len(mcpMemoryTools)+len(mcpContextTools)+len(mcpConversationTools)+len(mcpKnowledgeTools)+len(mcpSpaceTools)+len(mcpChatTools)+len(mcpNoteTools)+len(mcpActivityTools)+len(mcpIntegrationTools)+len(mcpEmbeddingTools)+len(mcpDiagnosticsTools)+len(mcpApiTools))
+	tools := make([]mcpTool, 0, len(mcpMemoryTools)+len(mcpContextTools)+len(mcpConversationTools)+len(mcpKnowledgeTools)+len(mcpSpaceTools)+len(mcpChatTools)+len(mcpNoteTools)+len(mcpNoteImportTools)+len(mcpActivityTools)+len(mcpIntegrationTools)+len(mcpEmbeddingTools)+len(mcpDiagnosticsTools)+len(mcpApiTools))
 	tools = append(tools, mcpMemoryTools...)
 	tools = append(tools, mcpContextTools...)
 	tools = append(tools, mcpConversationTools...)
@@ -269,6 +270,7 @@ func mcpAllTools() []mcpTool {
 	tools = append(tools, mcpSpaceTools...)
 	tools = append(tools, mcpChatTools...)
 	tools = append(tools, mcpNoteTools...)
+	tools = append(tools, mcpNoteImportTools...)
 	tools = append(tools, mcpActivityTools...)
 	tools = append(tools, mcpIntegrationTools...)
 	tools = append(tools, mcpEmbeddingTools...)

@@ -1,0 +1,61 @@
+# Environment variables of the Docker image
+
+Set these on the container (`docker run -e NAME=value` or the `environment:` section of
+`docker/docker-compose.yml`). Variables marked "new" were added with the built-in S3 server and the low-memory work.
+
+## Optional components (new)
+
+| Variable | Default | Description |
+|---|---|---|
+| `FUNCTIONS_ENABLE` | `false` | `true` starts the Python functions service (gunicorn under supervisord). When `false`, no Python process runs. |
+| `SCRIPT_CONCURRENCY` | `1` | Number of Python worker processes. Needs `FUNCTIONS_ENABLE=true`. Invalid values fall back to 1. |
+| `SCRIPT_MAX_REQUESTS` | `5000` | A Python worker restarts after this many requests (with jitter), which bounds memory growth. |
+| `WASM_ENABLE` | `false` | `true` runs the WasmEdge enabled binary. `false` runs the lighter binary without WasmEdge. |
+| `WASM_INSTANCE_NUM` | `4` (compose) | Number of WASM plugin instances. Needs `WASM_ENABLE=true`. |
+
+Existing deployments that use Python functions or WASM plugins must now set `FUNCTIONS_ENABLE=true` and/or
+`WASM_ENABLE=true`. Memory figures are in [low-memory.md](low-memory.md).
+
+## Built-in S3 server (new)
+
+| Variable | Default | Description |
+|---|---|---|
+| `S3_ADDR` | `0.0.0.0:9000` | Listen address. `off` (also `false`, `disabled`, `none`, `0`) disables the server. In a cluster enable it on one node only. |
+| `S3_PUBLIC_ENDPOINT` | listen address | URL clients use to reach S3, eg. `https://s3.example.com`. Used in presigned URLs and in the built-in storage provider. Set it for any access from outside the host. |
+| `S3_DIR` | `/pb/pb_data/s3` | Directory where buckets and objects are stored as plain files. |
+| `S3_REGION` | `us-east-1` | Region reported to clients. |
+| `S3_ROOT_ACCESS_KEY`, `S3_ROOT_SECRET_KEY` | generated on first start | Root credentials. When unset they are generated and stored in the database. |
+
+Outside Docker the same settings are the `serve` flags `--s3`, `--s3-endpoint`, `--s3-dir`, `--s3-region`,
+`--s3-cert`, `--s3-key`, `--s3-domain`, `--s3-sidecar` and `--s3-fsync`. See
+[the Notes and S3 API reference](../apidocs/api-reference/13-notes-s3.md).
+
+## Memory tuning (new)
+
+| Variable | Default | Description |
+|---|---|---|
+| `BOSBASE_MEMORY_LIMIT_MB` | detected from cgroup/RAM | Overrides the detected memory limit used for the automatic tuning. |
+| `GOMEMLIMIT` | 75% of the limit | Go soft memory limit. Your own value wins. |
+| `GOGC` | 50 on machines with 1GB or less | Go GC percent. Your own value wins. |
+| `PB_DATA_MAX_OPEN_CONNS`, `PB_DATA_MAX_IDLE_CONNS` | 20 / 4 on small machines | Pool of the data database. |
+| `PB_AUX_MAX_OPEN_CONNS`, `PB_AUX_MAX_IDLE_CONNS` | 8 / 2 on small machines | Pool of the auxiliary database. |
+
+## Core
+
+| Variable | Description |
+|---|---|
+| `SASSPB_POSTGRES_URL` | PostgreSQL connection string. |
+| `BS_ENCRYPTION_KEY` | 32 character key encrypting settings and S3 secrets. Without it S3 secrets are stored in plain text and a warning is logged. |
+
+## Example: 512MB server with everything optional enabled
+
+```yaml
+environment:
+  SASSPB_POSTGRES_URL: postgres://user:password@db-host:5432/bosbase?sslmode=disable
+  BS_ENCRYPTION_KEY: "<32 characters>"
+  FUNCTIONS_ENABLE: "true"
+  SCRIPT_CONCURRENCY: "1"
+  S3_PUBLIC_ENDPOINT: https://s3.example.com
+  S3_ROOT_ACCESS_KEY: admin
+  S3_ROOT_SECRET_KEY: "<long random secret>"
+```

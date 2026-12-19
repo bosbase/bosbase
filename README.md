@@ -25,6 +25,7 @@ Bosbase is built on the foundation of PocketBase — huge thanks to the PocketBa
 - **Hot reload, zero downtime** — Create and change business logic scripts without restarting the service; run them synchronously, asynchronously or streamed over SSE/WebSocket, with per-script permissions.
 - **WASM plugins** — WASM runtime for custom plugins and high-performance logic.
 - **Cache and Redis** — Cache and Redis key APIs for fast shared state.
+- **Runs on a 512MB server** — The Go process uses about 50MB when idle; the Python functions service (`FUNCTIONS_ENABLE`, `SCRIPT_CONCURRENCY`) and the WASM plugins (`WASM_ENABLE`) are optional components, disabled by default in the Docker image and enabled with environment variables. See [Running BosBase on a small server](docs/low-memory.md) and [Environment variables](docs/environment-variables.md).
 
 ### AI native
 
@@ -39,7 +40,7 @@ AI agents connect to `/api/mcp` (MCP Streamable HTTP) with a BosBase token and g
 - **Long-term memory** — Memories organized in projects, stored in PostgreSQL + pgvector, with semantic and keyword search, typed relations, graph traversal and shortest paths.
 - **Context across conversations** — Pinned core memories, latest session summaries and open todos are given to the agent automatically when it connects; `memory_context` briefs it for the task, `memory_remember` saves what it learned with deduplication, and `memory_extract` lets the server extract memories from a transcript with an LLM.
 - **Conversation memory** — Conversation turns are saved and recalled by meaning, condensed into rolling summaries and consolidated into long-term project summaries.
-- **Obsidian-like knowledge vault** — Markdown notes with folders, frontmatter properties, tags, `[[wikilinks]]`, backlinks, renames that rewrite links, daily notes and version history.
+- **Obsidian-like knowledge vault** — Markdown notes with folders, frontmatter properties, tags, `[[wikilinks]]`, backlinks, renames that rewrite links, daily notes and version history. An AI agent can move a whole Obsidian vault in with `note_import` (or `POST /api/notes/import`), then read and organize it over MCP or the `/api/notes` HTTP API.
 - **Knowledge graph** — Associative retrieval that spreads from the best matches along links, backlinks, relations, semantic neighbours and shared tags and explains each path; graph view with hubs, orphans and clusters; link suggestions.
 - **Private by default** — Each user's memories and notes are isolated; public knowledge bases are maintained by superusers.
 - **Shared memory spaces** — Teams share a memory library: joining requires the creator's approval and every memory records its author (MCP and HTTP API).
@@ -59,6 +60,7 @@ See the [MCP guide](docs/mcp-guide.md) and the [MCP API reference](apidocs/api-r
 - **Multiple S3-compatible providers** — AWS S3, Cloudflare R2, Google Cloud Storage, MinIO, Backblaze B2 or any S3-compatible service, configured in the database; superusers set the shared default provider.
 - **Public links** — Uploads over HTTP or MCP return a link usable from the internet: permanent (CDN domain or public bucket) or presigned; large files upload directly to the storage with presigned URLs.
 - **Upload history** — Every object is recorded in PostgreSQL per user, and kept after deletion.
+- **Built-in S3 server** — Start BosBase with `--s3 :9000` to serve a production grade S3 API ([versitygw](https://github.com/versity/versitygw)) whose buckets and objects are plain files in a directory of the machine running BosBase. Every BosBase user issues their own access keys and only sees their own buckets.
 
 ### Security and diagnostics
 

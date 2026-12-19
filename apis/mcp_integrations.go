@@ -94,11 +94,19 @@ func init() {
 		},
 		{
 			Name: "storage_objects",
-			Description: "Query and manage the upload history. Actions: list (filters provider/status/prefix/contentType/search), " +
-				"get (with a temporary download URL), complete (finalize a presigned upload), delete (removes the remote object, keeps the history).",
+			Description: "Query and manage your files (create them with storage_upload). Actions: list (filters provider/status/prefix/contentType/search), " +
+				"get (with a temporary download URL), read (the content inline as utf8 text or base64, up to maxBytes), " +
+				"update (replace the content with text/contentBase64 and/or change filename/metadata, the key stays the same), " +
+				"complete (finalize a presigned upload), delete (removes the remote object, keeps the history). " +
+				"You can only access your own files; superusers can access the files of all users (list with all: true).",
 			InputSchema: obj(map[string]any{
-				"action":         actions("list", "get", "complete", "delete"),
-				"id":             str("Object id (get/complete/delete)."),
+				"action":         actions("list", "get", "read", "update", "complete", "delete"),
+				"id":             str("Object id (get/read/update/complete/delete)."),
+				"text":           str("update: new plain text content."),
+				"contentBase64":  str("update: new base64 encoded content."),
+				"filename":       str("update: new file name."),
+				"metadata":       object("update: replaces the custom JSON metadata."),
+				"maxBytes":       integer("read: max size to return inline (default 1MB, max 8MB)."),
 				"provider":       str("Filter by provider id or name."),
 				"status":         actions("pending", "uploaded", "deleted"),
 				"prefix":         str("Filter by key prefix."),
@@ -289,7 +297,7 @@ func mcpStorageObjects(e *core.RequestEvent, args json.RawMessage) (any, error) 
 	case "list":
 		return mcpDispatchJSON(e, http.MethodGet, base,
 			mcpQueryFromBody(body, "provider", "status", "prefix", "contentType", "search", "includeDeleted", "page", "perPage", "all"), nil)
-	case "get", "complete", "delete":
+	case "get", "read", "update", "complete", "delete":
 		if err := mcpRequireId(id, action); err != nil {
 			return nil, err
 		}
@@ -297,6 +305,10 @@ func mcpStorageObjects(e *core.RequestEvent, args json.RawMessage) (any, error) 
 		switch action {
 		case "get":
 			return mcpDispatchJSON(e, http.MethodGet, p, nil, nil)
+		case "read":
+			return mcpDispatchJSON(e, http.MethodGet, p+"/content", mcpQueryFromBody(body, "maxBytes"), nil)
+		case "update":
+			return mcpDispatchJSON(e, http.MethodPut, p, nil, body)
 		case "complete":
 			return mcpDispatchJSON(e, http.MethodPost, p+"/complete", nil, nil)
 		default:
@@ -306,7 +318,7 @@ func mcpStorageObjects(e *core.RequestEvent, args json.RawMessage) (any, error) 
 			return map[string]any{"deleted": true, "id": id}, nil
 		}
 	default:
-		return nil, mcpToolErr("action must be one of list, get, complete, delete.")
+		return nil, mcpToolErr("action must be one of list, get, read, update, complete, delete.")
 	}
 }
 

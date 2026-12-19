@@ -197,6 +197,8 @@ type mcpSaveInput struct {
 	EmbeddingModel string
 	// Pinned pins/unpins the memory (nil keeps the current state).
 	Pinned *bool
+	// SkipEmbed skips the embedding computation (eg. when a batch embedding failed).
+	SkipEmbed bool
 }
 
 // mcpLoadWritableMemory loads a memory owned by the scope write owner.
@@ -304,7 +306,7 @@ func mcpSaveMemory(
 
 	contentChanged := current == nil || content != current.Content || title != current.Title
 	pathChanged := current != nil && (notePath != current.Path || namespace != current.Namespace)
-	needEmbed := contentChanged || len(in.Embedding) > 0
+	needEmbed := (contentChanged || len(in.Embedding) > 0) && !in.SkipEmbed
 
 	var warning string
 	var vector []float64

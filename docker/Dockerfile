@@ -116,6 +116,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
         fi && \
         go build -o /out/bosbase ./examples/base \
     ) && \
+    # the lighter binary without WasmEdge (used unless WASM_ENABLE=true): it doesn't load
+    # libwasmedge and LLVM, which saves about 20MB of memory
+    CGO_ENABLED=0 go build -o /out/bosbase-lite ./examples/base && \
     find /src -mindepth 1 -delete && \
     test -f /out/bosbase
 
@@ -142,6 +145,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 # Copy only the compiled binary from builder stage (no source code)
 COPY --from=builder /out/bosbase /pb/bosbase
+COPY --from=builder /out/bosbase-lite /pb/bosbase-lite
 
 #rust booster
 # COPY --from=booster-builder /src/booster/target/release/booster /pb/booster
@@ -172,8 +176,9 @@ COPY wasmedge /usr/local
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/start-gunicorn.sh /pb/start-gunicorn.sh
 COPY docker/start-bosbase.sh /pb/start-bosbase.sh
+COPY docker/entrypoint.sh /pb/entrypoint.sh
 # COPY docker/start-booster.sh  /pb/start-booster.sh
-RUN chmod +x /pb/start-gunicorn.sh /pb/start-bosbase.sh 
+RUN chmod +x /pb/start-gunicorn.sh /pb/start-bosbase.sh /pb/entrypoint.sh
 # RUN chmod +x /pb/start-booster.sh
 
 ENV PATH="/usr/local/bin:${PATH}"
@@ -183,6 +188,9 @@ ENV LD_LIBRARY_PATH="/usr/local/lib"
 # COPY ./pb_hooks /pb/pb_hooks
 
 VOLUME /pb/pb_data
-EXPOSE 8090 8000 2678
+EXPOSE 8090 8000 2678 9000
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+# Optional components are enabled with environment variables (both are off by default):
+#   FUNCTIONS_ENABLE=true  Python functions service (gunicorn)
+#   WASM_ENABLE=true       WasmEdge plugins
+CMD ["/pb/entrypoint.sh"]
