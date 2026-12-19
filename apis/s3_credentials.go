@@ -36,6 +36,8 @@ func bindS3Api(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.POST("/credentials", s3CredentialCreate(store))
 	sub.DELETE("/credentials/{id}", s3CredentialDelete(store))
 	sub.GET("/root", s3Root).Bind(RequireSuperuserAuth())
+
+	bindS3PublicApi(app, sub, store)
 }
 
 func s3Status(e *core.RequestEvent) error {

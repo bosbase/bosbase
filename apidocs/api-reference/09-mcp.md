@@ -238,7 +238,8 @@ See [Object Storage, LLM Relay and Diagnostics](./10-storage-llm-diagnostics.md)
 | `storage_provider` | Manage providers. Actions `list`, `get`, `create`, `update`, `delete`, `test`. | `action`*, `id`, `name`, `type` (`s3`/`aws`/`r2`/`gcs`/`minio`/`b2`/`other`), `endpoint`, `region`, `bucket`, `accessKey`, `secretKey`, `forcePathStyle`, `publicUrl`, `prefix`, `isDefault`, `enabled`, `shared`, `ownerId` |
 | `storage_upload` | Upload a file (base64 or text) and record it. | `filename`*, `contentBase64` or `text`, `provider`, `contentType`, `key`, `prefix`, `metadata` |
 | `storage_presign_upload` | Presigned PUT URL for large files (video...). | `filename`*, `provider`, `contentType`, `key`, `prefix`, `expiresSeconds` |
-| `storage_objects` | Upload history. Actions `list`, `get` (with temporary download URL), `complete`, `delete`. | `action`*, `id`, `provider`, `status`, `prefix`, `contentType`, `search`, `page`, `perPage`, `all` |
+| `storage_objects` | Your files. Actions `list`, `get` (with temporary download URL), `read`, `update`, `complete`, `delete`. | `action`*, `id`, `text`, `contentBase64`, `filename`, `metadata`, `maxBytes`, `provider`, `status`, `prefix`, `contentType`, `search`, `page`, `perPage`, `all` |
+| `s3_public_access` | Public (anonymous, read-only) access to files of the built-in S3 server. Actions `list`, `make_public`, `make_private`. | `action`*, `id`, `objectId`, `bucket`, `prefix`, `all` |
 
 ## LLM relay tools
 

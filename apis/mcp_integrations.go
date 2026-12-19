@@ -121,6 +121,24 @@ func init() {
 			Handler:     mcpStorageObjects,
 		},
 		{
+			Name: "s3_public_access",
+			Description: "Control who can download your files from the built-in S3 server over the internet, like a CDN. " +
+				"By default every file is private (a key of a BosBase user is needed). Actions: " +
+				"make_public (anybody can then GET/HEAD the file without any key, read-only: no listing and no upload; pass objectId of a file uploaded with storage_upload to the built-in provider, or bucket + prefix: a key for one file, a prefix ending with / for a folder, an empty prefix for the whole bucket), " +
+				"make_private (remove the rule: pass id, objectId, or bucket + prefix), list (your rules with the public \"url\" of each). " +
+				"You can only publish your own files (in the shared bucket the keys start with u/<yourUserId>/) and the buckets you own; superusers can manage all the rules (list with all: true).",
+			InputSchema: obj(map[string]any{
+				"action":   actions("list", "make_public", "make_private"),
+				"id":       str("Rule id (make_private)."),
+				"objectId": str("Id of a file of storage_objects stored on the built-in S3 server."),
+				"bucket":   str("Bucket name."),
+				"prefix":   str("Object key, folder prefix ending with /, or empty for the whole bucket."),
+				"all":      boolean("Superusers only: list the rules of all users."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpS3Public,
+		},
+		{
 			Name: "llm_channel",
 			Description: "Manage the third party LLM channels used by the BosBase LLM relay (OpenAI compatible APIs such as OpenAI, OpenRouter, DeepSeek, Qwen, Groq, Ollama, vLLM, Gemini; or Anthropic). " +
 				"API keys are stored encrypted and never returned. Actions: list, get, create, update, delete, test.",

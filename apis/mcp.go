@@ -64,7 +64,7 @@ Knowledge vault (Obsidian style): notes are markdown files with a vault relative
 
 Activity memory: every tool call is journaled. Call activity_recent at the beginning of a session to recall what you did before, and activity_log to record a summary of what you did, decided or plan next.
 
-Object storage: storage_provider manages S3 compatible storages (AWS S3, Cloudflare R2, GCS, MinIO...), storage_upload / storage_presign_upload store files and storage_objects queries the upload history.
+Object storage: storage_provider manages S3 compatible storages (AWS S3, Cloudflare R2, GCS, MinIO...), storage_upload / storage_presign_upload store files and storage_objects queries the upload history and s3_public_access makes files of the built-in S3 server public (CDN style, read-only) or private again.
 LLM relay: llm_channel manages third party LLM channels (stored encrypted), llm_chat / llm_embed call them through BosBase and llm_usage reports the token usage.
 Diagnostics (superusers): diagnostics_health, diagnostics_errors, diagnostics_log_files and diagnostics_report help troubleshooting a failing instance.
 

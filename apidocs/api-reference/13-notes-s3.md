@@ -106,9 +106,20 @@ Permissions: a user can only see, read, update and delete **their own** files (t
 do it for the files of **all** users. On a shared provider the keys of the users are confined to `u/<user id>/`, so an explicit
 `key` can never overwrite the file of another user.
 
-### Anonymous access
+### Anonymous access and public files
 
-Every request to the built-in S3 server must be signed with the key of a BosBase user (or the root key). Anonymous
-requests are refused, bucket ACLs are not supported, and bucket policies that apply to everybody (a `*` principal in
-any form, or `NotPrincipal`) are rejected with `MalformedPolicy`, so a bucket can't be made public. Presigned URLs
-are the way to share a single object for a limited time.
+Every request to the built-in S3 server must be signed with the key of a BosBase user (or the root key), except for
+the files a user made public with a **public access rule** (see below). Bucket ACLs are not supported and bucket
+policies can't be set through the S3 API (a policy for everybody is rejected with `MalformedPolicy`): public access is
+only managed by the rules, which are read-only (`GET`/`HEAD`, ranges included; no listing, no public upload).
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/s3/public` | Your rules with the public `url` of each (`?all=true` for superusers) |
+| `POST` | `/api/s3/public` | Make public: `{"objectId": "<file id>"}` or `{"bucket": "...", "prefix": "..."}` (a key, a folder prefix ending with `/`, or an empty prefix for the whole bucket). Idempotent |
+| `DELETE` | `/api/s3/public/{id}` | Make private again |
+
+Users can publish only the buckets they own and, in the shared `bosbase` bucket, the keys under `u/<userId>/`;
+superusers can manage all of them. The public URL is `<endpoint>/<bucket>/<key>`, where the endpoint is
+`S3_PUBLIC_ENDPOINT`: put a CDN or a reverse proxy with TLS in front of it to serve the files to the internet.
+See the [AI guide](../../docs/ai-file-storage-guide.md) for the MCP tools.

@@ -78,6 +78,8 @@ type Status struct {
 	RootAccess string
 	// Metadata is "xattr" or "sidecar".
 	Metadata string
+	// PublicURL is the address of the server for the clients (see Endpoint).
+	PublicURL string
 }
 
 var (
@@ -252,8 +254,14 @@ func run(ctx context.Context, app core.App, store *Store, cfg Config) error {
 		TLS:        cfg.CertFile != "" && cfg.KeyFile != "",
 		RootAccess: access,
 		Metadata:   metaKind,
+		PublicURL:  endpoint,
 	}
 	current.Store(status)
+	rawBackend.Store(&rawHolder{be: be})
+	defer rawBackend.Store(nil)
+	if err := store.SyncPublicBuckets(ctx); err != nil {
+		app.Logger().Warn("Failed to apply the public access rules of the S3 server", "error", err)
+	}
 	app.Logger().Info("Starting the S3 server", "addr", cfg.Addr, "dir", dir, "metadata", metaKind)
 
 	return embedgw.RunVersityGW(ctx, guardedBackend{Backend: be}, &embedgw.Config{

@@ -289,7 +289,8 @@ Suggested system prompt for the AI (the server instructions already contain the 
 | `storage_provider` | Manage storage configs: `list` / `get` / `create` / `update` / `delete` / `test` (uploads, reads and deletes a probe object) |
 | `storage_upload` | Upload a file (base64 or text), record it in the history and return a `url` usable from the internet |
 | `storage_presign_upload` | For large files (videos...): get a presigned PUT URL for direct upload, then call `storage_objects` with `complete` |
-| `storage_objects` | Upload history: `list` (filter by provider, status, prefix, content type, keyword), `get` (with a 1 hour download URL), `complete`, `delete` (deletes the remote object, the history is kept as `deleted`) |
+| `storage_objects` | Your files: `list` (filter by provider, status, prefix, content type, keyword), `get` (with a 1 hour download URL), `read` (content inline), `update` (replace the content, rename, metadata), `complete`, `delete` (deletes the remote object, the history is kept as `deleted`) |
+| `s3_public_access` | Make files of the built-in S3 server public to the whole internet, read-only, like a CDN (`make_public`), make them private again (`make_private`) or `list` the rules. See the [AI guide for files](ai-file-storage-guide.md) |
 
 Common configs:
 

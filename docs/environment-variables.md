@@ -21,7 +21,7 @@ Existing deployments that use Python functions or WASM plugins must now set `FUN
 | Variable | Default | Description |
 |---|---|---|
 | `S3_ADDR` | `0.0.0.0:9000` | Listen address. `off` (also `false`, `disabled`, `none`, `0`) disables the server. In a cluster enable it on one node only. |
-| `S3_PUBLIC_ENDPOINT` | listen address | URL clients use to reach S3, eg. `https://s3.example.com`. Used in presigned URLs and in the built-in storage provider. Set it for any access from outside the host. |
+| `S3_PUBLIC_ENDPOINT` | listen address | URL clients use to reach S3, eg. `https://s3.example.com`. Used in presigned URLs and in the built-in storage provider. Set it for any access from outside the host: it is also the base of the URLs of the public files. |
 | `S3_DIR` | `/pb/pb_data/s3` | Directory where buckets and objects are stored as plain files. |
 | `S3_REGION` | `us-east-1` | Region reported to clients. |
 | `S3_ROOT_ACCESS_KEY`, `S3_ROOT_SECRET_KEY` | generated on first start | Root credentials. When unset they are generated and stored in the database. |
