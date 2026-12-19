@@ -105,3 +105,10 @@ available to AI agents with the MCP tools `storage_upload` (create) and `storage
 Permissions: a user can only see, read, update and delete **their own** files (the files of others answer `404`); a superuser can
 do it for the files of **all** users. On a shared provider the keys of the users are confined to `u/<user id>/`, so an explicit
 `key` can never overwrite the file of another user.
+
+### Anonymous access
+
+Every request to the built-in S3 server must be signed with the key of a BosBase user (or the root key). Anonymous
+requests are refused, bucket ACLs are not supported, and bucket policies that apply to everybody (a `*` principal in
+any form, or `NotPrincipal`) are rejected with `MalformedPolicy`, so a bucket can't be made public. Presigned URLs
+are the way to share a single object for a limited time.

@@ -256,7 +256,7 @@ func run(ctx context.Context, app core.App, store *Store, cfg Config) error {
 	current.Store(status)
 	app.Logger().Info("Starting the S3 server", "addr", cfg.Addr, "dir", dir, "metadata", metaKind)
 
-	return embedgw.RunVersityGW(ctx, be, &embedgw.Config{
+	return embedgw.RunVersityGW(ctx, guardedBackend{Backend: be}, &embedgw.Config{
 		RootUserAccess:    access,
 		RootUserSecret:    secret,
 		IAMService:        store,
