@@ -188,7 +188,7 @@ ENV LD_LIBRARY_PATH="/usr/local/lib"
 # COPY ./pb_hooks /pb/pb_hooks
 
 VOLUME /pb/pb_data
-EXPOSE 8090 8000 2678 9000
+EXPOSE 8090 8000 2678 9000 25
 
 # Optional components are enabled with environment variables (both are off by default):
 #   FUNCTIONS_ENABLE=true  Python functions service (gunicorn)

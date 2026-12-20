@@ -44,10 +44,18 @@ services:
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
       S3_ROOT_ACCESS_KEY: ${S3_ROOT_ACCESS_KEY:-}
       S3_ROOT_SECRET_KEY: ${S3_ROOT_SECRET_KEY:-}
+      # Built-in mail server (docs/mail-guide.md): receives on port 25 and sends directly to the recipients.
+      # MAIL_HOSTNAME is the MX host name of your domains. MAIL_ENABLE=false disables it.
+      MAIL_ENABLE: ${MAIL_ENABLE:-true}
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-}
+      MAIL_PUBLIC_IP: ${MAIL_PUBLIC_IP:-}
+      # true: regular users get private mailboxes too (by default only superusers use the mail API)
+      MAIL_USER_ACCESS: ${MAIL_USER_ACCESS:-false}
     ports:
       - "8090:8090"
       - "2678:2678"
       - "9000:9000"
+      - "25:25"
     volumes:
       - ./bosbase-data:/pb/pb_data
       - ./pb_hooks:/pb_hooks
@@ -88,6 +96,7 @@ services:
       PB_AUX_MAX_IDLE_CONNS: ${PB_AUX_MAX_IDLE_CONNS:-3}
       PB_QUERY_TIMEOUT: ${PB_QUERY_TIMEOUT:-300s}
       S3_ADDR: "off"
+      MAIL_SMTP_ADDR: "off"
     ports:
       - "8091:8090"
       - "2680:2678"

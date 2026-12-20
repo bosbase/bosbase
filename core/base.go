@@ -783,12 +783,26 @@ func (app *BaseApp) CacheStore() *CacheStore {
 	return app.cacheStore
 }
 
-// NewMailClient creates and returns a new SMTP or Sendmail client
+// BuiltInMailer creates the client of the built-in mail service (it returns nil when the service isn't running).
+// It is set by the mailsvc package.
+var BuiltInMailer func(app App) mailer.Mailer
+
+func builtInMailer(app App) mailer.Mailer {
+	if BuiltInMailer == nil {
+		return nil
+	}
+	return BuiltInMailer(app)
+}
+
+// NewMailClient creates and returns a new SMTP, built-in or Sendmail client
 // based on the current app settings.
 func (app *BaseApp) NewMailClient() mailer.Mailer {
 	var client mailer.Mailer
 
 	// init mailer client
+	//
+	// The SMTP settings (third party server) win when they are enabled, otherwise the system e-mails
+	// are sent by the built-in mail service (see the mailsvc package) when it is running.
 	if app.Settings().SMTP.Enabled {
 		client = &mailer.SMTPClient{
 			Host:       app.Settings().SMTP.Host,
@@ -799,6 +813,8 @@ func (app *BaseApp) NewMailClient() mailer.Mailer {
 			AuthMethod: app.Settings().SMTP.AuthMethod,
 			LocalName:  app.Settings().SMTP.LocalName,
 		}
+	} else if builtIn := builtInMailer(app); builtIn != nil {
+		client = builtIn
 	} else {
 		client = &mailer.Sendmail{}
 	}

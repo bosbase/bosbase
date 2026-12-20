@@ -61,6 +61,7 @@ See the [MCP guide](docs/mcp-guide.md) and the [MCP API reference](apidocs/api-r
 - **Public links** — Uploads over HTTP or MCP return a link usable from the internet: permanent (CDN domain or public bucket) or presigned; large files upload directly to the storage with presigned URLs.
 - **Upload history** — Every object is recorded in PostgreSQL per user, and kept after deletion.
 - **Built-in S3 server** (files can be made public, CDN style, with `s3_public_access`; see the [AI guide for files](docs/ai-file-storage-guide.md)) — Start BosBase with `--s3 :9000` to serve a production grade S3 API ([versitygw](https://github.com/versity/versitygw)) whose buckets and objects are plain files in a directory of the machine running BosBase. Every BosBase user issues their own access keys and only sees their own buckets.
+- **Built-in mail server** (see the [mail guide](docs/mail-guide.md) and the [DNS setup guide](docs/mail-dns-setup.md)) — Receives and sends e-mail without any third party: SMTP server with SPF/DKIM/DMARC checks, DKIM signed outgoing mail with a retry queue, configured by superusers through the HTTP API and the MCP tools `mail_*`, and opened with `MAIL_USER_ACCESS=true` to one private mailbox per BosBase user. The third party SMTP settings are kept and win when enabled. It needs port 25 and DNS records; there is no IMAP or web mail yet.
 
 ### Security and diagnostics
 

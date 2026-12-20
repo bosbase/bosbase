@@ -65,6 +65,7 @@ Knowledge vault (Obsidian style): notes are markdown files with a vault relative
 Activity memory: every tool call is journaled. Call activity_recent at the beginning of a session to recall what you did before, and activity_log to record a summary of what you did, decided or plan next.
 
 Object storage: storage_provider manages S3 compatible storages (AWS S3, Cloudflare R2, GCS, MinIO...), storage_upload / storage_presign_upload store files and storage_objects queries the upload history and s3_public_access makes files of the built-in S3 server public (CDN style, read-only) or private again.
+Mail: the server has a built-in mail service (superusers configure it; regular users can use it only when the operator opened it, and then have one private mailbox each). mail_address lists or creates your addresses, mail_messages lists, reads, flags and deletes your messages (inbox, sent, spam, trash), mail_send sends an e-mail from one of your addresses, mail_domain shows the domains and the DNS records to publish and mail_status the state of the service. You can never read the mail of other users.
 LLM relay: llm_channel manages third party LLM channels (stored encrypted), llm_chat / llm_embed call them through BosBase and llm_usage reports the token usage.
 Diagnostics (superusers): diagnostics_health, diagnostics_errors, diagnostics_log_files and diagnostics_report help troubleshooting a failing instance.
 
@@ -262,7 +263,7 @@ func mcpInitialize(e *core.RequestEvent, req *mcpRequest) (any, *mcpRPCError) {
 
 // mcpAllTools returns all registered MCP tools.
 func mcpAllTools() []mcpTool {
-	tools := make([]mcpTool, 0, len(mcpMemoryTools)+len(mcpContextTools)+len(mcpConversationTools)+len(mcpKnowledgeTools)+len(mcpSpaceTools)+len(mcpChatTools)+len(mcpNoteTools)+len(mcpNoteImportTools)+len(mcpNoteAttachmentTools)+len(mcpActivityTools)+len(mcpIntegrationTools)+len(mcpEmbeddingTools)+len(mcpDiagnosticsTools)+len(mcpApiTools))
+	tools := make([]mcpTool, 0, len(mcpMemoryTools)+len(mcpContextTools)+len(mcpConversationTools)+len(mcpKnowledgeTools)+len(mcpSpaceTools)+len(mcpChatTools)+len(mcpNoteTools)+len(mcpNoteImportTools)+len(mcpNoteAttachmentTools)+len(mcpActivityTools)+len(mcpIntegrationTools)+len(mcpMailTools)+len(mcpEmbeddingTools)+len(mcpDiagnosticsTools)+len(mcpApiTools))
 	tools = append(tools, mcpMemoryTools...)
 	tools = append(tools, mcpContextTools...)
 	tools = append(tools, mcpConversationTools...)
@@ -274,6 +275,7 @@ func mcpAllTools() []mcpTool {
 	tools = append(tools, mcpNoteAttachmentTools...)
 	tools = append(tools, mcpActivityTools...)
 	tools = append(tools, mcpIntegrationTools...)
+	tools = append(tools, mcpMailTools...)
 	tools = append(tools, mcpEmbeddingTools...)
 	tools = append(tools, mcpDiagnosticsTools...)
 	tools = append(tools, mcpApiTools...)

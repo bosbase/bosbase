@@ -50,6 +50,22 @@ Outside Docker the same settings are the `serve` flags `--s3`, `--s3-endpoint`, 
   }
   ```
 
+## Built-in mail service (new)
+
+The mail server is enabled by default; publish port 25 to receive mail. See [mail-guide.md](mail-guide.md) for the DNS
+records and the API.
+
+| Variable | Default | Description |
+|---|---|---|
+| `MAIL_ENABLE` | `true` | `false` disables the built-in mail service. |
+| `MAIL_USER_ACCESS` | `false` | `true` opens the mail API and MCP tools to the regular users (each one gets private mailboxes). By default only superusers can use them: they configure the domains and can create addresses for the users (`owner`). Incoming mail for the addresses of the users is received either way. |
+| `MAIL_SMTP_ADDR` | `:25` | Listen address of the inbound SMTP server, `off` to only send. In a cluster enable it on one node only. |
+| `MAIL_HOSTNAME` | host name of the machine | Name announced to the other mail servers, use the MX host name (with a matching reverse DNS). |
+| `MAIL_PUBLIC_IP` | empty | Public IP shown in the DNS records to create. |
+| `MAIL_CERT`, `MAIL_KEY` | self-signed | TLS certificate files of the SMTP server. |
+| `MAIL_DIR` | `/pb/pb_data/mail` | Directory of the raw messages. |
+| `MAIL_SEND_PER_HOUR` | `100` | Messages a user can send per hour (negative: unlimited). |
+
 ## Memory tuning (new)
 
 | Variable | Default | Description |

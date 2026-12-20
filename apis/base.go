@@ -63,6 +63,7 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	bindMemorySpacesApi(app, apiGroup)
 	bindNotesApi(app, apiGroup)
 	bindS3Api(app, apiGroup)
+	bindMailApi(app, apiGroup)
 	bindChatApi(app, apiGroup)
 	bindDiagnosticsApi(app, apiGroup)
 	bindPubSubApi(app, apiGroup)

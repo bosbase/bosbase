@@ -292,6 +292,11 @@ Suggested system prompt for the AI (the server instructions already contain the 
 | `storage_presign_upload` | For large files (videos...): get a presigned PUT URL for direct upload, then call `storage_objects` with `complete` |
 | `storage_objects` | Your files: `list` (filter by provider, status, prefix, content type, keyword), `get` (with a 1 hour download URL), `read` (content inline), `update` (replace the content, rename, metadata), `complete`, `delete` (deletes the remote object, the history is kept as `deleted`) |
 | `s3_public_access` | Make files of the built-in S3 server public to the whole internet, read-only, like a CDN (`make_public`), make them private again (`make_private`) or `list` the rules. See the [AI guide for files](ai-file-storage-guide.md) |
+| `mail_status` | Status of the built-in mail service (host name, receiving, served domains). See the [mail guide](mail-guide.md) |
+| `mail_domain` | Mail domains: `list`, `dns` (records to publish, `check` to verify), `create` / `enable` / `disable` / `delete` (superusers) |
+| `mail_address` | Your mail addresses: `list`, `create`, `delete` |
+| `mail_messages` | Your private mailbox: `list`, `get`, `attachment`, `update` (read, starred, folder), `delete`, `queue` |
+| `mail_send` | Send an e-mail (DKIM signed, queued with retries) from one of your addresses |
 
 Common configs:
 

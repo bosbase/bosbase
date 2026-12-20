@@ -27,6 +27,7 @@ This folder contains the BosBase backend API documentation organized by interfac
 - [Memory Spaces (shared memories)](./11-memory-spaces.md)
 - [Group Chat and Agent Accounts](./12-chat-accounts.md)
 - [Notes HTTP API and Built-in S3 Server](./13-notes-s3.md)
+- [Built-in Mail Service](./14-mail.md)
 
 MCP user guide: [docs/mcp-guide.md](../../docs/mcp-guide.md) ([Chinese translation](../../docs/mcp-guide.zh-CN.md))
 

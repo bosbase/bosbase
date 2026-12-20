@@ -3,6 +3,7 @@ module github.com/bosbase/bosbase-enterprise
 go 1.27.1
 
 require (
+	blitiri.com.ar/go/spf v1.6.0
 	chromem-go v0.0.0
 	dbx v0.0.0
 	github.com/alicebob/miniredis/v2 v2.35.0
@@ -15,6 +16,9 @@ require (
 	github.com/domodwyer/mailyak/v3 v3.6.2
 	github.com/dop251/goja v0.0.0-20250630131328-58d95d85e994
 	github.com/dop251/goja_nodejs v0.0.0-20250409162600-f7acab6894b0
+	github.com/emersion/go-message v0.18.2
+	github.com/emersion/go-msgauth v0.7.1
+	github.com/emersion/go-smtp v0.26.0
 	github.com/fatih/color v1.18.0
 	github.com/fsnotify/fsnotify v1.7.0
 	github.com/gabriel-vasile/mimetype v1.4.10
@@ -72,6 +76,7 @@ require (
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dlclark/regexp2 v1.11.5 // indirect
 	github.com/dop251/base64dec v0.0.0-20231022112746-c6c9f9a96217 // indirect
+	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect
 	github.com/go-ldap/ldap/v3 v3.4.15 // indirect
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect

@@ -67,6 +67,8 @@ type envOptions struct {
 	register bool
 	// publicEndpoint is the S3_PUBLIC_ENDPOINT setting
 	publicEndpoint string
+	// setup runs before the router is built (to register services that bind app hooks).
+	setup func(app *tests.TestApp)
 }
 
 // newEnv creates a test app (with a fresh PostgreSQL schema), the HTTP router
@@ -95,6 +97,10 @@ func newEnv(t testing.TB, opts envOptions) *testEnv {
 		if opts.register {
 			s3gateway.Register(app, env.store, env.s3cfg)
 		}
+	}
+
+	if opts.setup != nil {
+		opts.setup(app)
 	}
 
 	router, err := apis.NewRouter(app)
