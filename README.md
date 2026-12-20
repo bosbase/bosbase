@@ -20,6 +20,21 @@ Bosbase is built on the foundation of PocketBase — huge thanks to the PocketBa
 - **Realtime** — Server-Sent Events subscriptions filtered by the API rules, and WebSocket pub/sub.
 - **Operations** — Admin dashboard, settings, backups, request logs and cron jobs.
 
+### Self-hosted S3 and mail, no third party
+
+BosBase can run its own file storage and its own mail server, so a single deployment needs no AWS, R2, Mailgun or SendGrid account. Both are on by default, and the third party integrations are kept: the built-in service is only the default.
+
+| | Built-in S3 server | Built-in mail server |
+|---|---|---|
+| What it is | Production grade S3 API ([versitygw](https://github.com/versity/versitygw)) over a directory of the server: objects are plain files | SMTP server and sender with SPF, DKIM and DMARC, a retry queue and one isolated mailbox per user |
+| Port | `9000` (`S3_ADDR`) | `25` (`MAIL_SMTP_ADDR`) |
+| Users | Every user has their own keys and sees only their own files; files can be made public like a CDN | Superusers configure it; `MAIL_USER_ACCESS=true` gives every user private mailboxes |
+| API | HTTP API and MCP: `storage_*`, `s3_public_access` | HTTP API (`/api/mail`) and MCP: `mail_*` |
+| Third party kept | AWS S3, Cloudflare R2, GCS, MinIO, Backblaze B2... | The SMTP settings of the dashboard win when enabled |
+| Guides | [Files for AI agents](docs/ai-file-storage-guide.md) | [Mail guide](docs/mail-guide.md), [DNS setup](docs/mail-dns-setup.md), [AI guide](docs/ai-mail-guide.md) |
+
+Mail needs port 25 open at your hosting provider, DNS records (MX, SPF, DKIM, DMARC) and a reverse DNS entry: the DNS setup guide lists them step by step. There is no IMAP and no web mail yet, mail is read and sent through the API and the MCP tools.
+
 ### Extensibility and runtime
 
 - **Hot reload, zero downtime** — Create and change business logic scripts without restarting the service; run them synchronously, asynchronously or streamed over SSE/WebSocket, with per-script permissions.
@@ -156,6 +171,24 @@ networks:
 Access the admin dashboard at `http://localhost:8090/_/`.
 API endpoint: `http://localhost:8090`
 
+### Built-in S3 and mail server (optional settings)
+
+Both services start with BosBase (the built-in S3 server listens on `127.0.0.1:9000` unless you set `S3_ADDR`, and the mail server on port 25). To use them from outside, publish their ports and tell BosBase the public names:
+
+```yaml
+    environment:
+      S3_ADDR: 0.0.0.0:9000                        # listen on all interfaces
+      S3_PUBLIC_ENDPOINT: https://s3.example.com   # URL clients use to reach port 9000
+      MAIL_HOSTNAME: mail.example.com              # MX host name of your mail domains
+      MAIL_PUBLIC_IP: 203.0.113.10                 # shown in the DNS records to create
+      # MAIL_USER_ACCESS: "true"                   # let every user have a private mailbox
+    ports:
+      - "9000:9000"   # S3
+      - "25:25"       # SMTP
+```
+
+Then, as a superuser, register your mail domain (`POST /api/mail/domains`, or the `mail_domain` MCP tool) to get the DNS records to publish. See the [environment variables](docs/environment-variables.md), the [mail DNS setup guide](docs/mail-dns-setup.md) and the [AI guide for files](docs/ai-file-storage-guide.md).
+
 ## Self-Hosting
 
 For production-grade self-hosting (including PostgreSQL setup, reverse proxy with SSL, backups, monitoring, etc.), see the dedicated guide:
@@ -172,7 +205,8 @@ Questions, feedback, or issues? Reach out at **support@bosbase.com**
 ## Docs & SDKs
 
 ### Official Documentation
-[Bosbase docs](https://docs.bosbase.com/docs/sdk/)
+- [Bosbase docs](https://www.bosbase.com/docs): features, guides for users and AI agents, and the full HTTP API and MCP reference.
+- [SDK docs](https://docs.bosbase.com/docs/sdk/)
 
 ### API Reference
 
