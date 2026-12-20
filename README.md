@@ -180,7 +180,7 @@ You should see `Rain jacket and phone charger`. To try this in a new chat, give 
 
 **Optional MCP connection.** If your assistant supports [Model Context Protocol](docs/mcp-guide.md), connect it to `https://bosbase.example.com/api/mcp` with Streamable HTTP and the same Bearer token. It can discover tools for memory, notes, files, mail and chat. If you work in this repository, you can also point a coding assistant to the [BosBase skill](.claude/skills/bosbase/SKILL.md).
 
-[Connect Claude Code to BosBase](https://www.bosbase.com/docs/guides/claude-code-memory) and verify that a new session can retrieve a saved project decision.
+[View the BosBase MCP server on Glama](https://glama.ai/mcp/servers/bosbase/bosbase) or [connect Claude Code to BosBase](https://www.bosbase.com/docs/guides/claude-code-memory) and verify that a new session can retrieve a saved project decision.
 
 ## For app developers
 
