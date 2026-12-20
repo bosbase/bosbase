@@ -1,0 +1,86 @@
+# BosBase with PostgreSQL and Caddy (automatic HTTPS), see deploy/README.md.
+# Everything is configured by the .env file next to this one (install.sh writes it).
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      bosbase:
+        condition: service_healthy
+    networks: [bosbase-net]
+
+  bosbase:
+    image: bosbase/bosbase:${BOSBASE_VERSION:-latest}
+    restart: unless-stopped
+    mem_limit: ${BOSBASE_MEM_LIMIT:-900m}
+    environment:
+      SASSPB_POSTGRES_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres-db:5432/pbosbase?sslmode=disable
+      BS_ENCRYPTION_KEY: ${BS_ENCRYPTION_KEY}
+      # Optional components: they use memory, enable them only when you need them
+      # (see docs/low-memory.md): Python functions and WASM plugins.
+      FUNCTIONS_ENABLE: ${FUNCTIONS_ENABLE:-false}
+      WASM_ENABLE: ${WASM_ENABLE:-false}
+      PB_DATA_MAX_OPEN_CONNS: ${PB_DATA_MAX_OPEN_CONNS:-20}
+      PB_DATA_MAX_IDLE_CONNS: ${PB_DATA_MAX_IDLE_CONNS:-5}
+      PB_AUX_MAX_OPEN_CONNS: ${PB_AUX_MAX_OPEN_CONNS:-8}
+      PB_AUX_MAX_IDLE_CONNS: ${PB_AUX_MAX_IDLE_CONNS:-2}
+      # Built-in S3 server: reached by Caddy on the same domain (path style), objects in ./bosbase-data/s3
+      S3_ADDR: 0.0.0.0:9000
+      S3_PUBLIC_ENDPOINT: https://${DOMAIN}
+      # Built-in mail server (docs/mail-guide.md): port 25 is published below
+      MAIL_ENABLE: ${MAIL_ENABLE:-true}
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME}
+      MAIL_PUBLIC_IP: ${MAIL_PUBLIC_IP:-}
+      MAIL_USER_ACCESS: ${MAIL_USER_ACCESS:-false}
+    ports:
+      - "${MAIL_PORT:-25}:25"
+    volumes:
+      - ./bosbase-data:/pb/pb_data
+      - ./pb_hooks:/pb_hooks
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    networks: [bosbase-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  postgres-db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pbosbase
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # sized for a 2GB server: raise shared_buffers on a bigger one
+    command: ["postgres", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-128MB}", "-c", "max_connections=60", "-c", "work_mem=8MB"]
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pbosbase"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    networks: [bosbase-net]
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  bosbase-net:
+    name: bosbase-net

@@ -1,0 +1,24 @@
+# Caddy gets and renews the HTTPS certificate of {$DOMAIN} by itself (the DNS record must point to this server,
+# and the ports 80 and 443 must be reachable). For a name without a public DNS record (eg. localhost) it uses
+# its own local certificate authority.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	# BosBase: the API, the admin UI and the home
+	@bosbase path / /api/* /_/* /_
+	handle @bosbase {
+		encode gzip
+		reverse_proxy bosbase:8090
+	}
+
+	# Everything else is the built-in S3 server (path style: /<bucket>/<key>): the signed requests of the S3
+	# clients and the anonymous downloads of the public files.
+	handle {
+		# a CDN in front of the site (eg. Cloudflare) would cache the public files for hours: keep it short so
+		# that making a file private takes effect within a minute
+		header ?Cache-Control "public, max-age=60"
+		reverse_proxy bosbase:9000
+	}
+}

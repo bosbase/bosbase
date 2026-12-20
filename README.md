@@ -96,7 +96,18 @@ Bosbase helps enterprises and developers reduce backend costs while enabling pow
 
 ## Quick Start
 
-### Using Docker (Recommended)
+### One command on your own server (Docker + Caddy)
+
+On a Linux server whose domain points to it, this installs BosBase, PostgreSQL, automatic HTTPS (Caddy), the built-in S3 server and the built-in mail server, and creates the first superuser:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bosbase/bosbase/main/deploy/install.sh | \
+  sudo bash -s -- --domain bosbase.example.com --email you@example.com
+```
+
+Updates are `./update.sh`, backups `./backup.sh`. See [`deploy/`](deploy/README.md) for the options, the files and the operation.
+
+### Using Docker Compose only
 
 Create a `docker-compose.yml` file with the following services, then run `docker compose up -d`:
 
@@ -191,11 +202,7 @@ Then, as a superuser, register your mail domain (`POST /api/mail/domains`, or th
 
 ## Self-Hosting
 
-For production-grade self-hosting (including PostgreSQL setup, reverse proxy with SSL, backups, monitoring, etc.), see the dedicated guide:
-
-→ [bosbase/self-host](https://github.com/bosbase/self-host)
-
-Includes one-click install scripts for Ubuntu/Rocky Linux, Docker Compose configurations, Caddy/NGINX reverse proxy, and more.
+For a production server use the scripts of [`deploy/`](deploy/README.md): Docker Compose with BosBase, PostgreSQL and Caddy (automatic HTTPS), one install command, update and backup scripts. The built-in S3 and mail servers are included; the DNS records for the mail server are in the [mail DNS setup guide](docs/mail-dns-setup.md). The former `bosbase/self-host` repository is deprecated.
 
 ## Support
 
