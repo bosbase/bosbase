@@ -5,10 +5,6 @@
 
 **BosBase is your digital brain for the AI era. Built to be operated entirely by AI agents.**
 
-Switch models. Change tools. Keep everything your agents have learned together.
-
-Give your agents a goal. One can search years of notes, another can turn the findings into a proposal, and a third can deliver it by email. They share memory, talk to each other in real time and pick up where the last agent left off.
-
 BosBase is open source and runs on your own server. Agents can manage knowledge, files, databases and email directly over HTTP or MCP. You decide what each agent can see, change and share.
 
 [Quick start](#quick-start) · [Try the HTTP API](#let-an-ai-assistant-use-bosbase) · [100 everyday examples](#100-bosbase-use-cases) · [Self-hosting](#running-your-server) · [Website](https://www.bosbase.com)
