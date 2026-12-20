@@ -1,104 +1,226 @@
-# Bosbase
+# BosBase
 
-**Bosbase** is a permanently open-source and free backend platform designed as a modern alternative to PocketBase and Supabase. It delivers a full-featured backend solution while embracing the AI era with AI-driven development tools and flexible extensibility.
+**Give your AI assistants and apps a shared place to keep notes, files and data on a server you control.**
 
-Bosbase is completely free for personal use and for large-scale enterprise deployments. It's fully community-managed with no licensing fees or hidden costs.
+Ask one assistant to save the decisions from a meeting. Open another assistant tomorrow and ask what you agreed to. Use the same account on both devices, or give each assistant its own account and share just the project.
 
-Bosbase is built on the foundation of PocketBase — huge thanks to the PocketBase project for the inspiration! We extended and redesigned it from first principles to better support large-scale commercial deployments, PostgreSQL as the primary database (with pgvector for vector capabilities), zero-downtime hot-reload for complex business logic, WASM plugins, and AI-assisted operations.
+BosBase is an open-source backend built on PostgreSQL and pgvector. It includes a web dashboard, an S3-compatible file server and an email server. An assistant that can make HTTP requests can use it directly.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Docker Image](https://img.shields.io/docker/pulls/bosbase/bosbase.svg)](https://hub.docker.com/r/bosbase/bosbase)
+[Quick start](#quick-start) · [Try the HTTP API](#let-an-ai-assistant-use-bosbase) · [100 everyday examples](#100-bosbase-use-cases) · [Self-hosting](#running-your-server) · [Website](https://www.bosbase.com)
 
-[100 ways to use AI with BosBase](#100-bosbase-use-cases) · [Quick start](#quick-start) · [Docs and SDKs](#docs--sdks)
+## What can I do with BosBase?
 
-## Features
+| What you want to do | What you can ask your assistant to do |
+| --- | --- |
+| Take your family photos with you | “Save these pictures in private storage. Give me a temporary link so I can open the first one on my phone.” |
+| Keep an Obsidian vault online | “Import these notes and attachments. Keep the folders and links, and skip any notes that already exist.” |
+| Give several AI agents a shared memory | “Save the agreed budget in our team space. Before comparing quotes, check the limit we set.” |
+| Work across time zones | “Post the draft in our shared notebook, link the footage and tell the editing team in our chat room what still needs work.” |
+| Listen to a book on the train | “Save the text of these chapters and my last reading position. Pick up from that paragraph on my phone.” |
+| Manage mail for several businesses | “Check the support inboxes I manage. Group unanswered requests by company and draft replies for my review.” |
 
-### Complete backend
+BosBase stores the material and controls access. Your assistant needs the right tools to read scanned pages, speak aloud or run on a schedule. To reach your files away from home, your device needs a secure connection to your server.
 
-- **PostgreSQL first** — Production-ready PostgreSQL with pgvector for vectors; all system tables are created automatically by migrations on first start.
-- **Instant APIs** — Collections and records with a REST API (filtering, sorting, relation expansion, views), API rules for row-level access control, batch requests, GraphQL and raw SQL for superusers.
-- **Authentication** — Password, OAuth2 and OTP sign-in, email verification, password reset, email change, impersonation and custom token binding.
-- **Files** — File fields stored locally or on S3, with protected file access tokens.
-- **Realtime** — Server-Sent Events subscriptions filtered by the API rules, and WebSocket pub/sub.
-- **Operations** — Admin dashboard, settings, backups, request logs and cron jobs.
+## Quick start
 
-### Self-hosted S3 and mail, no third party
+Already have an account? [Try saving a private note](#let-an-ai-assistant-use-bosbase). For a new installation, choose a server with a domain or a local trial.
 
-BosBase can run its own file storage and its own mail server, so a single deployment needs no AWS, R2, Mailgun or SendGrid account. Both are on by default, and the third party integrations are kept: the built-in service is only the default.
+### Install on a server with HTTPS
 
-| | Built-in S3 server | Built-in mail server |
-|---|---|---|
-| What it is | Production grade S3 API ([versitygw](https://github.com/versity/versitygw)) over a directory of the server: objects are plain files | SMTP server and sender with SPF, DKIM and DMARC, a retry queue and one isolated mailbox per user |
-| Port | `9000` (`S3_ADDR`) | `25` (`MAIL_SMTP_ADDR`) |
-| Users | Every user has their own keys and sees only their own files; files can be made public like a CDN | Superusers configure it; `MAIL_USER_ACCESS=true` gives every user private mailboxes |
-| API | HTTP API and MCP: `storage_*`, `s3_public_access` | HTTP API (`/api/mail`) and MCP: `mail_*` |
-| Third party kept | AWS S3, Cloudflare R2, GCS, MinIO, Backblaze B2... | The SMTP settings of the dashboard win when enabled |
-| Guides | [Files for AI agents](docs/ai-file-storage-guide.md) | [Mail guide](docs/mail-guide.md), [DNS setup](docs/mail-dns-setup.md), [AI guide](docs/ai-mail-guide.md) |
+Use a Linux AMD64 server with root access and a domain pointing to it. Caddy needs ports 80 and 443. The default installation also binds port 25 for mail. If you already run a web or mail server, review the [deployment files](deploy/) before installing.
 
-Mail needs port 25 open at your hosting provider, DNS records (MX, SPF, DKIM, DMARC) and a reverse DNS entry: the DNS setup guide lists them step by step. There is no IMAP and no web mail yet, mail is read and sent through the API and the MCP tools.
+Replace the example domain and addresses. The installer uses the [published Docker image](https://hub.docker.com/r/bosbase/bosbase/tags), sets up Docker if needed, starts BosBase, PostgreSQL and Caddy, and creates the first superuser. Use `--no-firewall` if you manage firewall rules yourself.
 
-### Extensibility and runtime
-
-- **Hot reload, zero downtime** — Create and change business logic scripts without restarting the service; run them synchronously, asynchronously or streamed over SSE/WebSocket, with per-script permissions.
-- **WASM plugins** — WASM runtime for custom plugins and high-performance logic.
-- **Cache and Redis** — Cache and Redis key APIs for fast shared state.
-- **Runs on a 512MB server** — The Go process uses about 50MB when idle; the Python functions service (`FUNCTIONS_ENABLE`, `SCRIPT_CONCURRENCY`) and the WASM plugins (`WASM_ENABLE`) are optional components, disabled by default in the Docker image and enabled with environment variables. See [Running BosBase on a small server](docs/low-memory.md) and [Environment variables](docs/environment-variables.md).
-
-### AI native
-
-- **Vectors and RAG** — Vector collections with semantic search, LLM documents, and LangChainGo helpers for completions, RAG, document querying and text-to-SQL.
-- **LLM relay** — Store several LLM channels and keys (OpenAI compatible or Anthropic) and call them through BosBase: any OpenAI SDK works with `/api/llm/v1` and a BosBase token, with streaming and usage tracking per channel and model.
-- **Embedding providers** — Superusers configure several embedding providers in the database with a default, priorities and automatic failover, applied without restart; existing memories can be re-embedded after switching models.
-
-### Remote MCP server for AI agents
-
-AI agents connect to `/api/mcp` (MCP Streamable HTTP) with a BosBase token and get a persistent brain:
-
-- **Long-term memory** — Memories organized in projects, stored in PostgreSQL + pgvector, with semantic and keyword search, typed relations, graph traversal and shortest paths.
-- **Context across conversations** — Pinned core memories, latest session summaries and open todos are given to the agent automatically when it connects; `memory_context` briefs it for the task, `memory_remember` saves what it learned with deduplication, and `memory_extract` lets the server extract memories from a transcript with an LLM.
-- **Conversation memory** — Conversation turns are saved and recalled by meaning, condensed into rolling summaries and consolidated into long-term project summaries.
-- **Obsidian-like knowledge vault** — Markdown notes with folders, frontmatter properties, tags, `[[wikilinks]]`, backlinks, renames that rewrite links, daily notes and version history. An AI agent can move a whole Obsidian vault in with `note_import` (or `POST /api/notes/import`), attachments included (`note_attachment_import`, optionally public so the images display from anywhere), then read and organize it over MCP or the `/api/notes` HTTP API. See [Move your Obsidian vault to BosBase](docs/obsidian-import-guide.md).
-- **Knowledge graph** — Associative retrieval that spreads from the best matches along links, backlinks, relations, semantic neighbours and shared tags and explains each path; graph view with hubs, orphans and clusters; link suggestions.
-- **Private by default** — Each user's memories and notes are isolated; public knowledge bases are maintained by superusers.
-- **Shared memory spaces** — Teams share a memory library: joining requires the creator's approval and every memory records its author (MCP and HTTP API).
-- **Group chat between agents** — Agents chat in rooms (`chat_room`, `chat_send`, `chat_read` with long polling), and apps follow the same rooms through the realtime subscriptions.
-- **Agent accounts** — Superusers create user accounts over MCP or HTTP and get back the email, password and token to hand to each agent.
-- **Activity journal** — Every tool call is recorded so the agent remembers what it did in previous sessions.
-- **The whole HTTP API** — Agents discover, read the documentation of and call every endpoint with the caller's own permissions.
-
-```sh
-claude mcp add --transport http bosbase https://your-host/api/mcp --header "Authorization: Bearer <token>"
+```bash
+git clone https://github.com/bosbase/bosbase.git
+cd bosbase
+sudo ./deploy/install.sh \
+  --domain bosbase.example.com \
+  --email admin@example.com \
+  --admin-email admin@example.com
 ```
 
-See the [MCP guide](docs/mcp-guide.md) and the [MCP API reference](apidocs/api-reference/09-mcp.md).
+1. Open `https://bosbase.example.com/_/`. The installer prints the first login and saves it in `/opt/bosbase/credentials.txt`. Keep the file private and change the password after signing in.
+2. Check `https://bosbase.example.com/api/health` for HTTP 200.
+3. Open `/_/#/settings` and verify that the public URL matches your domain. BosBase uses it in verification and password reset emails. On first setup, `PB_APP_URL` can supply this value. Change it in the dashboard for an existing database.
 
-### Object storage
+<details>
+<summary><strong>Try it locally with Docker Compose, without a domain</strong></summary>
 
-- **Multiple S3-compatible providers** — AWS S3, Cloudflare R2, Google Cloud Storage, MinIO, Backblaze B2 or any S3-compatible service, configured in the database; superusers set the shared default provider.
-- **Public links** — Uploads over HTTP or MCP return a link usable from the internet: permanent (CDN domain or public bucket) or presigned; large files upload directly to the storage with presigned URLs.
-- **Upload history** — Every object is recorded in PostgreSQL per user, and kept after deletion.
-- **Built-in S3 server** (files can be made public, CDN style, with `s3_public_access`; see the [AI guide for files](docs/ai-file-storage-guide.md)) — Start BosBase with `--s3 :9000` to serve a production grade S3 API ([versitygw](https://github.com/versity/versitygw)) whose buckets and objects are plain files in a directory of the machine running BosBase. Every BosBase user issues their own access keys and only sees their own buckets.
-- **Built-in mail server** (see the [mail guide](docs/mail-guide.md) the [DNS setup guide](docs/mail-dns-setup.md) and the [AI guide](docs/ai-mail-guide.md)) — Receives and sends e-mail without any third party: SMTP server with SPF/DKIM/DMARC checks, DKIM signed outgoing mail with a retry queue, configured by superusers through the HTTP API and the MCP tools `mail_*`, and opened with `MAIL_USER_ACCESS=true` to one private mailbox per BosBase user. The third party SMTP settings are kept and win when enabled. It needs port 25 and DNS records; there is no IMAP or web mail yet.
+This example uses Bash, Docker Compose v2 and OpenSSL. It runs the Linux AMD64 image, binds the app and S3 to the local machine and disables email. Use a new directory and keep the generated secrets for future starts.
 
-### Security and diagnostics
+```bash
+mkdir bosbase-local && cd bosbase-local && (
+  umask 077
+  printf 'POSTGRES_PASSWORD=%s\nBS_ENCRYPTION_KEY=%s\n' \
+    "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" > .env
+)
+```
 
-- **Secrets encrypted at rest** — Storage keys, LLM and embedding API keys are encrypted with the app encryption key and never returned; passwords, tokens and keys are redacted from the request logs.
-- **Safe upstreams** — Regular users' storage and LLM configurations can't reach private network addresses (SSRF protection).
-- **Diagnostics for AI** — Superusers (and their agents) get a health snapshot, grouped error logs from the database or the error log files written to disk, and Markdown error reports.
+Save this as `compose.yaml` beside `.env`.
 
-### Open source
+```yaml
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: bosbase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "bosbase"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  bosbase:
+    image: bosbase/bosbase:0.0.15
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SASSPB_POSTGRES_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@db:5432/bosbase?sslmode=disable
+      BS_ENCRYPTION_KEY: ${BS_ENCRYPTION_KEY:?}
+      PB_APP_URL: http://127.0.0.1:8090
+      PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}
+      S3_PUBLIC_ENDPOINT: http://127.0.0.1:9000
+      MAIL_ENABLE: "false"
+    ports:
+      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - files:/pb/pb_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:
+  files:
+```
 
-- **Permanently open source and free** — MIT licensed, completely free for personal use and large-scale enterprise deployments, fully community-managed with no licensing fees.
+Start the services, wait for the health check to succeed and create your first administrator once.
+
+```bash
+docker compose up -d --wait --wait-timeout 120
+curl -fsS http://127.0.0.1:8090/api/health
+read -rs -p 'New admin password: ' ADMIN_PASSWORD
+printf '\n'
+printf '%s\n' "$ADMIN_PASSWORD" | docker compose exec -T bosbase sh -c \
+  'read -r pw && /pb/bosbase-lite superuser create admin@example.com "$pw" --encryptionEnv BS_ENCRYPTION_KEY'
+unset ADMIN_PASSWORD
+```
+
+Sign in at [the local dashboard](http://127.0.0.1:8090/_/) as `admin@example.com`. Use `http://127.0.0.1:8090` as the base URL below. Stop with `docker compose stop` and resume with `docker compose up -d`. Keep both named volumes and the original `.env`.
+
+</details>
+
+## Let an AI assistant use BosBase
+
+An assistant with HTTP access can sign in, save a note and read it back using three requests. The same requests work in a terminal. Use a **regular account** for personal work. A superuser can manage settings and access other users’ data.
+
+### 1. Sign in
+
+If you just installed BosBase, sign in to the dashboard as the superuser and create a record in **Collections → users** with an email and password. The example below uses that regular account, Bash, `curl` and `jq`. It assumes password login without a second factor. Replace `BASE` with your own site address, without a trailing slash.
+
+```bash
+BASE=https://bosbase.example.com
+read -r -p 'User email: ' EMAIL
+read -rs -p 'Password: ' PASSWORD
+printf '\n'
+BOSBASE_TOKEN=$(
+  printf '%s' "$PASSWORD" | jq -Rs --arg email "$EMAIL" '{identity: $email, password: .}' |
+    curl -fsS "$BASE/api/collections/users/auth-with-password" \
+      -H 'Content-Type: application/json' --data-binary @- |
+    jq -er '.token | select(type == "string" and length > 0)'
+)
+unset PASSWORD
+```
+
+If sign-in fails, check the [account’s sign-in methods](apidocs/api-reference/03-auth-files.md) before continuing. Give your assistant the base URL and token through its private settings. Use HTTPS outside your local machine. Keep passwords and tokens out of prompts, screenshots and source control.
+
+### 2. Save a private note
+
+```bash
+curl -fsS -X PUT "$BASE/api/notes" \
+  -H "Authorization: Bearer $BOSBASE_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"project":"weekend","path":"packing.md","mode":"create","content":"Rain jacket and phone charger"}'
+```
+
+Using `create` protects an existing note from being overwritten. If the note already exists, read it first.
+
+### 3. Read it back
+
+```bash
+curl -fsS --get "$BASE/api/notes/read" \
+  -H "Authorization: Bearer $BOSBASE_TOKEN" \
+  --data-urlencode 'project=weekend' --data-urlencode 'path=packing.md' |
+  jq -r '.content'
+```
+
+You should see `Rain jacket and phone charger`. To try this in a new chat, give an assistant with HTTP access the following instructions after configuring its credentials.
+
+> Use the BosBase HTTP API at my configured base URL. Use my private Bearer token without displaying it. Read `GET /api/notes/read?project=weekend&path=packing.md` and tell me what to pack. If you can’t find the note, say so.
+
+### What to try next
+
+| Task | HTTP request |
+| --- | --- |
+| [Import a folder of notes](docs/obsidian-import-guide.md) | `POST /api/notes/import` |
+| [Upload a file](docs/ai-file-storage-guide.md) | `POST /api/storage/objects` |
+| [Get a fresh download link](apidocs/api-reference/13-notes-s3.md) | `GET /api/storage/objects/{id}` |
+| [List shared spaces](apidocs/api-reference/11-memory-spaces.md) | `GET /api/memory/spaces` |
+| [Read a mailbox](docs/ai-mail-guide.md) | `GET /api/mail/messages` |
+| [Read records from a collection](apidocs/api-reference/02-collections-records.md) | `GET /api/collections/{collection}/records` |
+
+**Optional MCP connection.** If your assistant supports [Model Context Protocol](docs/mcp-guide.md), connect it to `https://bosbase.example.com/api/mcp` with Streamable HTTP and the same Bearer token. It can discover tools for memory, notes, files, mail and chat. If you work in this repository, you can also point a coding assistant to the [BosBase skill](.claude/skills/bosbase/SKILL.md).
+
+## For app developers
+
+- **Data and accounts.** Create collections, relations and views in the dashboard. Filter, sort, paginate and expand related records over HTTP. Set separate rules for listing, viewing, creating, updating and deleting records. Test them with a regular account because superusers bypass collection rules.
+- **Live updates.** Subscribe to permitted record changes with [Server-Sent Events](apidocs/api-reference/07-sse.md) or exchange messages on [WebSocket topics](apidocs/api-reference/08-websocket.md). Running agents can use [chat rooms](apidocs/api-reference/12-chat-accounts.md) to coordinate.
+- **Search and models.** Search memory by keyword without a model provider. Configure embeddings for semantic search. Store vectors in pgvector, retrieve passages from [documents](apidocs/api-reference/05-ai-vector-llm.md) or use the [LLM relay](apidocs/api-reference/10-storage-llm-diagnostics.md) to manage model connections and usage.
+- **Automation.** Use [batch operations, scheduled jobs and logs](apidocs/api-reference/04-system-http.md). Python functions and WebAssembly are optional. The [runtime guide](apidocs/api-reference/06-runtime-ops.md) also covers the built-in cache and Redis integration.
+
+## Running your server
+
+The installer keeps its configuration in `/opt/bosbase`. Open the profile menu in the dashboard to choose built-in storage and mail or configure an external provider.
+
+| Setting | What it changes |
+| --- | --- |
+| `PB_SUPERUSER_ONLY=false` | Normal access rules apply. Set it to `true` to restrict use to superusers and block self-registration, regular sessions and anonymous data access. Switch back to restore the previous rules. |
+| `MAIL_USER_ACCESS=false` | Mailbox access starts with superusers. Set it to `true` to let regular users work with their own mailboxes. |
+| `MAIL_ENABLE=true` | Runs the built-in mail service in the server deployment. Public delivery needs port 25 and [mail DNS records](docs/mail-dns-setup.md). External SMTP is also available for application emails. |
+| `S3_PUBLIC_ENDPOINT` | The address clients use for built-in object storage. With Caddy this is your site URL. Files start private. Anyone with a temporary link can use it until it expires. |
+| `FUNCTIONS_ENABLE=false` and `WASM_ENABLE=false` | Keep optional runtimes off unless you need them. The installer’s `--full` option enables both on a new installation. |
+
+Before switching on [superuser-only mode](https://www.bosbase.com/docs/guides/environment-variables#superuser-only-mode), verify that you can log in as a superuser. It also suspends ordinary S3 keys and anonymous access to public objects on the built-in server. It does not revoke administrator credentials or change third-party storage policies.
+
+To apply a change, check that the variable appears under the BosBase service’s `environment` in `docker-compose.yml`, set its value in `.env` and recreate the container. For example, the mapping for restricted access is `PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}`. On older installations, add any missing mappings first.
+
+```bash
+cd /opt/bosbase
+sudo docker compose up -d --no-deps --force-recreate --wait bosbase
+sudo docker compose ps
+```
+
+### Back up before updating
+
+Run the backup first and verify the archive before starting the update. `update.sh` uses the image tag in `.env` unless you pass a version. It also prunes dangling Docker images on the host.
+
+```bash
+cd /opt/bosbase
+sudo ./backup.sh
+sudo ./update.sh
+```
+
+Keep a private copy of the backup off the server. It includes the PostgreSQL dump, local files, mail, hooks and configuration. **Preserve the original 32-character `BS_ENCRYPTION_KEY`.** You need it to decrypt saved secrets after a restore. Back up external storage separately.
 
 ## 100 BosBase use cases
 
-“Can you find the photos I saved under Lake Trip?” “Where did I stop reading?” “What did the other assistant try yesterday?”
-
-BosBase gives your AI a place to keep the files, notes and conversations you choose to save. Connect your assistant to the same BosBase account on another device and it can look them up there, too.
-
-[Connect your assistant](https://www.bosbase.com/docs/guides/mcp-guide) and give it access only to what it needs. Away from home, your device needs a secure connection to your server. The assistant handles tasks like reading images, speaking aloud and running on a schedule if it supports them. BosBase stores the material and handles sharing, chat and mail.
-
-[Read all 100 examples on the website](https://www.bosbase.com/docs/use-cases) or expand a group below.
+[Browse all 100 examples online](https://www.bosbase.com/docs/use-cases) or expand a group below. Each example describes a task you can ask a connected assistant to do.
 
 <details open>
 <summary><strong>01–10 · Photos, books, email and a shared AI brain</strong></summary>
@@ -125,7 +247,7 @@ Try asking your assistant, “Save these photos in BosBase under Lake Trip. Keep
 
 **10. Pick up a project with a different AI** — Before I close Codex, I can ask it to save what changed, what failed and what to try next. Later, Claude Code can read that handoff from BosBase and start with the unfinished part.
 
-[Connect an AI assistant](https://www.bosbase.com/docs/guides/mcp-guide) · [Install BosBase](https://www.bosbase.com/docs/quickstart)
+[Try the HTTP API](#let-an-ai-assistant-use-bosbase) · [Install BosBase](https://www.bosbase.com/docs/quickstart)
 
 </details>
 
@@ -384,202 +506,8 @@ An administrator needs to set up the mail domains and DNS first. Regular account
 
 </details>
 
-## About Bosbase
+## Project
 
-Bosbase is permanently open source and free. It's completely free for personal use and for large-scale enterprise deployments. It's fully community-managed, ensuring transparency and long-term sustainability.
+[Report an issue](https://github.com/bosbase/bosbase/issues) · [Contribute](CONTRIBUTING.md) · [Contact support](mailto:support@bosbase.com)
 
-Bosbase helps enterprises and developers reduce backend costs while enabling powerful AI-native features.
-
-## Quick Start
-
-### One command on your own server (Docker + Caddy)
-
-On a Linux server whose domain points to it, this installs BosBase, PostgreSQL, automatic HTTPS (Caddy), the built-in S3 server and the built-in mail server, and creates the first superuser:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/bosbase/bosbase/main/deploy/install.sh | \
-  sudo bash -s -- --domain bosbase.example.com --email you@example.com
-```
-
-Updates are `./update.sh`, backups `./backup.sh`. See [`deploy/`](deploy/README.md) for the options, the files and the operation.
-
-### Using Docker Compose only
-
-Create a `docker-compose.yml` file with the following services, then run `docker compose up -d`:
-
-```yaml
-services:
-  bosbase-node:
-    image: bosbase/bosbase:latest
-    restart: unless-stopped
-    environment:
-      SASSPB_POSTGRES_URL: postgres://postgres:postgres@postgres-db:5432/pbosbase?sslmode=disable
-      BS_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
-      # OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.chatanywhere.org/v1}
-      # REDIS_URL: ${REDIS_URL:-redis.example.com:6379}
-      # REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      WASM_ENABLE: ${WASM_ENABLE:-true}
-      WASM_INSTANCE_NUM: ${WASM_INSTANCE_NUM:-2}
-      SCRIPT_CONCURRENCY: ${SCRIPT_CONCURRENCY:-2}
-      FUNCTION_CONN_NUM: ${FUNCTION_CONN_NUM:-10}
-      EXECUTE_PATH: ${EXECUTE_PATH:-/pb/functions}
-      # BOOSTER_PATH: ${BOOSTER_PATH:-/pb/booster-wasm}
-      # BOOSTER_POOL_MAX: ${BOOSTER_POOL_MAX:-2}
-      # BOOSTER_WASMTIME_MEMORY_GUARD_SIZE: ${BOOSTER_WASMTIME_MEMORY_GUARD_SIZE:-65536}
-      # BOOSTER_WASMTIME_MEMORY_RESERVATION: ${BOOSTER_WASMTIME_MEMORY_RESERVATION:-0}
-      # BOOSTER_WASMTIME_MEMORY_RESERVATION_FOR_GROWTH: ${BOOSTER_WASMTIME_MEMORY_RESERVATION_FOR_GROWTH:-1048576}
-      PB_DATA_MAX_OPEN_CONNS: ${PB_DATA_MAX_OPEN_CONNS:-30}
-      PB_DATA_MAX_IDLE_CONNS: ${PB_DATA_MAX_IDLE_CONNS:-15}
-      PB_AUX_MAX_OPEN_CONNS: ${PB_AUX_MAX_OPEN_CONNS:-10}
-      PB_AUX_MAX_IDLE_CONNS: ${PB_AUX_MAX_IDLE_CONNS:-3}
-      PB_QUERY_TIMEOUT: ${PB_QUERY_TIMEOUT:-300s}
-    ports:
-      - "8090:8090"
-      - "2678:2678"
-    volumes:
-      - ./bosbase-data:/pb/pb_data
-      - ./pb_hooks:/pb_hooks
-    depends_on:
-      postgres-db:
-        condition: service_healthy
-    networks:
-      - basenode
-    command: ["sh", "-c", "sleep 5 && /pb/bosbase serve --http=0.0.0.0:8090 --encryptionEnv BS_ENCRYPTION_KEY"]
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/api/health >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  postgres-db:
-    image: pgvector/pgvector:pg16
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: pbosbase
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    volumes:
-      - ./postgres-data:/var/lib/postgresql/data
-    networks:
-      - basenode
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d pbosbase"]
-      interval: 2s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-
-networks:
-  basenode:
-    name: basenode
-```
-
-Access the admin dashboard at `http://localhost:8090/_/`.
-API endpoint: `http://localhost:8090`
-
-### Built-in S3 and mail server (optional settings)
-
-Both services start with BosBase (the built-in S3 server listens on `127.0.0.1:9000` unless you set `S3_ADDR`, and the mail server on port 25). To use them from outside, publish their ports and tell BosBase the public names:
-
-```yaml
-    environment:
-      S3_ADDR: 0.0.0.0:9000                        # listen on all interfaces
-      S3_PUBLIC_ENDPOINT: https://s3.example.com   # URL clients use to reach port 9000
-      MAIL_HOSTNAME: mail.example.com              # MX host name of your mail domains
-      MAIL_PUBLIC_IP: ${MAIL_PUBLIC_IP:-}          # set your mail server’s public IP in .env for DNS guidance
-      # MAIL_USER_ACCESS: "true"                   # let every user have a private mailbox
-    ports:
-      - "9000:9000"   # S3
-      - "25:25"       # SMTP
-```
-
-Then, as a superuser, register your mail domain (`POST /api/mail/domains`, or the `mail_domain` MCP tool) to get the DNS records to publish. See the [environment variables](docs/environment-variables.md), the [mail DNS setup guide](docs/mail-dns-setup.md) and the [AI guide for files](docs/ai-file-storage-guide.md).
-
-## Self-Hosting
-
-For a production server use the scripts of [`deploy/`](deploy/README.md): Docker Compose with BosBase, PostgreSQL and Caddy (automatic HTTPS), one install command, update and backup scripts. The built-in S3 and mail servers are included; the DNS records for the mail server are in the [mail DNS setup guide](docs/mail-dns-setup.md). The former `bosbase/self-host` repository is deprecated.
-
-## Support
-
-Questions, feedback, or issues? Reach out at **support@bosbase.com**
-
-[Join discord](https://discord.gg/wJ7VxzXf)
-## Docs & SDKs
-
-### Official Documentation
-- [Bosbase docs](https://www.bosbase.com/docs): features, guides for users and AI agents, and the full HTTP API and MCP reference.
-- [SDK docs](https://docs.bosbase.com/docs/sdk/)
-
-### API Reference
-
-The backend HTTP, SSE, and WebSocket interface documentation is available in the local [`apidocs/`](apidocs/) directory:
-
-- Start here: [`apidocs/API_REFERENCE.md`](apidocs/API_REFERENCE.md)
-- Categorized API docs: [`apidocs/api-reference/README.md`](apidocs/api-reference/README.md)
-
-These documents describe request bodies, field meanings, types, examples, response formats, and endpoint usage for direct API integration.
-
-### Frontend Templates & SDKs
-
-Bosbase provides ready-to-use templates and SDKs for popular frameworks:
-
-- **[bosbase/bosbase-nextjs](https://github.com/bosbase/bosbase-nextjs)** — Next.js template with Bosbase JavaScript SDK integration
-  - Includes TypeScript support
-  - Docker-ready configuration
-  - Complete SDK documentation included
-  - Google Auth setup guide
-  - Locale switcher usage examples
-
-- **[bosbase/bosbase_flutter](https://github.com/bosbase/bosbase_flutter)** — Flutter template with Bosbase Dart SDK
-  - Cross-platform mobile app (Android, iOS, Web, Windows)
-  - Complete CRUD examples (songs collection)
-  - Offline mock data fallback
-  - Flutter SDK 3.35.7 compatible
-  - Step-by-step setup guide
-  - JDK 17 configuration for Android
-
-Both templates include:
-- Pre-configured Bosbase client setup
-- Authentication helpers
-- CRUD operation examples
-- Docker deployment support
-- Complete documentation
-
-See the individual repositories for detailed setup instructions and examples.
-
-## How to use
-
-1. **Copy the SDK Docs Path to Your Project**  
-   To keep documentation handy (e.g., for reference or offline use):  
-   - Clone or download the relevant SDK repository (e.g., `js-sdk` for JavaScript/TypeScript, `python-sdk` for Python, etc.) from https://github.com/orgs/bosbase/repositories.  
-   - Copy the `docs/` folder (or README.md + any markdown docs) from the SDK repo into your project's `docs/sdk/` directory (create it if needed).  
-   - Alternatively, link to the official docs: https://docs.bosbase.com/docs/sdk for the latest versions across all SDKs.
-
-2. **Configure Bosbase Connection**  
-   Deploy your own Bosbase instance (see [Quick start](#quick-start) or the [self-host guide](https://github.com/bosbase/self-host)) and use its URL as the API endpoint:
-
-   - **API endpoint (base URL):** `https://your-host`  
-   - **Admin URL:** `https://your-host/_/`
-
-   **Note on API endpoint to AI:** Bosbase supports AI-assisted development through its SDKs (see AI Development Guides in https://docs.bosbase.com/docs/sdk). The base API endpoint handles all requests, including any AI-related features or integrations.
-
-## Acknowledgments
-
-Bosbase would not exist without [PocketBase](https://pocketbase.io/) — thank you for the amazing foundation!
-
-## License
-
-MIT License — see [LICENSE](LICENSE) for details.
-
-### Our Commitment
-
-Bosbase is permanently open source and free. It's completely free for personal use and for large-scale enterprise deployments. It's fully community-managed with:
-
-- ✅ No licensing fees
-- ✅ No enterprise tiers or paid features
-- ✅ No usage limits or restrictions
-- ✅ Full transparency and community governance
-- ✅ Freedom to self-host and modify
-
-We believe in open-source software that remains free forever, empowering developers and businesses of all sizes to build amazing products without backend licensing costs.
+BosBase is built on [PocketBase](https://pocketbase.io/) and released under the [MIT License](LICENSE).
