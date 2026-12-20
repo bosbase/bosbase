@@ -134,6 +134,8 @@ conversation, a message that fails the DMARC policy of its domain is rejected (`
 
 ## 5. Using it from an AI agent (MCP)
 
+The [guide for AI agents](ai-mail-guide.md) explains the rules, the recipes and the errors an agent must know.
+
 | Tool | Actions |
 |---|---|
 | `mail_status` | Host name, receiving or not, served domains. |

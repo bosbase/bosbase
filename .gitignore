@@ -4,3 +4,4 @@ wasmedge/
 # Private files (server credentials...): never commit
 PRODUCTION_SERVER.local.md
 *.local.md
+offical_web/

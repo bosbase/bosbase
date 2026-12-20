@@ -3,7 +3,7 @@
 The built-in mail service receives and sends e-mail for the domains registered by a superuser. Every route requires
 authentication, and unless `MAIL_USER_ACCESS=true` only superusers can use them (regular users get `403`, the status route excepted) and acts on the mailboxes of the authenticated user: a message, address or delivery of another user
 answers `404`. Superusers can add `all=true` to the list routes. The user guide (DNS records, ports, limits) is
-[docs/mail-guide.md](../../docs/mail-guide.md). The routes have an MCP tool each (`mail_status`, `mail_domain`,
+[docs/mail-guide.md](../../docs/mail-guide.md); the instructions for AI agents are in [docs/ai-mail-guide.md](../../docs/ai-mail-guide.md). The routes have an MCP tool each (`mail_status`, `mail_domain`,
 `mail_address`, `mail_messages`, `mail_send`).
 
 ## Status
