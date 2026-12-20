@@ -9,7 +9,7 @@ Bosbase is built on the foundation of PocketBase — huge thanks to the PocketBa
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Docker Image](https://img.shields.io/docker/pulls/bosbase/bosbase.svg)](https://hub.docker.com/r/bosbase/bosbase)
 
-[Explore 100 use cases](#100-bosbase-use-cases) · [Quick start](#quick-start) · [Docs and SDKs](#docs--sdks)
+[100 ways to use AI with BosBase](#100-bosbase-use-cases) · [Quick start](#quick-start) · [Docs and SDKs](#docs--sdks)
 
 ## Features
 
@@ -92,279 +92,295 @@ See the [MCP guide](docs/mcp-guide.md) and the [MCP API reference](apidocs/api-r
 
 ## 100 BosBase use cases
 
-Give three AI agents a shared brain, run an object storage service for a community, or turn an Obsidian vault into a website that a family can explore together.
+“Can you find the photos I saved under Lake Trip?” “Where did I stop reading?” “What did the other assistant try yesterday?”
 
-These are projects you can build with BosBase. It provides accounts, access rules, data storage, realtime events and MCP tools. You supply the interface, business rules and any workers or external models a project calls for.
+BosBase gives your AI a place to keep the files, notes and conversations you choose to save. Connect your assistant to the same BosBase account on another device and it can look them up there, too.
 
-Expand a group below or [browse all 100 projects on the website](https://www.bosbase.com/docs/use-cases).
+[Connect your assistant](https://www.bosbase.com/docs/guides/mcp-guide) and give it access only to what it needs. Away from home, your device needs a secure connection to your server. The assistant handles tasks like reading images, speaking aloud and running on a schedule if it supports them. BosBase stores the material and handles sharing, chat and mail.
 
-<details>
-<summary><strong>01–10 · A shared brain for AI agents</strong></summary>
+[Read all 100 examples on the website](https://www.bosbase.com/docs/use-cases) or expand a group below.
 
-[MCP setup](https://www.bosbase.com/docs/guides/mcp-guide) · [Shared spaces](https://www.bosbase.com/docs/api/memory-spaces)
+<details open>
+<summary><strong>01–10 · Photos, books, email and a shared AI brain</strong></summary>
 
-**1. A shared brain for a product team** — Give a planner, a coding agent and a reviewer separate accounts in one shared memory space. The planner saves acceptance criteria, the coder links each change to a decision and the reviewer adds test results. Each agent keeps its scratch work private.
+Try asking your assistant, “Save these photos in BosBase under Lake Trip. Keep them private. Give me a temporary link to the first one so I can check it on my phone.”
 
-**2. The 3 a.m. bug hunt** — A night worker captures a failing job's inputs and a redacted log excerpt. A debugging agent saves its smallest reproduction in a note. The morning reviewer can rerun it and see which theories already failed.
+**1. See my family photos away from home** — I can ask my AI assistant to set up private storage in BosBase and upload the family photos I choose. When I’m visiting my parents, I can ask for a link to last summer’s pictures without bringing my laptop.
 
-**3. A research team that disagrees** — Ask two agents to investigate the same claim independently. Store each source and verdict as linked memories. A third agent follows the links to find exactly where their evidence diverges.
+**2. Keep my Obsidian notes online** — I can ask AI to import my Obsidian notes into BosBase with their folders and links. From another computer, I can ask it to find the packing list I wrote last year and read it back.
 
-**4. A translator's living glossary** — When an editor approves a translation, save the term, product area and example sentence. Translation agents search that project before tackling the next screen, so a word like “workspace” stays consistent.
+**3. Give several AI assistants one shared memory** — My planning assistant can save the budget and deadline in a shared BosBase space. When my shopping assistant compares quotes, it can look up those limits instead of asking me all over again.
 
-**5. A design critique room** — Post a screenshot reference in an agent chat room. Ask accessibility, copy and localization agents to reply against the same revision. Save the designer's choices in a decision note.
+**4. Let my AI assistants talk to each other live** — My coding assistant can post “The fix is ready” in a BosBase chat room. While both assistants are running, my testing assistant can pick up the message and reply with the test results. I don’t have to copy messages between windows.
 
-**6. A test writer that remembers customers** — Turn resolved support tickets into anonymized examples with expected behavior. A QA agent retrieves relevant examples when a change touches the same feature and proposes regression tests.
+**5. Run email for a whole group of companies** — I can have AI set up each subsidiary’s domain and department addresses in BosBase. Once mail is configured, BosBase receives incoming mail automatically and delivers outgoing messages. With a schedule and my approval, an AI agent can send the weekly notice from our head office mailbox.
 
-**7. A handoff between coding tools** — End a Codex session with a project summary, a list of uncommitted changes and one failing command. Claude Code can retrieve that context through MCP and pick up the next experiment without the full transcript.
+**6. Give everyone their own space for files** — I can have AI set up separate BosBase accounts for family members or coworkers. We use the same server, but each person can upload and retrieve their own files without sharing a password.
 
-**8. A studio of recurring characters** — Give writing agents a shared vault of character histories and a timeline. Before drafting a scene, retrieve earlier appearances and flag contradictions for the editor.
+**7. Take my paper books with me** — I can photograph pages from a book I’m allowed to copy. An AI that can read images can extract the text and save it chapter by chapter in BosBase. On the train, I can ask a voice assistant to read from the last paragraph I bookmarked.
 
-**9. A queue of questions for a human** — When agents hit an ambiguous decision, have them create records linked to the same project. A human answers once in a dashboard. Subscribed workers resume with the approved answer.
+**8. Work across time zones without waiting for a meeting** — Before I sign off, I can ask AI to save a draft in our shared BosBase notebook and add temporary links to photos and video I uploaded. A teammate with editing rights can ask their assistant to revise the draft, upload an edited video and leave a note about what changed.
 
-**10. An agent team retrospective** — Combine the activity journal with task outcomes to see which agent calls frequently precede a retry. A team lead can inspect those sessions and revise the instructions that caused the confusion.
+**9. Keep a family history in everyone’s own words** — I can have AI save Grandma’s account of the move and my uncle’s version as separate notes linked to the same house. Later I can ask where the two stories differ and see both originals.
 
-</details>
+**10. Pick up a project with a different AI** — Before I close Codex, I can ask it to save what changed, what failed and what to try next. Later, Claude Code can read that handoff from BosBase and start with the unfinished part.
 
-<details>
-<summary><strong>11–20 · Object storage for many users</strong></summary>
-
-[File workflows](https://www.bosbase.com/docs/guides/ai-files-guide) · [S3 API](https://www.bosbase.com/docs/api/notes-s3)
-
-**11. A storage service for a makerspace** — Issue each member an S3 key and let them manage their own buckets. Members can connect familiar S3 clients, and the operator can revoke one departing member's key without rotating everyone else's.
-
-**12. A film shoot with no central drive** — Give camera crews large-file upload links. Store scene, take, camera and object ID in a shot log. An editor can find every angle of take four before downloading a single video.
-
-**13. A print shop's artwork desk** — Accept large design files through presigned uploads. Link each revision to a proof record and the customer's approval, so the printer can retrieve the exact file that was signed off.
-
-**14. A public shelf inside a private archive** — A museum keeps scans in private storage and publishes only the web-sized images under a chosen prefix. Its exhibit site can serve those images while the original scans stay private.
-
-**15. A sound library for game developers** — Store field recordings with duration, location and license metadata. Let designers search for “rain on metal,” preview a short clip and request a temporary link to the master.
-
-**16. A build download page for testers** — Have CI upload a build, checksum and commit ID. A tester signs in, selects a device and gets a temporary download link for the right artifact. Keep the installation notes beside it.
-
-**17. An archive for a telescope club** — Link each night's raw frames to a target, exposure and calibration set. Members can fetch the exact inputs behind a published image and try a different processing pipeline.
-
-**18. A photo booth that respects guests** — Give each booth session a random claim code. Your app exchanges it for a short-lived link to that session's photos. A cleanup job removes expired albums from storage.
-
-**19. A podcast feed with replaceable audio** — Use a public S3 object for each episode and keep show notes in records. Replace the object's content under the same key to fix an edit, then refresh any CDN cache.
-
-**20. A storage migration rehearsal** — Connect a second provider and copy a sample of objects with a worker. Save source and destination IDs, compare checksums and test downloads before changing the default provider.
+[Connect an AI assistant](https://www.bosbase.com/docs/guides/mcp-guide) · [Install BosBase](https://www.bosbase.com/docs/quickstart)
 
 </details>
 
 <details>
-<summary><strong>21–30 · An online Obsidian-style vault</strong></summary>
+<summary><strong>11–20 · Photos, videos and files</strong></summary>
 
-[Vault import](https://www.bosbase.com/docs/guides/obsidian-import-guide) · [Notes API](https://www.bosbase.com/docs/api/notes-s3)
+A temporary link works for anyone who has it until it expires. Share it only with the intended recipient.
 
-**21. A browser home for an Obsidian vault** — Import Markdown and attachments with their relative paths. Build a web reader around note search, backlinks and history so a borrowed laptop can open the vault without a local copy.
+**11. Send a video that won’t fit in an email** — I can ask AI to upload the original video to my private storage and give me a temporary download link. My cousin can get the full video without my having to split it into pieces.
 
-**22. A private family museum** — Interview a relative and link the transcript to people, places and scanned photographs. A grandchild can start at a street address and follow backlinks to everyone who once lived there.
+**12. Hear my child grow up** — Every birthday I can record my child answering the same three questions. I can ask AI to store each recording by year, then bring up “What do you want to be?” at ages five, eight and twelve for us to play together.
 
-**23. A lab notebook with a rewind button** — Give each experiment a dated note linked to its datasets and protocol. When a result changes, compare note versions to see which step was edited between runs.
+**13. Put names back on old family photographs** — While my relatives still remember who stood where, I can ask AI to save their captions beside each scan. Years later a search for a name can bring back the photo and the story behind it.
 
-**24. A field guide to a neighborhood** — Residents record tree species, murals and vanished storefronts in linked notes. A small map app reads coordinates from note properties and opens the stories attached to each corner.
+**14. Give a printer one file, not my whole folder** — I can ask for a temporary link to the approved poster. The printer gets the file without an account or access to my unfinished designs.
 
-**25. A cookbook with a family tree** — Keep a base recipe and link each variation to it. Search tags for ingredients, follow backlinks to substitutions and restore last winter's version if this year's batch disappoints.
+**15. Replace a menu without reprinting the QR code** — I can ask AI to publish a café menu from BosBase and use that link for the QR code. When prices change, AI can replace the PDF at the same address.
 
-**26. A reading group across time zones** — Create one note per chapter and one per reader's response in a shared space. A facilitator follows backlinks to collect disagreements before the group meets.
+**16. Find out what I’ve made public** — I can ask AI to list the files and folders I’ve made public in BosBase. After the event, I can have it remove the public link for the handouts. Copies people already downloaded stay with them.
 
-**27. A game master's campaign atlas** — Use notes for towns, characters and unresolved promises. Keep spoilers in a private project and put player discoveries in a separate shared space. Check the graph before the next session.
+**17. Rebuild the order of a box of home movies** — As we watch digitized tapes, I can tell AI which birthdays, houses and people we recognize. It can save those clues with the file names and make a viewing order that flags any dates we’re unsure of.
 
-**28. A household repair memory** — Save a photo, a part number and a note about each fix. Link them to the fixture. The next time a tap leaks, follow its backlinks to the washer size that actually fit.
+**18. Send a fresh link without uploading again** — If a client comes back after their download link expires, I can ask AI for a new link to the same stored file. I don’t need to track down the original drive.
 
-**29. A handbook that reveals missing pages** — Import a team's Markdown handbook and use the link graph to find isolated pages. Turn unresolved links into writing assignments and check the graph again after each edit.
+**19. Use the storage I already pay for** — I can ask AI to connect my existing S3-compatible storage account to BosBase. I can choose where a new archive goes without moving all my old files first.
 
-**30. A decision diary for a future self** — Record a difficult choice, assumptions and a review date. A scheduled worker finds decisions due for review and opens the original note so you can compare the prediction with the outcome.
+**20. Retire a lost laptop’s storage key** — If I gave each computer its own storage key, I can ask AI to revoke just the lost laptop’s key. My desktop can carry on uploading with its own key.
 
-</details>
-
-<details>
-<summary><strong>31–40 · Mailboxes that drive real work</strong></summary>
-
-[Mail setup](https://www.bosbase.com/docs/guides/mail-dns-setup) · [Mail API](https://www.bosbase.com/docs/api/mail)
-
-**31. A support inbox that remembers fixes** — A worker reads incoming mail, links replies to ticket records and retrieves similar resolved cases. The support agent reviews a draft answer and sends it from the correct mailbox.
-
-**32. An inbox for every construction project** — Create an address per site. A worker files incoming progress photos under the corresponding job and links them to a dated site diary. Supervisors can find the original message behind each photo.
-
-**33. A newsletter reading desk** — Route subscriptions into a dedicated mailbox. A scheduled script extracts article links, stores each URL once and builds a private weekly reading list grouped by topic.
-
-**34. A receipt drawer for a touring band** — Musicians forward receipts to a tour mailbox. Save attachments in object storage and let the sender confirm the amount and show date on an expense record before export.
-
-**35. A repair shop's quote tracker** — Send each estimate with a job reference. Match replies to the original message ID and bring requests for changes to the front of the queue. Staff record explicit approval before ordering parts.
-
-**36. A community radio request line** — Invite listeners to email song requests. A producer turns messages into a live shortlist, merges duplicate tracks and checks off each dedication as it airs.
-
-**37. An email test bench for staging** — Give a staging app test mailboxes on a domain you control. A test runner fetches messages, checks reset links and inspects raw MIME for broken attachments without contacting real customers.
-
-**38. A supplier price comparison** — Collect quotes in a purchasing mailbox and link each attachment to a bid. A reviewer enters normalized units and delivery windows so the team can compare offers side by side.
-
-**39. A journal you can write by email** — Send a thought to a private mailbox from any device. After verifying the sender, a worker appends it to a daily note and records the message ID to prevent duplicate entries.
-
-**40. An outgoing mail exception desk** — Read the delivery queue and group failures by destination domain. Show staff which notices are still queued and which failed, so they can fix an address before resending.
+[Work with files](https://www.bosbase.com/docs/guides/ai-files-guide) · [Storage and sharing](https://www.bosbase.com/docs/api/notes-s3)
 
 </details>
 
 <details>
-<summary><strong>41–50 · Live coordination in the field</strong></summary>
+<summary><strong>21–30 · Notes I can actually find again</strong></summary>
 
-[Record subscriptions](https://www.bosbase.com/docs/api/sse) · [WebSocket messages](https://www.bosbase.com/docs/api/websocket)
+Importing makes a copy of your notes. Changes in your local Obsidian vault need another import or an explicit update.
 
-**41. A theater's backstage cue board** — Store the running order as records. The stage manager publishes a live “stand by” signal over WebSocket and saves completed cues so a reconnecting screen can recover its place.
+**21. Bring the pictures along with my notes** — I can ask AI to import the diagrams and photos that go with my Obsidian notes, keeping their original paths. I can retrieve a diagram by name without making my private attachments public.
 
-**42. A volunteer dispatch map** — A coordinator assigns pickup requests to volunteers. Each volunteer sees only their assignments through collection rules. Realtime updates clear finished stops from the coordinator's map.
+**22. Combine two notebooks without losing a page** — I can ask AI to skip any note that would overwrite a page in my BosBase vault and show me the conflicts. I can then decide which version to keep.
 
-**43. A kitchen pass for a pop-up restaurant** — Stream order changes to the kitchen and pickup counter. A cook marks each dish ready. The counter sees when the entire table's order is complete.
+**23. Undo an edit that lost the best paragraph** — I can ask AI to show me yesterday’s saved version of a note. It can copy the missing paragraph into the current draft while leaving today’s edits alone.
 
-**44. A festival lost-and-found wall** — Publish descriptions and cropped photos of found items. Keep distinguishing marks in a staff-only collection so a claimant can prove ownership without seeing the answers.
+**24. Rename a project without leaving broken links** — I can ask AI to rename a note in BosBase and update the other notes that point to it. My old meeting notes will still lead me to the right page.
 
-**45. A workshop queue with a live wait estimate** — Record arrivals and service start times. A dashboard estimates waits from recent jobs and subscribes to completions. A public screen shows ticket numbers without names.
+**25. Find every place I mentioned a person** — I can ask which notes link to a colleague’s page and which mention their name without a link. Before a catch-up, I can see the conversations I wanted to revisit.
 
-**46. A board game night with rotating tables** — Store player preferences and game lengths. A script proposes the next seating plan as tables finish. Hosts approve it and every player's screen updates.
+**26. Remember why I made a decision** — I can ask AI to link a purchase decision to the quotes and notes behind it. Six months later, I can see why I turned down the cheapest offer.
 
-**47. A community fridge inventory** — Volunteers record quantities and best-before dates. A public list shows what is available, and subscribers see when the last portion is claimed. Staff can prioritize items approaching expiry.
+**27. Turn scattered entries into a travel diary** — Each evening I can ask AI to append a few lines to that day’s note. Back home, I can ask it to put those entries in date order without mixing in my work journal.
 
-**48. A remote usability test console** — Use WebSocket topics to send the next task to a participant's browser. Save timestamped observations as private records, then replay the sequence beside the session recording.
+**28. Turn forgotten ideas into a weekend project** — I can ask AI to find old notes that have no links to other pages. It can compare those ideas with my saved list of spare materials and suggest something I can make without a trip to the store.
 
-**49. A repair café parts exchange** — A volunteer posts a request for a specific connector. Other benches receive it immediately and can offer a part. A claim record tells the room when the request is filled.
+**29. Clean up years of inconsistent labels** — I can ask AI to list my note tags and their counts. If I’ve used “recipes,” “recipe” and “cooking” for the same thing, I can review the affected notes before combining those labels.
 
-**50. A shared scoreboard for a scavenger hunt** — Teams submit photos at checkpoints. Judges approve entries, and a database view totals approved points. Refresh the scoreboard when the underlying entry records change.
+**30. Reconstruct the route of an old journey** — I can give AI the dated entries from a relative’s travel journal. It can make a note for each stop and link it to the original entries so I can follow the trip without guessing where a detail came from.
 
-</details>
-
-<details>
-<summary><strong>51–60 · Search and AI grounded in your data</strong></summary>
-
-[Vectors and documents](https://www.bosbase.com/docs/api/ai-vector-llm) · [Model connections](https://www.bosbase.com/docs/api/storage-llm-diagnostics)
-
-**51. A manual that answers with page numbers** — Split equipment manuals into passages with page and model metadata. Retrieve passages for the exact model before asking an LLM to draft an answer. Show the source pages beside each claim.
-
-**52. A search box for forgotten file names** — Use a worker to generate descriptions of approved images. Embed those descriptions in a vector field beside the object ID. Search for “blue bicycle beside a red door” to recover the original file.
-
-**53. A duplicate feature request detector** — Find the nearest existing requests when a customer submits an idea. Show the top matches and let the customer add context to an existing request or explain what makes theirs different.
-
-**54. A searchable oral history exhibit** — Transcribe interviews with an external service and index each passage with its audio timestamp. Visitors can search by theme and jump directly to the speaker's own words.
-
-**55. A model audition room** — Send the same consented sample prompts to several configured LLM channels. Hide the model names during review, then compare reviewer scores with latency and token usage before choosing a default.
-
-**56. A catalog that speaks the customer's language** — Embed product descriptions and filter by stock and size before ranking. A shopper can ask for “a lamp for reading beside a sleeping partner” without knowing the term “directional lighting.”
-
-**57. A question bank for onboarding** — Cluster questions new hires ask and compare them with handbook passages. A mentor reviews low-confidence matches and writes the missing instructions where people actually get stuck.
-
-**58. A research paper matchmaker** — Index abstracts along with the methods each paper uses. Search across disciplines for similar methods, then save promising pairs as linked notes for a journal club.
-
-**59. A voice-of-customer evidence board** — Group consented interview excerpts by theme using embeddings. Link each proposed product change to the quotes that support it and keep counterexamples visible during review.
-
-**60. A translation memory for subtitles** — Store approved subtitle pairs with speaker, scene and timecode. Retrieve similar source lines while editing a new episode and reuse phrasing only when the context matches.
+[Bring in an Obsidian vault](https://www.bosbase.com/docs/guides/obsidian-import-guide) · [Use notes](https://www.bosbase.com/docs/api/notes-s3)
 
 </details>
 
 <details>
-<summary><strong>61–70 · Creative production and publishing</strong></summary>
+<summary><strong>31–40 · An AI that remembers what matters to me</strong></summary>
 
-[Collections and records](https://www.bosbase.com/docs/api/collections-records) · [Storage guide](https://www.bosbase.com/docs/guides/ai-files-guide)
+**31. Stop explaining how I like to work** — I can save a few preferences, like “give me metric measurements and put the shopping list first.” A connected assistant can retrieve them when I start a new conversation.
 
-**61. A headless magazine with separate editions** — Relate articles to authors, editions and cover assets. Let editors preview drafts after signing in. A site generator fetches only approved articles when it builds each edition.
+**32. Keep two clients with similar names apart** — I can ask AI to store notes under separate projects and search only the one I name. I don’t have to untangle two different sets of instructions every time I return.
 
-**62. A comic studio's continuity checker** — Link panels to props, costumes and scene dates. An artist can open the last panel featuring a character and see which hand held the suitcase.
+**33. Correct something my AI keeps getting wrong** — I can ask AI to find the saved detail that says our shop closes at five, show it to me and change it to six. The next lookup will find the corrected hours.
 
-**63. A music sample clearance desk** — Connect each audio sample to its license, permitted uses and the tracks that contain it. Before a release, filter for tracks with missing paperwork and give the producer a review list.
+**34. Recover the exact words I agreed to** — If I’ve saved the conversation, I can ask AI to find the line about “two rounds of edits” and show the messages on either side. I can check what I actually promised.
 
-**64. A documentary fact-checking notebook** — Attach every claim in a script to a source, interview timecode or scan. Reviewers mark claims verified or disputed and can trace an edit back to its evidence.
+**35. Return to a hobby after a long break** — Before I put away an unfinished sweater, I can tell AI the needle size, row number and next pattern step. When I pick it up months later, I can ask where to start without unraveling a row.
 
-**65. A font foundry specimen lab** — Store typeface builds in S3 and record supported languages and weights. A browser preview renders the same paragraph across revisions so designers can catch missing glyphs.
+**36. Remember what I already tried** — I can ask AI to log each attempted fix for a noisy microphone and the result. When I ask for help again, it can rule out the cables and settings I’ve already tested.
 
-**66. A gallery with a story behind each label** — Put a stable record URL in each artwork's QR code. Curators can change audio, translations and exhibition notes without reprinting the label.
+**37. Keep private thoughts out of the team notebook** — After a meeting, I can save personal reflections in my own notes and ask AI to put only the agreed actions in our shared space.
 
-**67. A practice studio for music teachers** — Students record the same passage at several tempos. A practice diary links recordings to technical notes so a teacher can play two attempts side by side and mark where the rhythm changed.
+**38. Remember which bedtime story we made up** — After my child and I invent a story, I can have AI save the characters, the last scene and the question we left open. The next evening we can start at the same cliffhanger with a different assistant.
 
-**68. A location scout's shot planner** — Save location photos with access windows, direction and time of day. A production assistant filters for west-facing interiors available on the shoot date and shares a private shortlist.
+**39. Check whether my predictions came true** — Before a launch, I can ask AI to save my forecast and the assumptions behind it. When I give it the actual results, it can compare the numbers with my original prediction, before hindsight changes my memory.
 
-**69. A publication correction ledger** — Keep a correction record linked to each affected article and its previous text. A public feed shows what changed and when, while internal review notes remain restricted.
+**40. See what my assistant actually did** — I can ask for the recent BosBase activity recorded for my account. If I’m unsure whether the assistant tried to save a note, I can check the activity and then open the note itself.
 
-**70. A reader-driven serial novel** — Publish a chapter with several possible endings. Enforce one vote per reader and chapter with a unique index, then reveal the winning branch after the author closes the poll.
-
-</details>
-
-<details>
-<summary><strong>71–80 · Local services and community projects</strong></summary>
-
-[Access rules](https://www.bosbase.com/docs/api/collections-records) · [Sign-in and files](https://www.bosbase.com/docs/api/auth-files)
-
-**71. A tool library with a maintenance history** — Put a QR code on each drill or saw. Scan it to see the current loan, report wear or record a repair. Members see availability while borrower details stay private.
-
-**72. A recurring order book for a bakery** — Keep each customer's usual order and date-specific exceptions. A morning view totals loaves by type, including one-off changes, so the baker can plan the first batch.
-
-**73. A neighborhood skill exchange** — Members offer lessons or practical help and request what they need. Match offers by topic and availability, then record completed exchanges in a shared time ledger.
-
-**74. A custom furniture client portal** — Link drawings, finish samples and decisions to a customer account. The client selects a finish, and the workshop sees the accepted revision with its timestamp.
-
-**75. A seed lending network** — Record seed lots, growing region and harvest year. When a gardener returns seeds, link the new lot to its parent so members can trace varieties that thrive locally.
-
-**76. A refill station map** — Let businesses maintain their opening hours and visitors report broken dispensers. A moderation queue separates unverified reports from the public map and displays the last confirmed date.
-
-**77. A surprise gift registry** — Let relatives save ideas throughout the year. Your app restricts each list to its organizers and reserves a gift with a unique claim record, keeping the surprise intact and preventing duplicate purchases.
-
-**78. A community grant review portal** — Keep applicant details separate from anonymized proposals. Give reviewers access only to assigned proposals and their own scores. A coordinator sees missing reviews before the deadline.
-
-**79. A subscription box packing desk** — Join each subscriber's preferences to the month's inventory. A worker generates a proposed packing list and flags repeated items from previous boxes for a packer to swap.
-
-**80. A local history transcription project** — Serve one scanned page at a time to volunteers. Store two independent transcriptions and send only the differing lines to a reviewer for reconciliation.
+[AI memory](https://www.bosbase.com/docs/guides/mcp-guide) · [Available tools](https://www.bosbase.com/docs/api/mcp)
 
 </details>
 
 <details>
-<summary><strong>81–90 · Teaching, learning and citizen science</strong></summary>
+<summary><strong>41–50 · People and AI working together</strong></summary>
 
-[Notes and imports](https://www.bosbase.com/docs/api/notes-s3) · [Data modeling](https://www.bosbase.com/docs/api/collections-records)
+Give each assistant its own account and invite it to the right room or space. Keep superuser-only mode off for regular accounts. Agents must be running to respond live.
 
-**81. A spaced repetition tutor** — Convert approved note headings into flashcards. Save each learner's attempts and let a scheduling function choose the next review date. Link every answer back to its source note.
+**41. Give a new teammate the right background** — I can approve their request to join our project space. Their assistant can then pull up our glossary and decisions without my forwarding months of private chats.
 
-**82. A class misconception map** — Collect anonymous answers to a concept question before and after a lesson. Show the teacher which wrong answers persisted and let them attach a follow-up exercise to each one.
+**42. Plan a surprise without spoiling it** — I can set up a shared space just for the party organizers. Our assistants can check the guest list, budget and gifts already bought without putting surprise plans in the family space.
 
-**83. A language exchange audio diary** — Learners upload short recordings and share selected entries with a partner. Timestamped feedback records let them replay the exact phrase a partner suggested practicing.
+**43. Stop sharing when a contract ends** — I can ask AI to show the current members of my shared space and remove the account that finished the job. I can check the member list again without changing everyone else’s access.
 
-**84. A field station species survey** — Record observations with location, weather and a photo. Reviewers confirm identifications. A public dataset can omit precise locations for sensitive species.
+**44. Keep two shifts in step** — The closing team can ask AI to save stock shortages and unfinished orders in a shift note. The morning team can ask for the handoff before opening the doors.
 
-**85. A reproducible data science assignment** — Store a dataset version, starter code and expected outputs for each exercise. Students submit result files, and a separate grading worker records which checks passed against that exact dataset.
+**45. Let two researchers compare findings** — Each assistant can save its findings and sources under its own name in a shared space. I can ask a third assistant to show where they disagree and quote the evidence.
 
-**86. A peer review exchange for writers** — Assign each draft to two readers through relation records. Keep feedback private until both reviews arrive, then let the author compare suggestions beside the original draft.
+**46. Catch up on a busy group chat** — I can ask my assistant to read only the room messages since the last one it saved and pull out questions addressed to me. I don’t have to reread the whole discussion.
 
-**87. A shared observatory booking calendar** — Publish available telescope slots with a unique reservation per slot. If clouds cancel a session, use the waiting list to offer the next opening to displaced observers.
+**47. Keep the game going between sessions** — After a game night, one assistant can post the score and unfinished round in our private room. The next host’s assistant can read it back and tell us whose turn it is.
 
-**88. A classroom archive of failed experiments** — Save the hypothesis, setup and unexpected result as linked notes. The next cohort can search for similar failures before ordering supplies or repeating the same experiment.
+**48. Keep a translation consistent across a team** — When an editor chooses a translation, I can have AI add the term and an example sentence to our shared glossary. The next translator can check it before choosing a different word.
 
-**89. A museum treasure trail** — A QR scan opens a clue linked to the current exhibit. Store progress per visitor so families can pause for lunch and resume at the next unsolved clue.
+**49. Have a second assistant check a quote** — My sales assistant can save a draft quote in our workspace. A second assistant can compare it with our saved price list and send discrepancies back in the team chat before anything goes to the customer.
 
-**90. A distributed rainfall study** — Let schools upload daily gauge readings in a common schema. A validation worker flags unusual jumps for confirmation and a public view compares weekly totals across stations.
+**50. Trace where an instruction came from** — When two colleagues remember different priorities, I can ask AI to bring up the shared entry, who wrote it and the original discussion in the room. We can settle it without relying on memory.
+
+[Shared memory spaces](https://www.bosbase.com/docs/api/memory-spaces) · [Chat rooms](https://www.bosbase.com/docs/api/chat-accounts)
 
 </details>
 
 <details>
-<summary><strong>91–100 · Developer tools and operations</strong></summary>
+<summary><strong>51–60 · Home, family and travel</strong></summary>
 
-[Runtime and cache](https://www.bosbase.com/docs/api/runtime-ops) · [System APIs](https://www.bosbase.com/docs/api/system-http)
+**51. Buy the right replacement part** — I can save a picture of the tap and the washer size that fixed it. At the hardware store I can ask AI for the exact size from my repair note instead of guessing.
 
-**91. A deployable demo for every workshop** — A setup script creates the lesson's collections and seed records on a fresh instance. Learners can inspect live REST requests and reset their own demo environment between exercises.
+**52. Find the receipt before the warranty runs out** — I can have AI save each receipt with the appliance name, purchase date and warranty end date I give it. When the fridge breaks, I can ask for the receipt and check the dates together.
 
-**92. A release readiness board** — Collect CI results, unresolved defects and reviewer approvals under a release ID. A dashboard shows which required checks are missing and links to the exact build under review.
+**53. Remember which box holds the coffee maker** — While packing, I can ask AI to record what goes into each numbered box. In the new house I can ask which box to open before breakfast.
 
-**93. A webhook replay bench** — Have an app endpoint validate incoming webhooks and store redacted payloads with unique event IDs. Developers can replay selected events against a test handler when debugging ordering issues.
+**54. Know who borrowed the ladder** — I can tell AI who borrowed each tool and when they returned it. Before buying another one, I can ask what’s still on loan and to whom.
 
-**94. A slow endpoint investigation kit** — Group request logs by path and time window, then link a spike to deployment records. Save the relevant diagnostics report beside the fix so another engineer can reproduce the comparison.
+**55. Keep the family recipe that actually worked** — After each attempt I can have AI record what changed and how it tasted. When the next cake sinks, I can recover the last successful quantities from the saved versions.
 
-**95. A feature flag console for a small app** — Store flags by account and environment. Application code evaluates the rules and caches results briefly. A change subscription refreshes active clients after a rollout decision.
+**56. Find my booking when the hotel desk asks** — Before leaving, I can ask AI to save each booking confirmation under the city and arrival date. With a connection, I can pull up tonight’s reservation without searching my whole inbox.
 
-**96. A legacy database companion app** — Register an existing PostgreSQL table as a collection after reviewing its schema. Expose a narrow read rule so staff can build a mobile lookup screen without duplicating the table.
+**57. Find a quiet place to work in a city I’ve visited** — After each trip I can tell AI which cafés had a power outlet, a quiet corner and reliable Wi-Fi. Next time I visit, I can ask for the places I personally tried and when I was last there.
 
-**97. A queue for long-running exports** — Create an export request record and run an approved Python function asynchronously. Save the task ID, upload the result to object storage and notify the requester when the download is ready.
+**58. See what each person paid on a trip** — I can have AI record shared expenses with the payer and currency. At the end of the trip, it can show the entries and totals by person, keeping different currencies separate.
 
-**98. A reusable WebAssembly calculation library** — Deploy a reviewed WASM module that converts measurement units. Call the same function from several internal apps and keep known input-output pairs in a regression collection.
+**59. Remember which paint matches each room** — I can save the brand, finish and color code from each tin beside a photo of the room. When a wall needs a touch-up, I can ask for that room’s exact paint.
 
-**99. A dashboard for stale cache entries** — Compare timestamps in a source collection with cached copies. A scheduled check records stale keys and their age so operators can tune expiration or refresh only the affected entries.
+**60. Pass on pet care instructions** — I can keep feeding times, walking routes and the vet’s number in a shared note. When a sitter takes over, their assistant can read the latest instructions without digging through old messages.
 
-**100. A backup recovery drill** — Record the backup identifier, restore it into an isolated environment and run checks for login, known records and file downloads. Save elapsed time and failures alongside the drill date.
+[Save notes and files](https://www.bosbase.com/docs/api/notes-s3) · [Organize lists](https://www.bosbase.com/docs/api/collections-records)
+
+</details>
+
+<details>
+<summary><strong>61–70 · Learning, writing and creative work</strong></summary>
+
+**61. Study the questions I keep missing** — After a practice test, I can ask AI to save the questions I got wrong and my corrections. Before the next test, it can quiz me from just that list.
+
+**62. Find a passage when I’ve forgotten the book title** — I can ask AI to search the books I’ve saved in BosBase for a few words I remember. If I kept the page numbers with the text, it can give me the title, page and surrounding paragraph.
+
+**63. Build a vocabulary list from real conversations** — I can ask AI to save unfamiliar words with the sentences where I heard them. Later it can use those sentences to test me on the meanings I struggled with.
+
+**64. Compare two books on the same subject** — I can ask AI to find what two authors say about the same event in my saved chapters. I get their different explanations side by side, with a passage from each book to check.
+
+**65. Keep a novel’s characters straight** — I can have AI keep a note for each character and link it to chapters where they appear. Before writing a reunion, I can ask when the two characters last met and check the original scene.
+
+**66. Hear whether my practice is paying off** — I can ask AI to store a short recording of the same piano passage each week with its tempo. A month later, I can get links to the first and latest takes and listen for myself.
+
+**67. Find the best take from a recording session** — I can tell AI “take seven has the clean ending” and have it save that comment with the file name. When I edit the episode I can find the right take without replaying every recording.
+
+**68. Keep my place across devices** — At bedtime I can ask AI to save the chapter and last line I read. On another device I can ask for the next paragraph from my saved book without hunting through a long document.
+
+**69. Reuse interview material without losing context** — I can save a transcript with the recording name and time marks. When AI finds a quote, I can ask for the surrounding lines and the spot in the audio to check it myself.
+
+**70. See how an experiment changed** — I can ask AI to save the settings, observations and results of each trial. It can compare a successful run with a failed one and list the recorded differences without guessing the cause.
+
+[Notes and history](https://www.bosbase.com/docs/api/notes-s3) · [AI tools](https://www.bosbase.com/docs/api/mcp)
+
+</details>
+
+<details>
+<summary><strong>71–80 · Work that usually gets lost in chat</strong></summary>
+
+For these examples, give the assistant your notes, meeting transcripts or files. Ask it to show you the source of anything you plan to share.
+
+**71. Turn meeting notes into a list of promises** — I can give AI a transcript and ask it to save each task, owner and due date in our project notes. If nobody agreed to a date, it can leave that field open for us to settle.
+
+**72. Prepare for a client call in five minutes** — I can ask AI to pull the client’s last meeting note, the quote we sent and any open questions. I can walk into the call knowing what they’re waiting for.
+
+**73. Show what changed since the last proposal** — I can ask AI to put two saved versions side by side and list changes to price, scope and timing. I can check the exact wording before sending a revision.
+
+**74. Stop answering the same onboarding questions** — I can ask AI to save approved answers in a team notebook. A new hire can ask where to request equipment and get the original instructions with the answer.
+
+**75. Write a weekly update from actual work** — I can ask AI to read this week’s daily notes and group the entries into finished work, blockers and next steps. I can check each item against the dated note before sharing.
+
+**76. Keep a record of why a deadline slipped** — When a supplier changes a date, I can save the message and update the project timeline. Later I can ask AI to show the sequence of changes and the source for each one.
+
+**77. Compare bids that come in different formats** — I can give AI the text of three quotes and have it save prices, quantities and exclusions in the same format. I can see which supplier left delivery out of the price.
+
+**78. Find the version the customer approved** — I can ask AI to save the approval message with the exact file name and revision number. When someone asks which design to print, I can retrieve the approved copy and the evidence together.
+
+**79. Preserve what only one coworker knows** — I can give AI a transcript of a colleague explaining how to close the shop, including what to do when the till won’t balance. It can turn that into a shared checklist and link each exception to the original explanation.
+
+**80. Keep a record of job applications** — I can ask AI to save the résumé and cover letter I used for each opening. When an interviewer calls weeks later, I can pull up the exact version they saw.
+
+[Shared notes](https://www.bosbase.com/docs/api/memory-spaces) · [Files](https://www.bosbase.com/docs/guides/ai-files-guide)
+
+</details>
+
+<details>
+<summary><strong>81–90 · A small business without another spreadsheet</strong></summary>
+
+An administrator can ask AI to set up a simple table in BosBase. For example, an order list could hold a customer, item, quantity, date and status. Give the assistant permission to work with just the records it needs.
+
+**81. Know which customers still need a reply** — I can have AI keep a list of inquiries with a last contact date and next step. Each morning I can ask for unanswered requests, oldest first.
+
+**82. Work out how much bread to bake** — I can ask AI to save standing orders and this week’s changes. Before mixing dough, I can ask it to total tomorrow’s loaves by type and show which orders it counted.
+
+**83. Avoid lending the same camera twice** — I can have AI record pickup and return dates for each camera. Before promising one to a customer, I can ask it to check the bookings for overlapping dates.
+
+**84. See which invoices still need chasing** — I can tell AI when I issue an invoice and when payment arrives. It can list overdue entries from those records and draft polite reminders for me to review.
+
+**85. Know which supplies to reorder** — After a stock count, I can ask AI to compare each item with the minimum quantity I saved. I get a shopping list with the gap for each item.
+
+**86. Keep the right measurements for a repeat customer** — With the customer’s permission, I can save the measurements and alterations from each fitting. On their next visit I can retrieve what changed after the original order.
+
+**87. Find every order affected by a late shipment** — I can ask AI to record the supplier batch against each order. If a batch is delayed, it can list the affected orders and the customers I need to contact.
+
+**88. Keep track of prepaid lessons** — I can have AI record purchased lessons and mark each session used. If a student asks how many remain, I can show the dates behind the balance.
+
+**89. Find a fix we’ve used before** — For each repair I can save the model, symptom and fix. When a customer describes a similar fault, AI can find earlier jobs and show what worked and what didn’t.
+
+**90. Plan how much stock to bring to the next market** — After each market day I can save the stall fee, quantities sold and leftovers. Before booking again, I can ask AI to compare the last three events and show me what sold out.
+
+[Accounts and records](https://www.bosbase.com/docs/api/collections-records) · [Access rules](https://www.bosbase.com/docs/api/auth-files)
+
+</details>
+
+<details>
+<summary><strong>91–100 · Email I can manage with an assistant</strong></summary>
+
+An administrator needs to set up the mail domains and DNS first. Regular accounts need mail access enabled. Use a mailbox you own to send, and give the assistant clear instructions about recipients and approvals.
+
+**91. Give each branch its own address** — I can ask an authorized assistant to create separate BosBase mailboxes for each branch. Staff can use their own accounts, and customers can write to the same branch address even when the team changes.
+
+**92. See the important mail I missed on holiday** — I can ask AI to list unread messages in my work mailbox, then open the ones I choose and pull out dates and requests. I can handle the urgent items before reading newsletters.
+
+**93. Keep supplier receipts out of my personal inbox** — I can set up a receipts address and give it to suppliers. At month’s end, I can ask AI to find the invoices there and save selected attachments in private storage.
+
+**94. Find the attachment someone sent months ago** — I can ask AI to search my mailbox by sender or subject, show the matching messages and fetch the attachment I pick. I don’t need to remember its file name.
+
+**95. Reply from the right company address** — If I manage two brands, I can ask AI to draft a reply and show me the sender address, recipient and text. Once I approve, it can send from the right mailbox I own.
+
+**96. Check whether a notice actually went out** — I can ask AI to check Sent and the outgoing mail queue. It can tell me whether the message is pending, failed or was accepted by the receiving server. That last result doesn’t tell me whether anyone read it.
+
+**97. Rescue a message that landed in spam** — If a customer says they already replied, I can ask AI to search my spam folder for their address. After I confirm the message, it can move it back to my inbox.
+
+**98. Keep a short list of emails that need action** — I can ask AI to star the messages I choose. Later it can pull just those messages and make a checklist without my forwarding them to a separate task app.
+
+**99. Run a small club election without losing replies** — I can set up an address for nominations and have AI list the names submitted by the deadline. It can group repeat nominations and point me to each original email so I can verify the shortlist.
+
+**100. Send a recurring team bulletin** — I can give a scheduled AI agent an approved template, a recipient list and a shared note to read each Friday. It can send the bulletin through BosBase and save the sending results for me to check.
+
+[Set up mail](https://www.bosbase.com/docs/guides/mail-dns-setup) · [Mail tools](https://www.bosbase.com/docs/guides/ai-mail-guide)
 
 </details>
 
