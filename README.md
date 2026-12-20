@@ -24,6 +24,8 @@ BosBase stores the material and controls access. Your assistant needs the right 
 
 ## Quick start
 
+Choosing a backend? [Compare BosBase, PocketBase and Supabase](https://www.bosbase.com/docs/guides/bosbase-vs-pocketbase-vs-supabase) by database, hosting and agent workflow.
+
 Already have an account? [Try saving a private note](#let-an-ai-assistant-use-bosbase). For a new installation, choose a server with a domain or a local trial.
 
 ### Install on a server with HTTPS
@@ -177,6 +179,8 @@ You should see `Rain jacket and phone charger`. To try this in a new chat, give 
 | [Read records from a collection](apidocs/api-reference/02-collections-records.md) | `GET /api/collections/{collection}/records` |
 
 **Optional MCP connection.** If your assistant supports [Model Context Protocol](docs/mcp-guide.md), connect it to `https://bosbase.example.com/api/mcp` with Streamable HTTP and the same Bearer token. It can discover tools for memory, notes, files, mail and chat. If you work in this repository, you can also point a coding assistant to the [BosBase skill](.claude/skills/bosbase/SKILL.md).
+
+[Connect Claude Code to BosBase](https://www.bosbase.com/docs/guides/claude-code-memory) and verify that a new session can retrieve a saved project decision.
 
 ## For app developers
 
