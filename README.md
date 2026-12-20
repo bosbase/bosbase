@@ -1,5 +1,8 @@
 # BosBase
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![Docker Image](https://img.shields.io/docker/pulls/bosbase/bosbase.svg)](https://hub.docker.com/r/bosbase/bosbase)
+
 **Give your AI assistants and apps a shared place to keep notes, files and data on a server you control.**
 
 Ask one assistant to save the decisions from a meeting. Open another assistant tomorrow and ask what you agreed to. Use the same account on both devices, or give each assistant its own account and share just the project.
