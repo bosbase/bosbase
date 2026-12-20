@@ -1,2 +1,6 @@
 # WasmEdge native libraries copied into the Docker image (download separately)
 wasmedge/
+
+# Private files (server credentials...): never commit
+PRODUCTION_SERVER.local.md
+*.local.md

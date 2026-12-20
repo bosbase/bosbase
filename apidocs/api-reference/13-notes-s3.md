@@ -10,6 +10,7 @@ The knowledge vault of the MCP note tools is also available over HTTP. All the r
 | `PUT /api/notes` | `note_write` |
 | `DELETE /api/notes?path=` | `note_delete` |
 | `POST /api/notes/import` | `note_import` |
+| `POST /api/notes/attachments` | `note_attachment_import` |
 | `GET /api/notes/read?path=` | `note_read` |
 | `POST /api/notes/move` | `note_move` |
 | `GET /api/notes/backlinks?path=` | `note_backlinks` |
@@ -33,6 +34,31 @@ The knowledge vault of the MCP note tools is also available over HTTP. All the r
 
 Response: `total`, `created`, `updated`, `unchanged`, `skipped`, `failed` and a `results` array with the `status` (and `error` when failed) of every note. Paths are normalized inside the vault, a note failing validation never aborts the batch, and links to notes imported later (in the same or another call) are resolved automatically. Embeddings are computed with a single provider call per batch.
 
+### POST /api/notes/attachments
+
+Imports the attachments of a vault (images, PDFs...) into your file storage under `notes/<project>/<path>`.
+
+```json
+{
+  "project": "vault",
+  "public": true,
+  "files": [
+    { "path": "assets/diagram.png", "contentBase64": "iVBORw0..." },
+    { "path": "docs/Spec Sheet.pdf", "contentBase64": "JVBERi0...", "contentType": "application/pdf" }
+  ]
+}
+```
+
+Up to 40 files and 24MB per call, 20MB per file. `.md` files and the `.obsidian`, `.trash` and `.git` folders are
+skipped. The response has `created`, `updated`, `unchanged`, `skipped`, `failed` and a `results` array (`path`,
+`status`, `id`, `key`, `size`, and the public `url` when `public` is true). With `"public": true` the whole
+`notes/<project>/` folder becomes readable by anybody (see "Anonymous access and public files" below); this only works
+for the built-in S3 server (`publicError` otherwise). Re-importing is idempotent.
+
+Then call `POST /api/notes/import` with `"rewriteAttachments": true` to replace `![[image.png]]`,
+`![alt](relative/path.png)` and `[[doc.pdf]]` by the links to the public files of the same project. The response adds
+`attachmentsRewritten` and `unresolvedAttachments`.
+
 ## Built-in S3 server
 
 BosBase runs an S3 compatible server ([versitygw](https://github.com/versity/versitygw), POSIX backend) next to the HTTP API.
@@ -46,7 +72,7 @@ The buckets are directories and the objects are plain files under `--s3-dir` (de
 | Flag | Environment | Description |
 |---|---|---|
 | `--s3` | `S3_ADDR` | Listen address (default `127.0.0.1:9000`, `0.0.0.0:9000` in the Docker image). `off` disables the server |
-| `--s3-endpoint` | `S3_PUBLIC_ENDPOINT` | URL clients use to reach the server (eg. `https://s3.example.com`): used in the presigned URLs and as the endpoint of the built-in provider. Defaults to the listen address, which is only reachable from the BosBase host itself |
+| `--s3-endpoint` | `S3_PUBLIC_ENDPOINT` | URL clients use to reach the server (eg. `https://s3.example.com`): used in the presigned URLs, the public file links and as the endpoint of the built-in provider. BosBase itself reaches the server it runs with its local address, so this URL can be behind a proxy or a CDN (see the environment variables guide). Defaults to the listen address, which is only reachable from the BosBase host itself |
 | `--s3-dir` | `S3_DIR` (Docker) | Directory of the buckets and objects |
 | `--s3-region` | `S3_REGION` (Docker) | Reported region (default `us-east-1`) |
 | `--s3-cert`, `--s3-key` | | Enable TLS |

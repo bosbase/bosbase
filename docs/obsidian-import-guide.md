@@ -51,7 +51,7 @@ Open your AI agent in the folder of the vault and give it this instruction:
 
 Things to know:
 
-- A call accepts up to **200 notes or 16MB**; the agent calls it again for the next batch. Links between notes are
+- Attachments: see section 4. A call accepts up to **200 notes or 16MB**; the agent calls it again for the next batch. Links between notes are
   resolved whatever the order and across batches, so a note can link to a note imported later.
 - **Re-importing is safe**: unchanged notes are reported as `unchanged`; changed notes are updated (the previous version
   is kept in the version history). Use `onConflict: "skip"` to keep the notes already in BosBase.
@@ -73,17 +73,36 @@ curl -X POST https://your-host/api/notes/import \
 The response lists `created`, `updated`, `unchanged`, `skipped`, `failed` and the status of every note. Write a small
 script that walks the vault folder and posts the notes in batches the same way.
 
-## 4. Attachments (images, PDFs)
+## 4. Attachments (images, PDFs, audio...)
 
-`note_import` imports markdown only. To keep the images of your notes, ask the agent:
+`note_import` imports markdown only. The attachments are imported with `note_attachment_import`, which stores them in
+the file storage of your account (the built-in S3 server by default) under `notes/<project>/<vault relative path>`.
+Add this to the instruction of section 3, **before** importing the notes:
 
-> Upload the attachments of the vault with `storage_upload` (prefix `vault-assets`), make them public with
-> `s3_public_access` (`make_public`, one rule for the folder prefix `u/<my user id>/vault-assets/`), then rewrite the
-> image links in the notes to the public URLs and update the notes with `note_write`.
+> Import the attachments of the vault first: every file that isn't a `.md` note, skipping the `.obsidian` folder.
+> Use `note_attachment_import` with the same project name, `public: true`, the vault relative paths and the file
+> content in base64, in batches of up to 40 files / 24MB. Check the per-file `status`.
+> Then import the notes with `note_import` and `rewriteAttachments: true`.
 
-Public files can be opened by anybody who has the link, without an account (see the
-[AI guide for files](ai-file-storage-guide.md)). Keep the files private (do not publish them) if the images are
-sensitive: then the agent can still read them with your token.
+What happens:
+
+- Re-importing is safe: unchanged files are reported as `unchanged` and changed files are updated in place.
+- With `public: true` the attachments of the project become readable by **anybody with the link** (read-only, no
+  login, CDN style, see the [AI guide for files](ai-file-storage-guide.md)). That is what makes the images of a note
+  display from anywhere. Without it they stay private: you and your agent can read them with `storage_objects`, but
+  the notes can't show them to browsers without your token.
+- With `rewriteAttachments: true`, `note_import` replaces the references to the public attachments of the project:
+  `![[image.png]]`, `![[image.png|300]]`, `![[folder/image.png|alt text]]`, `![alt](assets/image.png)` (relative to
+  the note, URL-encoded names such as `My%20image.png` included) become `![alt](https://.../image.png)`, and
+  `[[doc.pdf]]` / `![[doc.pdf]]` become `[doc.pdf](https://.../doc.pdf)`. Links to notes, external URLs and the text
+  inside code blocks are never changed. The response lists the `unresolvedAttachments` it could not find (for example
+  files that were not imported, or two attachments with the same name in different folders referenced by name only).
+- Without `rewriteAttachments` the notes are stored exactly as they are in Obsidian.
+- A file larger than 20MB is refused: upload it with `storage_presign_upload` instead.
+- Only the built-in S3 server can make files public. If the default provider of the account is a third party
+  storage, the call reports a `publicError` and the files stay as they are.
+
+Over HTTP, `POST /api/notes/attachments` takes the same body (see the [API reference](../apidocs/api-reference/13-notes-s3.md)).
 
 ## 5. Use the vault from anywhere
 

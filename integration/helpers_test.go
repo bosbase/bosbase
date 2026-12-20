@@ -65,6 +65,8 @@ type envOptions struct {
 	// register starts the S3 server through s3gateway.Register (stopped by the app termination)
 	// instead of s3gateway.Run (stopped with the context of the test).
 	register bool
+	// publicEndpoint is the S3_PUBLIC_ENDPOINT setting
+	publicEndpoint string
 }
 
 // newEnv creates a test app (with a fresh PostgreSQL schema), the HTTP router
@@ -89,7 +91,7 @@ func newEnv(t testing.TB, opts envOptions) *testEnv {
 	if opts.s3 {
 		env.S3Addr = freeAddr(t)
 		env.S3Dir = t.TempDir()
-		env.s3cfg = s3gateway.Config{Addr: env.S3Addr, Dir: env.S3Dir}
+		env.s3cfg = s3gateway.Config{Addr: env.S3Addr, Dir: env.S3Dir, PublicEndpoint: opts.publicEndpoint}
 		if opts.register {
 			s3gateway.Register(app, env.store, env.s3cfg)
 		}

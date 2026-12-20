@@ -484,3 +484,57 @@ func TestStorageMcpTools(t *testing.T) {
 		expect(t, !isErr, "superuser delete: %s", text)
 	})
 }
+
+// The endpoint stored in the built-in provider is the public one (given to the clients and used by the nodes that
+// don't run the S3 server), but BosBase must reach the server it runs with its local address: a public endpoint
+// behind a proxy or a CDN is not needed (and may be unreachable or restricted) for its own uploads.
+func TestBuiltInStorageUsesTheLocalEndpoint(t *testing.T) {
+	const public = "https://files.unreachable.invalid"
+	env := newEnv(t, envOptions{s3: true, publicEndpoint: public})
+	alice := env.newUser("alice")
+
+	t.Run("the provider carries the public endpoint", func(t *testing.T) {
+		list := env.do(http.MethodGet, "/api/storage/providers", alice.Token, nil)
+		expectStatus(t, list, http.StatusOK)
+		expectEqual(t, fmt.Sprint(asMap(list.list("items")[0])["endpoint"]), public, "provider endpoint")
+	})
+
+	t.Run("upload, read, update and delete work although the public endpoint can't be reached", func(t *testing.T) {
+		up := upload(env, alice.Token, map[string]any{"filename": "local.txt", "text": "through the local endpoint", "prefix": "ep"})
+		expectStatus(t, up, http.StatusOK)
+		id := up.str("id")
+
+		read := env.do(http.MethodGet, "/api/storage/objects/"+id+"/content", alice.Token, nil)
+		expectStatus(t, read, http.StatusOK)
+		expectEqual(t, read.str("content"), "through the local endpoint", "content")
+
+		upd := env.do(http.MethodPut, "/api/storage/objects/"+id, alice.Token, map[string]any{"text": "changed"})
+		expectStatus(t, upd, http.StatusOK)
+		read = env.do(http.MethodGet, "/api/storage/objects/"+id+"/content", alice.Token, nil)
+		expectEqual(t, read.str("content"), "changed", "updated content")
+
+		// the data is really in the S3 server
+		key := up.str("key")
+		got := string(get(t, env.rootClient(), "bosbase", key))
+		expectEqual(t, got, "changed", "object in the S3 server")
+
+		expectStatus(t, env.do(http.MethodDelete, "/api/storage/objects/"+id, alice.Token, nil), http.StatusNoContent)
+	})
+
+	t.Run("the URLs given to the clients use the public endpoint", func(t *testing.T) {
+		up := upload(env, alice.Token, map[string]any{"filename": "url.txt", "text": "x"})
+		expectStatus(t, up, http.StatusOK)
+		expect(t, strings.HasPrefix(up.str("url"), public+"/bosbase/"), "access url: %s", up.str("url"))
+		view := env.do(http.MethodGet, "/api/storage/objects/"+up.str("id"), alice.Token, nil)
+		expectStatus(t, view, http.StatusOK)
+		expect(t, strings.HasPrefix(view.str("downloadUrl"), public+"/bosbase/"), "download url: %s", view.str("downloadUrl"))
+
+		pre := env.do(http.MethodPost, "/api/storage/objects/presign", alice.Token, map[string]any{"filename": "big.bin"})
+		expectStatus(t, pre, http.StatusOK)
+		expect(t, strings.HasPrefix(pre.str("uploadUrl"), public+"/bosbase/"), "upload url: %s", pre.str("uploadUrl"))
+
+		pubRule := env.do(http.MethodPost, "/api/s3/public", alice.Token, map[string]any{"objectId": up.str("id")})
+		expectStatus(t, pubRule, http.StatusOK)
+		expect(t, strings.HasPrefix(pubRule.str("url"), public+"/bosbase/"), "public url: %s", pubRule.str("url"))
+	})
+}

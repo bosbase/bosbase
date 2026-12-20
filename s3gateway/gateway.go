@@ -80,6 +80,8 @@ type Status struct {
 	Metadata string
 	// PublicURL is the address of the server for the clients (see Endpoint).
 	PublicURL string
+	// LocalURL is the address of the server for the processes of the same host.
+	LocalURL string
 }
 
 var (
@@ -89,6 +91,19 @@ var (
 
 // CurrentStatus returns the status of the server (nil when it is disabled).
 func CurrentStatus() *Status { return current.Load() }
+
+// ServerEndpoint returns the address BosBase uses for its own calls (uploads, downloads, deletions) to the
+// S3 server it runs: the local address, so the traffic doesn't leave the host and doesn't depend on the public
+// endpoint (a reverse proxy, a CDN such as Cloudflare...) that is only meant for the clients and the URLs given to
+// them. It is empty when this process doesn't run the server, or when TLS is enabled (the certificate matches the
+// public host name, not the local address): the endpoint of the storage provider is used then.
+func ServerEndpoint() string {
+	st := current.Load()
+	if st == nil || st.TLS {
+		return ""
+	}
+	return st.LocalURL
+}
 
 // RootCredentials returns the root access and secret keys (empty when the server is disabled).
 func RootCredentials() (access, secret string) {
@@ -255,6 +270,7 @@ func run(ctx context.Context, app core.App, store *Store, cfg Config) error {
 		RootAccess: access,
 		Metadata:   metaKind,
 		PublicURL:  endpoint,
+		LocalURL:   Endpoint(cfg.Addr, cfg.CertFile != "" && cfg.KeyFile != "", ""),
 	}
 	current.Store(status)
 	rawBackend.Store(&rawHolder{be: be})

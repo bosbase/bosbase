@@ -19,6 +19,7 @@ import (
 
 	"dbx"
 	"github.com/bosbase/bosbase-enterprise/core"
+	"github.com/bosbase/bosbase-enterprise/s3gateway"
 	"github.com/bosbase/bosbase-enterprise/tools/filesystem"
 	"github.com/bosbase/bosbase-enterprise/tools/router"
 	"github.com/bosbase/bosbase-enterprise/tools/security"
@@ -147,10 +148,24 @@ func (p *storageProvider) s3Config(app core.App) (filesystem.S3Config, error) {
 	}, nil
 }
 
+// isBuiltIn reports whether the provider is the shared one pointing to the built-in S3 server.
+func (p *storageProvider) isBuiltIn() bool {
+	return p.Owner == "" && strings.EqualFold(p.Name, s3gateway.ProviderName)
+}
+
+// filesystem opens the provider for the calls BosBase makes itself (upload, read, delete). The built-in S3
+// server run by this process is reached with its local address: the endpoint stored in the provider is the public
+// one (given to the clients in the presigned URLs, and used by the nodes that don't run the server), which can be
+// behind a proxy or a CDN that must not carry the traffic of the server to itself.
 func (p *storageProvider) filesystem(app core.App) (*filesystem.System, error) {
 	cfg, err := p.s3Config(app)
 	if err != nil {
 		return nil, err
+	}
+	if p.isBuiltIn() {
+		if endpoint := s3gateway.ServerEndpoint(); endpoint != "" {
+			cfg.Endpoint = endpoint
+		}
 	}
 	return filesystem.NewS3FromConfig(cfg)
 }

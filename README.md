@@ -40,7 +40,7 @@ AI agents connect to `/api/mcp` (MCP Streamable HTTP) with a BosBase token and g
 - **Long-term memory** — Memories organized in projects, stored in PostgreSQL + pgvector, with semantic and keyword search, typed relations, graph traversal and shortest paths.
 - **Context across conversations** — Pinned core memories, latest session summaries and open todos are given to the agent automatically when it connects; `memory_context` briefs it for the task, `memory_remember` saves what it learned with deduplication, and `memory_extract` lets the server extract memories from a transcript with an LLM.
 - **Conversation memory** — Conversation turns are saved and recalled by meaning, condensed into rolling summaries and consolidated into long-term project summaries.
-- **Obsidian-like knowledge vault** — Markdown notes with folders, frontmatter properties, tags, `[[wikilinks]]`, backlinks, renames that rewrite links, daily notes and version history. An AI agent can move a whole Obsidian vault in with `note_import` (or `POST /api/notes/import`), then read and organize it over MCP or the `/api/notes` HTTP API. See [Move your Obsidian vault to BosBase](docs/obsidian-import-guide.md).
+- **Obsidian-like knowledge vault** — Markdown notes with folders, frontmatter properties, tags, `[[wikilinks]]`, backlinks, renames that rewrite links, daily notes and version history. An AI agent can move a whole Obsidian vault in with `note_import` (or `POST /api/notes/import`), attachments included (`note_attachment_import`, optionally public so the images display from anywhere), then read and organize it over MCP or the `/api/notes` HTTP API. See [Move your Obsidian vault to BosBase](docs/obsidian-import-guide.md).
 - **Knowledge graph** — Associative retrieval that spreads from the best matches along links, backlinks, relations, semantic neighbours and shared tags and explains each path; graph view with hubs, orphans and clusters; link suggestions.
 - **Private by default** — Each user's memories and notes are isolated; public knowledge bases are maintained by superusers.
 - **Shared memory spaces** — Teams share a memory library: joining requires the creator's approval and every memory records its author (MCP and HTTP API).
@@ -123,7 +123,7 @@ services:
       - basenode
     command: ["sh", "-c", "sleep 5 && /pb/bosbase serve --http=0.0.0.0:8090 --encryptionEnv BS_ENCRYPTION_KEY"]
     healthcheck:
-      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:8090/api/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/api/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5

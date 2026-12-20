@@ -3,6 +3,7 @@ package apis
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/bosbase/bosbase-enterprise/core"
@@ -49,13 +50,17 @@ func init() {
 			Name: "note_import",
 			Description: "Bulk import markdown notes into a knowledge base, eg. to move a whole Obsidian vault into BosBase (up to 200 notes / 16MB per call: call it again for the next batch). " +
 				"Keep the vault relative paths so the folders and the [[wikilinks]] keep working; links are resolved whatever the order of the notes and across batches. " +
-				"Skip the .obsidian folder and the non markdown files. Re-importing is safe: unchanged notes are reported as unchanged. " +
+				"Skip the .obsidian folder and the non markdown files (import the attachments first with note_attachment_import, then pass rewriteAttachments: true here). Re-importing is safe: unchanged notes are reported as unchanged. " +
 				"A failing note never aborts the batch: check the per note status in the result.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"project": str("Vault/project name. Defaults to \"default\"."),
 					"notes":   map[string]any{"type": "array", "items": noteItem, "description": "The notes to save."},
+					"rewriteAttachments": map[string]any{
+						"type":        "boolean",
+						"description": "Replace the references to the attachments imported with note_attachment_import (public: true) of the same project (![[image.png]], ![](assets/image.png), [[doc.pdf]]) by links to the public files. Default false: the notes are stored as they are.",
+					},
 					"onConflict": map[string]any{
 						"type":        "string",
 						"enum":        []string{"overwrite", "skip"},
@@ -87,6 +92,8 @@ func mcpNoteImport(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Namespace  string          `json:"namespace"`
 		Notes      []mcpImportNote `json:"notes"`
 		OnConflict string          `json:"onConflict"`
+		// RewriteAttachments turns the references to the public attachments of the project into links
+		RewriteAttachments bool `json:"rewriteAttachments"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -111,6 +118,40 @@ func mcpNoteImport(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	namespace := strings.TrimSpace(payload.Namespace)
 	if namespace == "" {
 		namespace = mcpDefaultNamespace
+	}
+
+	var attachments *attachmentIndex
+	rewritten := make([]int, len(payload.Notes))
+	unresolvedSet := map[string]struct{}{}
+	if payload.RewriteAttachments {
+		idx, err := loadAttachmentIndex(e, namespace)
+		if err != nil {
+			return nil, err
+		}
+		attachments = idx
+		if idx.empty() {
+			unresolvedSet = nil
+		}
+		for i := range payload.Notes {
+			n := &payload.Notes[i]
+			if n.Content == nil || idx.empty() {
+				continue
+			}
+			notePath, err := mcpNormalizeNotePath(n.Path)
+			if err != nil {
+				continue
+			}
+			content, count, unresolved := idx.rewrite(*n.Content, notePath)
+			rewritten[i] = count
+			if count > 0 {
+				n.Content = &content
+			}
+			for _, u := range unresolved {
+				if len(unresolvedSet) < 50 {
+					unresolvedSet[u] = struct{}{}
+				}
+			}
+		}
 	}
 
 	totalBytes := 0
@@ -277,6 +318,14 @@ func mcpNoteImport(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		}
 	}
 
+	totalRewritten := 0
+	for i, r := range results {
+		if rewritten[i] > 0 && r != nil {
+			r["attachmentsRewritten"] = rewritten[i]
+			totalRewritten += rewritten[i]
+		}
+	}
+
 	out := map[string]any{
 		"project":   namespace,
 		"total":     len(payload.Notes),
@@ -291,6 +340,19 @@ func mcpNoteImport(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	}
 	if warning != "" {
 		out["warning"] = warning
+	}
+	if payload.RewriteAttachments {
+		out["attachmentsRewritten"] = totalRewritten
+		if attachments.empty() {
+			out["attachmentsWarning"] = "No public attachment was found for this project: import them with note_attachment_import and public: true first."
+		} else if len(unresolvedSet) > 0 {
+			list := make([]string, 0, len(unresolvedSet))
+			for u := range unresolvedSet {
+				list = append(list, u)
+			}
+			sort.Strings(list)
+			out["unresolvedAttachments"] = list
+		}
 	}
 	return out, nil
 }
@@ -309,6 +371,7 @@ func bindNotesApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.PUT("", notesBodyCall(mcpNoteWrite))
 	sub.DELETE("", notesQueryCall(mcpNoteDelete))
 	sub.POST("/import", notesBodyCall(mcpNoteImport))
+	sub.POST("/attachments", notesBodyCall(mcpNoteAttachmentImport)).Bind(BodyLimit(40 << 20))
 	sub.GET("/read", notesQueryCall(mcpNoteRead))
 	sub.POST("/move", notesBodyCall(mcpNoteMove))
 	sub.GET("/backlinks", notesQueryCall(mcpNoteBacklinks))

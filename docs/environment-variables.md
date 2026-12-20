@@ -21,7 +21,7 @@ Existing deployments that use Python functions or WASM plugins must now set `FUN
 | Variable | Default | Description |
 |---|---|---|
 | `S3_ADDR` | `0.0.0.0:9000` | Listen address. `off` (also `false`, `disabled`, `none`, `0`) disables the server. In a cluster enable it on one node only. |
-| `S3_PUBLIC_ENDPOINT` | listen address | URL clients use to reach S3, eg. `https://s3.example.com`. Used in presigned URLs and in the built-in storage provider. Set it for any access from outside the host: it is also the base of the URLs of the public files. |
+| `S3_PUBLIC_ENDPOINT` | listen address | URL clients use to reach S3, eg. `https://s3.example.com`. Used in presigned URLs, in the public file links and stored in the built-in storage provider (the other nodes of a cluster use it). The node that runs the S3 server reaches it with its local address for its own uploads and downloads, so the public endpoint can safely be behind a proxy or a CDN. See [behind a proxy or a CDN](#s3-behind-a-reverse-proxy-or-a-cdn). |
 | `S3_DIR` | `/pb/pb_data/s3` | Directory where buckets and objects are stored as plain files. |
 | `S3_REGION` | `us-east-1` | Region reported to clients. |
 | `S3_ROOT_ACCESS_KEY`, `S3_ROOT_SECRET_KEY` | generated on first start | Root credentials. When unset they are generated and stored in the database. |
@@ -29,6 +29,26 @@ Existing deployments that use Python functions or WASM plugins must now set `FUN
 Outside Docker the same settings are the `serve` flags `--s3`, `--s3-endpoint`, `--s3-dir`, `--s3-region`,
 `--s3-cert`, `--s3-key`, `--s3-domain`, `--s3-sidecar` and `--s3-fsync`. See
 [the Notes and S3 API reference](../apidocs/api-reference/13-notes-s3.md).
+
+### S3 behind a reverse proxy or a CDN
+
+- Give the S3 server **its own host name** (eg. `s3.example.com`), proxied to port 9000, and set `S3_PUBLIC_ENDPOINT` to it.
+  S3 clients and presigned URLs address `<endpoint>/<bucket>/<key>`, so the server must be served at the root of a host
+  name. If you share a host name with BosBase, route `/`, `/api/*` and `/_/*` to BosBase and everything else to S3.
+- **Cloudflare:** the orange-cloud proxy rewrites the `Accept-Encoding` header, which breaks the signature of the S3
+  requests (`SignatureDoesNotMatch`) of external S3 clients and presigned URLs. Use a DNS-only (grey cloud) host name for
+  S3. Anonymous downloads of public files are not signed and work through the proxy, but Cloudflare caches them
+  (4 hours by default): after making a file private it can stay available until the cache expires. A
+  `Cache-Control: public, max-age=60` response header on the S3 route (Caddy: `header ?Cache-Control "public, max-age=60"`)
+  limits it to a minute. The free plan also limits the size of a request to 100MB, which a grey cloud host name avoids.
+- Caddy example:
+
+  ```
+  s3.example.com {
+      header ?Cache-Control "public, max-age=60"
+      reverse_proxy 127.0.0.1:9000
+  }
+  ```
 
 ## Memory tuning (new)
 
