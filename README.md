@@ -65,8 +65,9 @@ Save this as `compose.yaml` beside `.env`.
 ```yaml
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18
     environment:
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_DB: bosbase
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes:

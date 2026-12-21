@@ -1,8 +1,9 @@
 services:
   postgres-db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18
     restart: unless-stopped
     environment:
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_DB: pbosbase
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

@@ -16,7 +16,9 @@
 #   --no-firewall        do not open the ports 25, 80 and 443 in ufw or firewalld
 #   --no-start           write the files only
 #
-# It is safe to run it again: the existing secrets and data are kept, and the containers are updated.
+# It is safe to run it again: the existing secrets and data are kept, and the containers are updated. An installation made
+# with PostgreSQL 16 or 17 is upgraded to PostgreSQL 18 (dump and restore, the old data directory is kept, see
+# upgrade-postgres.sh and docs/postgres-upgrade.md).
 set -euo pipefail
 
 RAW="https://raw.githubusercontent.com/bosbase/bosbase/main/deploy"
@@ -39,7 +41,7 @@ while [ $# -gt 0 ]; do
     --full) FULL=1; shift ;;
     --no-firewall) FIREWALL=0; shift ;;
     --no-start) START=0; shift ;;
-    -h | --help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,22p' "$0"; exit 0 ;;
     *) die "unknown option: $1 (see --help)" ;;
   esac
 done
@@ -71,7 +73,7 @@ SRC=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
 mkdir -p "$DIR"
 cd "$DIR"
-for f in docker-compose.yml Caddyfile update.sh backup.sh; do
+for f in docker-compose.yml Caddyfile update.sh backup.sh upgrade-postgres.sh; do
   if [ -n "$SRC" ] && [ -f "$SRC/$f" ]; then
     [ "$SRC" = "$DIR" ] || cp "$SRC/$f" "$f"
   else
@@ -79,7 +81,7 @@ for f in docker-compose.yml Caddyfile update.sh backup.sh; do
     curl -fsSL "$RAW/$f" -o "$f"
   fi
 done
-chmod +x update.sh backup.sh
+chmod +x update.sh backup.sh upgrade-postgres.sh
 
 if [ ! -f .env ]; then
   log "Writing .env with generated secrets"
@@ -92,6 +94,7 @@ DOMAIN=$DOMAIN
 ACME_EMAIL=$EMAIL
 POSTGRES_PASSWORD=$(rand 16)
 BS_ENCRYPTION_KEY=$(rand 16)
+PB_SUPERUSER_ONLY=false
 BOSBASE_VERSION=$VERSION
 MAIL_HOSTNAME=$MAIL_HOSTNAME
 MAIL_PUBLIC_IP=$PUBLIC_IP
@@ -122,7 +125,20 @@ if [ "$FIREWALL" = 1 ]; then
   fi
 fi
 
-[ "$START" = 1 ] || { log "Files written to $DIR (run: cd $DIR && docker compose up -d)"; exit 0; }
+if [ "$START" != 1 ]; then
+  log "Files written to $DIR (run: cd $DIR && docker compose up -d)"
+  if [ -f postgres-data/PG_VERSION ] && [ "$(cut -d. -f1 postgres-data/PG_VERSION)" -lt 18 ]; then
+    warn "the database in postgres-data/ was created by PostgreSQL $(cut -d. -f1 postgres-data/PG_VERSION): run ./upgrade-postgres.sh BEFORE docker compose up -d (the new compose file uses PostgreSQL 18)"
+  fi
+  exit 0
+fi
+
+# ---- PostgreSQL major upgrade ----------------------------------------------------------------------------------
+# the compose file runs PostgreSQL 18, which can't open the data of an older version: migrate it (dump and restore)
+if [ -f postgres-data/PG_VERSION ] && [ "$(cut -d. -f1 postgres-data/PG_VERSION)" -lt 18 ]; then
+  log "The database was created by PostgreSQL $(cut -d. -f1 postgres-data/PG_VERSION): upgrading it to PostgreSQL 18"
+  ./upgrade-postgres.sh
+fi
 
 # ---- start -----------------------------------------------------------------------------------------------------
 log "Starting BosBase"

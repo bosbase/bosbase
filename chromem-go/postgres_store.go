@@ -297,7 +297,7 @@ func (s *pgStore) ensureCollectionTable(c *Collection) error {
 	}
 
 	indexSQL := fmt.Sprintf(`
-		CREATE INDEX IF NOT EXISTS %s ON %s USING ivfflat (embedding vector_cosine_ops);
+		CREATE INDEX IF NOT EXISTS %s ON %s USING hnsw (embedding vector_cosine_ops);
 	`, quoteIdentifier(fmt.Sprintf("idx_%s_embedding", c.pgTableName)), quoteIdentifier(c.pgTableName))
 
 	if _, err := s.db.ExecContext(ctx, indexSQL); err != nil {

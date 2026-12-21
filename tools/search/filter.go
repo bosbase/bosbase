@@ -382,6 +382,35 @@ func resolveToken(token fexpr.Token, fieldResolver FieldResolver) (*ResolverResu
 	return nil, fmt.Errorf("unsupported token type %q", token.Type)
 }
 
+// castToJSONB returns the expression of a value operand wrapped in to_jsonb(), or its identifier as it is for a
+// JSON field or a column.
+func castToJSONB(value *ResolverResult) string {
+	if value.NoCoalesce {
+		return value.Identifier
+	}
+	// the true and false literals are normalized to 1 and 0 (numbers are always bound as parameters)
+	if len(value.Params) == 0 {
+		switch value.Identifier {
+		case "1":
+			return "to_jsonb(TRUE)"
+		case "0":
+			return "to_jsonb(FALSE)"
+		}
+	}
+	if strings.HasPrefix(value.Identifier, "{:") && strings.HasSuffix(value.Identifier, "}") && len(value.Params) == 1 {
+		for _, v := range value.Params {
+			switch v.(type) {
+			case bool:
+				return fmt.Sprintf("to_jsonb(%s::boolean)", value.Identifier)
+			case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
+				return fmt.Sprintf("to_jsonb(%s::numeric)", value.Identifier)
+			}
+		}
+		return fmt.Sprintf("to_jsonb(%s::text)", value.Identifier)
+	}
+	return value.Identifier
+}
+
 // Resolves = and != expressions in an attempt to minimize the COALESCE
 // usage and to gracefully handle null vs empty string normalizations.
 //
@@ -437,22 +466,13 @@ func resolveEqualExpr(equal bool, left, right *ResolverResult) dbx.Expression {
 		leftIdentifier := left.Identifier
 		rightIdentifier := right.Identifier
 
-		// Cast left parameter to JSONB if left is a parameter and right is a JSON field
-		if hasLeftParams && right.NoCoalesce {
-			// Extract placeholder from left.Identifier and wrap with to_jsonb
-			// left.Identifier should be like "{:placeholder}" or something containing it
-			if strings.HasPrefix(left.Identifier, "{:") && strings.HasSuffix(left.Identifier, "}") {
-				leftIdentifier = fmt.Sprintf("to_jsonb(%s::text)", left.Identifier)
-			}
+		// Cast the value side to JSONB to match the JSON field (a number or a bool keeps its JSON type, so that
+		// tags.even = true and tags.n = 4 match the JSON values true and 4, a string stays a JSON string)
+		if right.NoCoalesce {
+			leftIdentifier = castToJSONB(left)
 		}
-
-		// Cast right parameter to JSONB if right is a parameter and left is a JSON field
-		if hasRightParams && left.NoCoalesce {
-			// Extract placeholder from right.Identifier and wrap with to_jsonb
-			// right.Identifier should be like "{:placeholder}" or something containing it
-			if strings.HasPrefix(right.Identifier, "{:") && strings.HasSuffix(right.Identifier, "}") {
-				rightIdentifier = fmt.Sprintf("to_jsonb(%s::text)", right.Identifier)
-			}
+		if left.NoCoalesce {
+			rightIdentifier = castToJSONB(right)
 		}
 
 		return dbx.NewExp(

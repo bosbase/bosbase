@@ -236,13 +236,13 @@ func vectorCreateCollection(e *core.RequestEvent) error {
 	var indexSQL string
 	switch distance {
 	case "cosine":
-		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_cosine ON {{%s}} USING ivfflat (vector vector_cosine_ops);`, tableName, tableName)
+		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_cosine ON {{%s}} USING hnsw (vector vector_cosine_ops);`, tableName, tableName)
 	case "l2":
-		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l2 ON {{%s}} USING ivfflat (vector vector_l2_ops);`, tableName, tableName)
+		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l2 ON {{%s}} USING hnsw (vector vector_l2_ops);`, tableName, tableName)
 	case "inner_product":
-		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_ip ON {{%s}} USING ivfflat (vector vector_ip_ops);`, tableName, tableName)
+		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_ip ON {{%s}} USING hnsw (vector vector_ip_ops);`, tableName, tableName)
 	case "l1":
-		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l1 ON {{%s}} USING ivfflat (vector vector_l1_ops);`, tableName, tableName)
+		indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l1 ON {{%s}} USING hnsw (vector vector_l1_ops);`, tableName, tableName)
 	}
 
 	_, err = e.App.DB().NewQuery(createTableSQL + indexSQL).Execute()
@@ -305,13 +305,13 @@ func vectorUpdateCollection(e *core.RequestEvent) error {
 		var indexSQL string
 		switch config.Distance {
 		case "cosine":
-			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_cosine ON {{%s}} USING ivfflat (vector vector_cosine_ops);`, collectionName, collectionName)
+			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_cosine ON {{%s}} USING hnsw (vector vector_cosine_ops);`, collectionName, collectionName)
 		case "l2":
-			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l2 ON {{%s}} USING ivfflat (vector vector_l2_ops);`, collectionName, collectionName)
+			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l2 ON {{%s}} USING hnsw (vector vector_l2_ops);`, collectionName, collectionName)
 		case "inner_product":
-			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_ip ON {{%s}} USING ivfflat (vector vector_ip_ops);`, collectionName, collectionName)
+			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_ip ON {{%s}} USING hnsw (vector vector_ip_ops);`, collectionName, collectionName)
 		case "l1":
-			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l1 ON {{%s}} USING ivfflat (vector vector_l1_ops);`, collectionName, collectionName)
+			indexSQL = fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_%s_vector_l1 ON {{%s}} USING hnsw (vector vector_l1_ops);`, collectionName, collectionName)
 		}
 		_, err = e.App.DB().NewQuery(dropIndexSQL + indexSQL).Execute()
 		if err != nil {

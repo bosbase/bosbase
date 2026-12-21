@@ -1,0 +1,39 @@
+services:
+  postgres-db:
+    image: pgvector/pgvector:pg18
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      POSTGRES_DB: pbosbase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d pbosbase"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  bosbase:
+    image: bosbase/bosbase:${BOSBASE_VERSION:-0.0.15}
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${BOSBASE_PORT:-8090}:8090"
+      - "127.0.0.1:${BOSBASE_S3_PORT:-9000}:9000"
+    environment:
+      SASSPB_POSTGRES_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres-db:5432/pbosbase?sslmode=disable
+      BS_ENCRYPTION_KEY: ${BS_ENCRYPTION_KEY:?Set BS_ENCRYPTION_KEY}
+      PB_APP_URL: http://127.0.0.1:${BOSBASE_PORT:-8090}
+      PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}
+      S3_PUBLIC_ENDPOINT: http://127.0.0.1:${BOSBASE_S3_PORT:-9000}
+      MAIL_ENABLE: "false"
+    volumes:
+      - data:/pb/pb_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  postgres:
+  data:

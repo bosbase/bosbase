@@ -26,7 +26,9 @@ services:
     mem_limit: ${BOSBASE_MEM_LIMIT:-900m}
     environment:
       SASSPB_POSTGRES_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres-db:5432/pbosbase?sslmode=disable
+      PB_APP_URL: https://${DOMAIN:?Set DOMAIN to the public hostname}
       BS_ENCRYPTION_KEY: ${BS_ENCRYPTION_KEY}
+      PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}
       # Optional components: they use memory, enable them only when you need them
       # (see docs/low-memory.md): Python functions and WASM plugins.
       FUNCTIONS_ENABLE: ${FUNCTIONS_ENABLE:-false}
@@ -60,9 +62,12 @@ services:
       start_period: 30s
 
   postgres-db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18
     restart: unless-stopped
     environment:
+      # the path of the older images (PostgreSQL 18 images default to a versioned directory): data written by an older
+      # PostgreSQL is refused with a clear error, install.sh / upgrade-postgres.sh migrate it
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_DB: pbosbase
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

@@ -13,6 +13,22 @@ the built-in mail server are included. It replaces the former `bosbase/self-host
 | `backup.sh` | Archives the database, the files and the configuration. |
 | `.env.example` | Every setting of `docker-compose.yml`. |
 
+## Superuser-only mode
+
+By default `PB_SUPERUSER_ONLY=false`. To disable public access, regular user access and
+self-registration, first confirm you can sign in at `/_/` as a superuser. Set
+`PB_SUPERUSER_ONLY=true` in `.env`. On older installations also add
+`PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}` under the BosBase service's
+`environment` in `docker-compose.yml`. Apply either change from the deployment directory.
+
+```sh
+docker compose up -d --no-deps --force-recreate bosbase
+```
+
+Set it back to `false` and repeat the command to restore the previous permissions and
+registration rules. A simple restart does not reload environment variables. See
+[access and S3 details](../docs/environment-variables.md#superuser-only-mode).
+
 ## Requirements
 
 - A Linux server with Docker (the installer installs it when it is missing) and `root` access. 1GB of memory is enough
@@ -39,6 +55,10 @@ curl -fsSL https://raw.githubusercontent.com/bosbase/bosbase/main/deploy/install
 It installs into `/opt/bosbase` (`--dir` to change it) and prints the URL of the admin UI and the first superuser,
 whose password is also saved in `/opt/bosbase/credentials.txt`. Change the password after the first login.
 
+On first start, the installer sets the public application URL to `https://<domain>` from `--domain`.
+BosBase uses it in verification and password reset emails. Upgrades keep the saved URL.
+After a domain change, update it at `/_/#/settings`.
+
 | Option | Default | |
 |---|---|---|
 | `--domain` | required | Public domain of the site. |
@@ -63,6 +83,9 @@ The script can be run again: the secrets and the data are kept and the container
 
 Files are stored in `bosbase-data/` (S3 objects in `bosbase-data/s3`, raw mail in `bosbase-data/mail`) and the
 database in `postgres-data/`: keep both on a persistent disk and back them up.
+
+The database is PostgreSQL 18 with pgvector. An installation made with PostgreSQL 16 or 17 is upgraded by re-running
+`install.sh` (or `./upgrade-postgres.sh`), see [PostgreSQL 18 and pgvector](../docs/postgres-upgrade.md).
 
 ## Operate
 
