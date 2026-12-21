@@ -4,11 +4,9 @@
     import { querystring } from "svelte-spa-router";
     import CommonHelper from "@/utils/CommonHelper";
     import tooltip from "@/actions/tooltip";
-    import LanguageSwitcher from "@/components/base/LanguageSwitcher.svelte";
     import PageWrapper from "@/components/base/PageWrapper.svelte";
     import RefreshButton from "@/components/base/RefreshButton.svelte";
     import Searchbar from "@/components/base/Searchbar.svelte";
-    import CollectionDocsPanel from "@/components/collections/CollectionDocsPanel.svelte";
     import CollectionUpsertPanel from "@/components/collections/CollectionUpsertPanel.svelte";
     import CollectionsSidebar from "@/components/collections/CollectionsSidebar.svelte";
     import RecordPreviewPanel from "@/components/records/RecordPreviewPanel.svelte";
@@ -20,6 +18,7 @@
         activeCollection,
         changeActiveCollectionByIdOrName,
         collections,
+        collectionsLoadFailed,
         isCollectionsLoading,
         loadCollections,
     } from "@/stores/collections";
@@ -28,7 +27,6 @@
     const initialQueryParams = new URLSearchParams($querystring);
 
     let collectionUpsertPanel;
-    let collectionDocsPanel;
     let recordUpsertPanel;
     let recordPreviewPanel;
     let recordsList;
@@ -97,7 +95,6 @@
 
         // close any open collection panels
         collectionUpsertPanel?.forceHide();
-        collectionDocsPanel?.hide();
     }
 
     // ensures that the sort fields exist in the collection
@@ -150,20 +147,26 @@
         </div>
     </PageWrapper>
 {:else if !$collections.length}
+    {#if !$collectionsLoadFailed && !$hideControls}
+        <CollectionsSidebar />
+    {/if}
     <PageWrapper center>
         <div class="placeholder-section m-b-base">
-            <div class="icon">
-                <i class="ri-signal-wifi-error-fill" />
-            </div>
-            {#if $hideControls}
-                <h1 class="m-b-10">{$_("common.message.notAnyTables")}</h1>
-            {:else}
+            {#if $collectionsLoadFailed}
+                <div class="icon"><i class="ri-signal-wifi-error-fill" /></div>
                 <h1 class="m-b-10">{$_("common.message.checkServerConnect")}</h1>
-                <button type="button" class="btn btn-expanded-lg btn-lg" on:click={setUrlPopup}>
-                    <i class="ri-tools-fill" />
-                    <span class="txt">{$_("common.action.connectionTest")}</span>
+                <button type="button" class="btn" on:click={() => loadCollections(selectedCollectionIdOrName)}>
+                    <i class="ri-refresh-line" />
+                    <span class="txt">{$_("common.action.refresh")}</span>
                 </button>
-                {setUrlPopup()}
+                {#if !$hideControls}
+                    <button type="button" class="btn btn-outline" on:click={setUrlPopup}>
+                        <i class="ri-tools-fill" />
+                        <span class="txt">{$_("common.action.connectionTest")}</span>
+                    </button>
+                {/if}
+            {:else}
+                <h1>{$_("common.message.notAnyTables")}</h1>
             {/if}
         </div>
     </PageWrapper>
@@ -198,27 +201,14 @@
                 />
             </div>
 
-            <div class="btns-group">
-                <div class="language-switcher-inline">
-                    <LanguageSwitcher />
-                </div>
-
-                <button
-                    type="button"
-                    class="btn btn-outline"
-                    on:click={() => collectionDocsPanel?.show($activeCollection)}
-                >
-                    <i class="ri-code-s-slash-line" />
-                    <span class="txt">{$_("page.collection.content.action.apiPreviewme")}</span>
-                </button>
-
-                {#if $activeCollection.type !== "view"}
+            {#if $activeCollection.type !== "view"}
+                <div class="btns-group">
                     <button type="button" class="btn btn-expanded" on:click={() => recordUpsertPanel?.show()}>
                         <i class="ri-add-line" />
                         <span class="txt">{$_("common.action.newData")}</span>
                     </button>
-                {/if}
-            </div>
+                </div>
+            {/if}
         </header>
 
         <Searchbar
@@ -272,8 +262,6 @@
     }}
 />
 
-<CollectionDocsPanel bind:this={collectionDocsPanel} />
-
 <RecordUpsertPanel
     bind:this={recordUpsertPanel}
     collection={$activeCollection}
@@ -307,10 +295,3 @@
         updateQueryParams({ recordId: null });
     }}
 />
-
-<style>
-    .language-switcher-inline {
-        display: inline-flex;
-        align-items: center;
-    }
-</style>

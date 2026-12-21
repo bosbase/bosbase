@@ -6,7 +6,7 @@ Generated from the live router of a running BosBase server (same data as the `ap
 - `user`: any authenticated record (regular user or superuser).
 - **superuser**: superuser token required.
 
-Total: 176 endpoints. Request/response details: the `api_docs` MCP tool or `apidocs/api-reference/`.
+BosBase 0.0.15 exposed 215 entries via `api_endpoints` in the local template. Optional Redis and direct protocols are listed separately. Superuser-only mode overrides ordinary access. Request/response details: the `api_docs` MCP tool or `apidocs/api-reference/`.
 
 ## Health and settings
 
@@ -274,6 +274,78 @@ Total: 176 endpoints. Request/response details: the `api_docs` MCP tool or `apid
 | PATCH | `/api/scripts/{name}` | **superuser** | Updates a script by name. Requires superuser authentication. |
 | POST | `/api/scripts/{name}/execute` | **superuser** | Executes a stored Python script through the functioncall runtime. Permission-based access. |
 
+
+## Notes and imports
+
+| Method | Path | Access | Usage |
+| --- | --- | --- | --- |
+| DELETE | `/api/notes` | user | Remove note by path |
+| GET | `/api/notes` | user | List by project and folder |
+| PUT | `/api/notes` | user | Write path and Markdown content |
+| GET | `/api/notes/associate` | user | Retrieve related knowledge by query |
+| POST | `/api/notes/attachments` | user | Upload files[] with path and contentBase64 |
+| GET | `/api/notes/backlinks` | user | Incoming links for path |
+| GET | `/api/notes/graph` | user | Inspect links |
+| POST | `/api/notes/import` | user | Import notes[] with path and content |
+| POST | `/api/notes/move` | user | Move or rename and update links |
+| GET | `/api/notes/read` | user | Read by path |
+| POST | `/api/notes/suggest-links` | user | Suggest connections |
+| GET | `/api/notes/tags` | user | List tags |
+
+## Mail (MAIL_USER_ACCESS=false restricts all rows to superusers)
+
+| Method | Path | Access | Usage |
+| --- | --- | --- | --- |
+| GET | `/api/mail/addresses` | user | List own mailboxes |
+| POST | `/api/mail/addresses` | user | Create mailbox with address and name |
+| DELETE | `/api/mail/addresses/{id}` | user | Remove mailbox |
+| GET | `/api/mail/domains` | user | List served domains |
+| POST | `/api/mail/domains` | **superuser** | Register domain and generate DKIM |
+| DELETE | `/api/mail/domains/{domain}` | **superuser** | Remove domain |
+| PATCH | `/api/mail/domains/{domain}` | **superuser** | Change domain status |
+| GET | `/api/mail/domains/{domain}/dns` | user | Read MX, SPF, DKIM and DMARC records |
+| GET | `/api/mail/messages` | user | Filter by folder, address, search, unread and page |
+| DELETE | `/api/mail/messages/{id}` | user | Trash message. permanent=true permanently removes it |
+| GET | `/api/mail/messages/{id}` | user | Read message |
+| PATCH | `/api/mail/messages/{id}` | user | Update read, starred or folder |
+| GET | `/api/mail/messages/{id}/attachments/{index}` | user | Fetch attachment by index |
+| GET | `/api/mail/messages/{id}/raw` | user | Download original MIME |
+| GET | `/api/mail/queue` | user | Check delivery attempts |
+| POST | `/api/mail/send` | user | Send with from, to[], subject and text or html |
+| GET | `/api/mail/status` | user | Check SMTP and server status |
+
+## Built-in S3
+
+| Method | Path | Access | Usage |
+| --- | --- | --- | --- |
+| GET | `/api/s3/credentials` | user | List own keys |
+| POST | `/api/s3/credentials` | user | Issue named key. Secret returned once |
+| DELETE | `/api/s3/credentials/{id}` | user | Revoke key |
+| GET | `/api/s3/public` | user | List public access rules |
+| POST | `/api/s3/public` | user | Publish objectId or bucket and prefix |
+| DELETE | `/api/s3/public/{id}` | user | Revoke public rule |
+| GET | `/api/s3/root` | **superuser** | Sensitive root credentials. Avoid for routine use |
+| GET | `/api/s3/status` | user | Read gateway status and region |
+
+## Storage content
+
+| Method | Path | Access | Usage |
+| --- | --- | --- | --- |
+| PUT | `/api/storage/objects/{id}` | user | Replace content or metadata without changing key |
+| GET | `/api/storage/objects/{id}/content` | user | Read inline UTF-8 or base64 with optional maxBytes |
+
+## Optional Redis
+
+Set `REDIS_URL` and, when required, `REDIS_PASSWORD`. These endpoints are registered only with Redis configured.
+
+| Method | Path | Access | Usage |
+| --- | --- | --- | --- |
+| GET | `/api/redis/keys` | superuser | List keys |
+| POST | `/api/redis/keys` | superuser | Create key |
+| GET | `/api/redis/keys/{key}` | superuser | Read key |
+| PUT | `/api/redis/keys/{key}` | superuser | Update key |
+| DELETE | `/api/redis/keys/{key}` | superuser | Remove key |
+
 ## Streaming, MCP and proxy endpoints
 
 Not listed by `api_endpoints` and not callable through `api_request`; use them directly.
@@ -282,7 +354,7 @@ Not listed by `api_endpoints` and not callable through `api_request`; use them d
 | --- | --- | --- | --- |
 | GET | `/api/realtime` | public (optional token) | Opens the realtime SSE connection; the first `PB_CONNECT` event returns the `clientId` used with `POST /api/realtime`. Events respect the collection API rules of the client's token. |
 | GET | `/api/pubsub` | public (publishing requires a token) | WebSocket pub/sub channel. |
-| GET | `/api/scripts/{name}/execute/sse` | script permissions | Executes a script and streams its output over SSE. |
-| GET | `/api/scripts/{name}/execute/ws` | script permissions | Executes a script and streams its output over WebSocket. |
+| GET | `/api/scripts/{name}/execute/sse` | **superuser** + script permissions | Executes a script and streams its output over SSE. |
+| GET | `/api/scripts/{name}/execute/ws` | **superuser** + script permissions | Executes a script and streams its output over WebSocket. |
 | POST | `/api/mcp` | user (Bearer token) | MCP server (Streamable HTTP, JSON-RPC 2.0): `initialize`, `tools/list`, `tools/call`, `prompts/*`, `resources/*`. |
 | ANY | `/output`, `/output/{path...}` | public | Reverse proxy to the booster service (`BOOSTER_URL`), the `/output` prefix is stripped. |

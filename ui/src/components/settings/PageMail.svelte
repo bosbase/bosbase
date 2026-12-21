@@ -1,6 +1,7 @@
 <script>
     import { _ } from "svelte-i18n";
     import tooltip from "@/actions/tooltip";
+    import ServiceChoice from "./ServiceChoice.svelte";
     import Field from "@/components/base/Field.svelte";
     import ObjectSelect from "@/components/base/ObjectSelect.svelte";
     import PageWrapper from "@/components/base/PageWrapper.svelte";
@@ -15,8 +16,8 @@
     import { slide } from "svelte/transition";
 
     const tlsOptions = [
-        { label: $_("common.tip.enabled"), value: false },
-        { label: $_("common.tip.disabled"), value: true },
+        { label: $_("common.tip.enabled"), value: true },
+        { label: $_("common.tip.disabled"), value: false },
     ];
 
     const authMethods = [
@@ -26,6 +27,7 @@
 
     $pageTitle = $_("common.menu.smtpConfig");
 
+    let mail;
     let testPopup;
     let originalFormSettings = {};
     let formSettings = {};
@@ -44,7 +46,11 @@
         isLoading = true;
 
         try {
-            const settings = (await ApiClient.settings.getAll()) || {};
+            const [settings, status] = await Promise.all([
+                ApiClient.settings.getAll(),
+                ApiClient.send("/api/mail/status", {}).catch(() => null),
+            ]);
+            mail = status;
             init(settings);
         } catch (err) {
             ApiClient.error(err);
@@ -61,7 +67,11 @@
         isSaving = true;
 
         try {
-            const settings = await ApiClient.settings.update(CommonHelper.filterRedactedProps(formSettings));
+            const { senderName, senderAddress } = formSettings.meta;
+            const smtp = formSettings.smtp.enabled ? formSettings.smtp : { enabled: false };
+            const settings = await ApiClient.settings.update(
+                CommonHelper.filterRedactedProps({ smtp, meta: { senderName, senderAddress } }),
+            );
             init(settings);
             setErrors({});
             addSuccessToast($_("common.message.applyNewSetting"));
@@ -74,11 +84,11 @@
 
     function init(settings = {}) {
         formSettings = {
-            meta: settings?.meta || {},
+            meta: { ...settings.meta },
             smtp: settings?.smtp || {},
         };
 
-        formSettings.smtp.enabled = true;
+        formSettings.smtp.enabled = !!formSettings.smtp.enabled;
 
         if (!formSettings.smtp.authMethod) {
             formSettings.smtp.authMethod = authMethods[0].value;
@@ -91,6 +101,8 @@
 
     function reset() {
         formSettings = JSON.parse(JSON.stringify(originalFormSettings || {}));
+        maskPassword = !!formSettings.smtp.username;
+        setErrors({});
     }
 </script>
 
@@ -106,13 +118,25 @@
 
     <div class="wrapper">
         <form class="panel" autocomplete="off" on:submit|preventDefault={() => save()}>
-            <div class="content txt-xl m-b-base">
-                <p>{$_("page.setting.content.smtp.title")}</p>
-            </div>
-
+            <h3>{$_("services.mail")}</h3>
             {#if isLoading}
                 <div class="loader" />
+            {:else if !formSettings.smtp}
+                <p>{$_("services.loadError")}</p>
             {:else}
+                <ServiceChoice service="mail" bind:external={formSettings.smtp.enabled}
+                    available={!!mail?.enabled} disabled={isSaving} />
+                {#if !formSettings.smtp.enabled}
+                    {#if mail?.enabled}
+                        <div class="sub-panel m-b-base">
+                            <div>{$_("services.mailHost")} · <strong>{mail.hostname}</strong></div>
+                            <div>{$_("services.domains")} · {mail.domains?.join(", ") || $_("services.noDomain")}</div>
+                            <p class="txt-hint txt-sm m-t-xs">{$_("services.senderHint")}</p>
+                        </div>
+                    {:else}
+                        <div class="alert alert-warning">{$_("services.mailOff")}</div>
+                    {/if}
+                {/if}
                 <div class="grid m-b-base">
                     <div class="col-lg-6">
                         <Field class="form-field required" name="meta.senderName" let:uniqueId>
@@ -138,20 +162,6 @@
                         </Field>
                     </div>
                 </div>
-
-                <Field class="form-field form-field-toggle m-b-sm" let:uniqueId>
-                    <input type="checkbox" id={uniqueId} required bind:checked={formSettings.smtp.enabled} />
-                    <label for={uniqueId}>
-                        <span class="txt">{$_("page.setting.content.smtp.action.smtpEnable")}</span>
-                        <i
-                            class="ri-information-line link-hint"
-                            use:tooltip={{
-                                text: $_("page.setting.content.smtp.content.1"),
-                                position: "top",
-                            }}
-                        />
-                    </label>
-                </Field>
 
                 {#if formSettings.smtp.enabled}
                     <div transition:slide={{ duration: 150 }}>
@@ -225,7 +235,7 @@
                                 <div class="col-lg-3">
                                     <Field class="form-field" name="smtp.tls" let:uniqueId>
                                         <label for={uniqueId}
-                                            >{$_("page.setting.content.smtp.tlsEncryption")}</label
+                                            >{$_("services.tls")}</label
                                         >
                                         <ObjectSelect
                                             id={uniqueId}
@@ -276,7 +286,7 @@
                     </div>
                 {/if}
 
-                <div class="flex">
+                <div class="flex panel-actions">
                     <div class="flex-fill" />
 
                     {#if hasChanges}
@@ -293,7 +303,6 @@
                             class="btn btn-expanded"
                             class:btn-loading={isSaving}
                             disabled={!hasChanges || isSaving}
-                            on:click={() => save()}
                         >
                             <span class="txt">{$_("common.action.save")}</span>
                         </button>

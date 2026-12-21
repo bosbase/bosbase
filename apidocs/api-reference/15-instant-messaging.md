@@ -1,0 +1,255 @@
+# Instant Messaging (one to one chats, groups, announcements)
+
+The built-in instant messaging service lets the users of the app (and the agents with a user account) chat in realtime,
+one to one or in groups, like WhatsApp: sent / delivered / read ticks, typing, online status, replies, reactions,
+edit and delete for everyone. Every route requires a **user** token (any auth collection except the superusers;
+superusers only publish the server wide announcements). Everything is stored in the database, the websocket only
+pushes. The protocol guide, the client rules for bad networks and the design notes are in
+[docs/im-guide.md](../../docs/im-guide.md). The routes have MCP tools (`im_conversations`, `im_send`, `im_messages`,
+`im_inbox`, `im_contacts`, `im_e2ee`, `im_announce`).
+
+Conventions: ids are strings; `seq` is the position of a message inside its conversation (increasing, not always
+gapless); `rev` is a global change counter used to sync (see `GET /api/im/sync`). A user only sees the conversations
+they are a member of (anything else answers `404`) and, in a group, only the messages sent since they joined.
+
+Errors: `400` invalid request, `403` not allowed (not an admin, blocked, superuser), `404` not found, `429` rate limited
+(`Retry-After: 1`), `503` the server is busy: retry with the **same** `clientId` (`Retry-After: 1`).
+
+## GET /api/im/ws
+
+Websocket stream (pass the token as `?token=<jwt>` or in the `Authorization` header; a browser connection that is only
+authenticated by the cookie must come from the same origin). At most 10 connections per user. See the frames in
+[docs/im-guide.md](../../docs/im-guide.md#websocket-frames).
+
+## GET /api/im/conversations
+
+Your conversations, most recent first. Query: `archived=true`, `limit` (max 200), `offset`.
+
+```json
+{ "items": [ { "id": "c1", "kind": "direct", "title": "bob", "peer": "u2", "peerOnline": true, "peerLastSeen": "",
+  "lastSeq": 12, "lastAt": "2026-01-01T10:00:00.000Z",
+  "lastMessage": { "id": "m12", "seq": 12, "sender": "u2", "kind": "text", "body": "hi", "media": "", "retracted": false, "created": "..." },
+  "unread": 2, "myRead": 10, "deliveredSeq": 11, "readSeq": 9, "muted": false, "archived": false, "blocked": false } ] }
+```
+
+`deliveredSeq` / `readSeq` are group wide: your messages with a seq up to them have been delivered to / read by
+**every** other member. Groups have `kind: "group"`, `title` = the name, `memberCount`, `myRole`, `description`
+and `announcement`.
+
+## POST /api/im/conversations
+
+`{"peer": "<user id or e-mail>", "encrypted": false}`. Returns the direct conversation with the user, created when
+needed. With `"encrypted": true` it is the **end to end encrypted** conversation of the two users (a different
+conversation than the normal one, `encrypted: true`); see [End to end encrypted chats](#end-to-end-encrypted-chats).
+
+## GET /api/im/conversations/{id}
+
+One conversation; groups include `members` (`user`, `name`, `role`, `online`, `joined`).
+
+## PATCH /api/im/conversations/{id}
+
+`{"muted": true, "archived": false}` for yourself; in a group the admins can also change `name`, `description` and
+`announcement` (the notice pinned to the group, empty clears it). Every group change adds a system message.
+
+## DELETE /api/im/conversations/{id}
+
+Deletes a group with all its messages (owner only).
+
+## POST /api/im/groups
+
+`{"name": "team", "description": "", "members": ["<user id or e-mail>", ...]}`. You become the owner. A group has at
+most 256 members; you can create 10 groups per hour.
+
+## GET /api/im/conversations/{id}/members
+
+The members of a group with their role (`owner`, `admin`, `member`).
+
+## POST /api/im/conversations/{id}/members
+
+`{"users": ["<id or e-mail>"]}`. Owner and admins. The new members see the messages sent after they were added.
+
+## PATCH /api/im/conversations/{id}/members/{user}
+
+`{"role": "admin" | "member"}`. Owner only.
+
+## DELETE /api/im/conversations/{id}/members/{user}
+
+Removes a member: admins remove members, the owner removes everybody else. The removed user loses the access.
+
+## POST /api/im/conversations/{id}/leave
+
+Leave a group. When the owner leaves, the oldest admin (or member) becomes the owner; the last member leaving deletes
+the group.
+
+## GET /api/im/conversations/{id}/messages
+
+Messages, oldest first. Query: `after=<seq>` (catch up), `before=<seq>` (older history), `limit` (max 200, default
+50). Your own messages have a `status`: `sent`, `delivered` or `read`. Reading marks the messages of the others as
+delivered.
+
+```json
+{ "items": [ { "rev": 41, "id": "m12", "conversation": "c1", "seq": 12, "sender": "u2", "kind": "text", "body": "hi",
+  "replyTo": "", "metadata": {}, "editedAt": "", "retracted": false, "reactions": [ { "user": "u1", "emoji": "👍" } ],
+  "status": "", "created": "2026-01-01T10:00:00.000Z" } ] }
+```
+
+`kind` is `text` or `system` (the server writes a system message when a group is created or changed, with the
+details in `metadata`: `event`, `actor`, `users`, ...). A deleted message has `retracted: true` and an empty `body`.
+
+## POST /api/im/conversations/{id}/messages
+
+`{"body": "hello", "clientId": "<unique id you generate>", "replyTo": "<message id>", "metadata": {}}`. Max 16KB per
+message, 60 messages per user per minute and 100 per conversation per second (`IM_SEND_PER_MINUTE`,
+`IM_CONVERSATION_PER_SECOND`). The `clientId` makes the send idempotent: sending it again (after a timeout) returns the
+stored message. Returns the message (`status: "sent"`).
+
+Media: `metadata.attachments` (`[{type: image|video|audio|file, url, name, mime, size, sha256, ...}]`, at most 10, `url`
+required) or `metadata.sticker` (`{pack, id}`) describe files stored in the object storage (`POST /api/storage/objects`);
+with media `body` may be empty. See [docs/im-builder-guide.md](../../docs/im-builder-guide.md#5b-images-video-voice-files-and-stickers).
+
+## POST /api/im/send
+
+Same body plus `"peer": "<user id or e-mail>"` (and optionally `"encrypted": true`) instead of the conversation:
+sends to the user, the chat is created when needed.
+
+## PATCH /api/im/messages/{id}
+
+`{"body": "new text"}`. Your own messages, within 15 minutes. Members get an `edit` event.
+
+## DELETE /api/im/messages/{id}
+
+Deletes your own message for everybody (within 48 hours): the content is erased and a tombstone stays. Members get a
+`retract` event.
+
+## PUT /api/im/messages/{id}/reaction
+
+`{"emoji": "👍"}`. One reaction per user and message, a new one replaces the previous.
+
+## DELETE /api/im/messages/{id}/reaction
+
+Removes your reaction.
+
+## POST /api/im/conversations/{id}/received
+
+`{"seq": 12}`. The delivery receipt of a client: it stored the messages up to `seq`. Written behind (merged and
+flushed every 250ms), the senders see the "delivered" tick when every member confirmed.
+
+## POST /api/im/conversations/{id}/read
+
+`{"seq": 12}` (optional, default everything). Marks as read up to `seq`; returns `{"unread": n}`. Written at once.
+
+## POST /api/im/conversations/{id}/typing
+
+`{"state": "composing" | "paused"}`. Nothing is stored; the other members get a `typing` event (20 per 10 seconds).
+
+## GET /api/im/unread
+
+Your unread messages grouped by conversation (`items[].messages`, oldest first). Query: `limit` per conversation,
+`wait=<seconds>` (max 55): when nothing is unread the request waits for the next message (long polling, for clients
+that can't keep a websocket open, eg. agents). Mark the messages read with `POST .../read`.
+
+## GET /api/im/sync
+
+Catch up after being offline. Without `after` it returns `{"cursor": N, "items": []}`: the current cursor (a new client
+starts there and loads the conversations). With `after=<cursor>` it returns the messages that changed since then in
+your conversations (new, edited, deleted, reactions), oldest change first: `{"cursor": N, "hasMore": false, "items":
+[messages]}`. Repeat with the returned cursor while `hasMore` is true. The request overlaps the last 50 revisions, so
+apply the items idempotently: ignore a message whose `rev` is not greater than the one you have.
+
+## GET /api/im/blocks
+
+The users you blocked.
+
+## PUT /api/im/blocks/{user}
+
+Blocks a user (id or e-mail): they can't message you in your direct chat and don't see your presence.
+
+## DELETE /api/im/blocks/{user}
+
+Unblocks a user.
+
+## GET /api/im/presence/{user}
+
+`{"user": "u2", "status": "online"}` or `{"status": "offline", "lastSeen": "..."}`. Hidden (offline, no last seen)
+between users who blocked each other. A user stays "online" for 8 seconds after the last connection closed, so a
+flaky network doesn't make the presence flap.
+
+## End to end encrypted chats
+
+The server is a blind key directory and a ciphertext relay: it stores **public** keys and relays ciphertext, it never
+sees a private key or a plaintext, and the cryptography (X3DH / PQXDH key agreement, Double Ratchet) runs in the client
+with a vetted Signal compatible library. Key values are opaque base64 strings. In an encrypted conversation the
+`body` of a message must be a ciphertext envelope (anything else answers `400`), `metadata` is refused, reactions are
+refused (send them as encrypted messages) and the conversation list shows no preview.
+
+```json
+{ "v": 1, "alg": "signal", "sender": 3,
+  "keys": [ { "device": 7, "type": "prekey", "data": "<base64>" }, { "device": 8, "type": "msg", "data": "<base64>" } ],
+  "payload": "<base64, optional>" }
+```
+
+`keys` has one entry per recipient device (also your other devices); `type` is `prekey` for the first message of a
+session, `msg` afterwards. The envelope is validated for its structure only.
+
+## GET /api/im/e2ee/devices
+
+Your devices with `preKeys`: the number of one-time prekeys left. Upload more when it is low (you also get an
+`e2ee_prekeys_low` event).
+
+## PUT /api/im/e2ee/devices/{device}
+
+Registers a device (a number you choose, 1 to 2147483647, at most 10 devices) or replaces its keys.
+
+```json
+{ "identityKey": "<base64>", "signedPreKey": { "id": 1, "key": "<base64>", "signature": "<base64>" },
+  "preKeys": [ { "id": 1, "key": "<base64>" } ], "extra": { "signingKey": "<base64>" } }
+```
+
+At most 100 one-time prekeys per request and 200 per device; `extra` (max 8KB) carries the additional opaque keys of
+some schemes (a post quantum prekey, a signing key). A **different identity key** on a registered device is a new
+identity: its one-time prekeys are dropped and the contacts get an `e2ee_identity_changed` event (show "safety number
+changed"). A new device gives the contacts an `e2ee_devices_changed` event.
+
+## POST /api/im/e2ee/devices/{device}/prekeys
+
+`{"preKeys": [{"id": 101, "key": "<base64>"}]}`. Tops up the one-time prekeys.
+
+## DELETE /api/im/e2ee/devices/{device}
+
+Unregisters a device (lost phone) and deletes its keys; the contacts get `e2ee_devices_changed`.
+
+## GET /api/im/e2ee/bundles/{user}
+
+The key bundles of all the devices of a user (id or e-mail), to start the sessions: `{"items": [{"user", "device",
+"identityKey", "signedPreKey": {id, key, signature}, "preKey": {id, key}, "extra", "identityChanged"}]}`. One one-time
+prekey of every device is **consumed** atomically (two concurrent requests never get the same one); when a device has
+none left `preKey` is absent and the signed prekey is the last resort. **Verify the signature** of the signed prekey
+yourself: the server is not trusted. An empty list means the user has not enabled encrypted chats. Budgets: 20
+requests per hour for a user and a target, 200 per hour per user (`429` beyond) so nobody can drain the prekeys of
+someone else. `exclude=<device>` skips your own device when you fetch your own bundles.
+
+## GET /api/im/announcements
+
+Server wide announcements that are not expired, newest first, each with `read` (whether you acknowledged it).
+Superusers can pass `all=true` to include the expired ones.
+
+## POST /api/im/announcements
+
+Superusers. `{"title": "Maintenance", "body": "Restart at 03:00", "level": "info" | "warning" | "critical",
+"expiresIn": 3600}` (seconds, optional). Stored and pushed in realtime to every connected user; the users that are
+offline get it when they connect, until they acknowledge it.
+
+## POST /api/im/announcements/{id}/read
+
+Acknowledges an announcement (a user).
+
+## DELETE /api/im/announcements/{id}
+
+Superusers. Withdraws an announcement (connected clients get `announcement_removed`).
+
+## Voice and video calls
+
+Calls are signaled through the same websocket and routes (`GET /api/im/calls/config`, `POST /api/im/calls`,
+`GET /api/im/calls`, `GET /api/im/calls/{id}`, `POST /api/im/calls/{id}/ringing|accept|reject|end|invite|signal`,
+`GET /api/im/calls/{id}/sfu`) and the websocket frames `{"type": "call", ...}`. The media is peer to peer WebRTC (a
+TURN relay when needed, an SFU for big groups). Full reference: [docs/im-calls.md](../../docs/im-calls.md).

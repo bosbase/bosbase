@@ -1,5 +1,11 @@
 {
     "common": {
+        "theme": {
+            "label": "Тема",
+            "system": "Как в системе",
+            "light": "Светлая",
+            "dark": "Тёмная"
+        },
         "user": {
             "email": "Почта",
             "password": "пароль",

@@ -25,17 +25,17 @@ table {
     }
     th {
         color: var(--txtHintColor);
-        font-weight: 600;
-        font-size: 1rem;
+        font-weight: 500;
+        font-size: var(--smFontSize);
         user-select: none;
-        height: 50px;
+        height: 42px;
         line-height: var(--smLineHeight);
         i {
             font-size: inherit;
         }
     }
     td {
-        height: 56px;
+        height: 50px;
         word-break: break-word;
     }
 
@@ -252,20 +252,22 @@ table {
     width: auto;
     padding: 0;
     max-height: 100%;
-    max-width: calc(100% + 2*var(--baseSpacing));
-    margin-left: calc(var(--baseSpacing) * -1);
-    margin-right: calc(var(--baseSpacing) * -1);
-    border-bottom: 1px solid var(--baseAlt2Color);
+    max-width: 100%;
+    border: 1px solid var(--baseAlt2Color);
+    border-radius: var(--lgRadius);
+    background: var(--baseColor);
+    tbody tr { background: var(--baseColor); }
+    thead tr { background: var(--baseAlt1Color); }
     .bulk-select-col {
-        min-width: 70px;
+        min-width: 52px;
     }
     td, th {
         position: relative;
         &:first-child {
-            padding-left: calc(var(--baseSpacing) + 3px);
+            padding-left: 16px;
         }
         &:last-child {
-            padding-right: calc(var(--baseSpacing) + 3px);
+            padding-right: 16px;
         }
     }
     thead {
@@ -302,7 +304,7 @@ table {
     }
     th.bulk-select-col,
     th.col-type-action {
-        background: var(--bodyColor);
+        background: var(--baseAlt1Color);
     }
 
     // scrolling styles

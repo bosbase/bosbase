@@ -1,11 +1,11 @@
 <script>
     import { _ } from "svelte-i18n";
-    import { slide } from "svelte/transition";
+    import SharedStorage from "./SharedStorage.svelte";
     import ApiClient from "@/utils/ApiClient";
     import CommonHelper from "@/utils/CommonHelper";
     import { pageTitle } from "@/stores/app";
     import { setErrors } from "@/stores/errors";
-    import { removeAllToasts, addWarningToast, addSuccessToast } from "@/stores/toasts";
+    import { addSuccessToast } from "@/stores/toasts";
     import tooltip from "@/actions/tooltip";
     import PageWrapper from "@/components/base/PageWrapper.svelte";
     import SettingsSidebar from "@/components/settings/SettingsSidebar.svelte";
@@ -62,13 +62,7 @@
 
             await init(settings);
 
-            removeAllToasts();
-
-            if (testError) {
-                addWarningToast("Successfully saved but failed to establish S3 connection.");
-            } else {
-                addSuccessToast("Successfully saved files storage settings.");
-            }
+            addSuccessToast($_("common.message.applyNewSetting"));
         } catch (err) {
             ApiClient.error(err);
         }
@@ -100,98 +94,32 @@
     </header>
 
     <div class="wrapper">
-        <form class="panel" autocomplete="off" on:submit|preventDefault={() => save()}>
-            <div class="content txt-xl m-b-base">
-                {#if requireS3}
-                    <div class="alert alert-info m-0">
-                        <div class="icon">
-                            <i class="ri-information-line" />
-                        </div>
-                        <div class="content">
-                            {$_("page.setting.content.fileStorage.content.4")}
-                        </div>
-                    </div>
-                {:else}
-                    <p>{$_("page.setting.content.fileStorage.content.1")}</p>
-                {/if}
-            </div>
-
-            {#if requireS3}
-                <div class="alert alert-warning m-b-base">
-                    <div class="icon">
-                        <i class="ri-error-warning-line" />
-                    </div>
-                    <div class="content">
-                        {$_("page.setting.content.fileStorage.content.2")}
-                        <br />
-                        {$_("page.setting.content.fileStorage.content.3")}
-                        <a
-                            href="https://github.com/rclone/rclone"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="txt-bold"
-                        >
-                            rclone
-                        </a>
-                        /
-                        <a
-                            href="https://github.com/peak/s5cmd"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="txt-bold"
-                        >
-                            s5cmd
-                        </a> / etc
-                    </div>
-                </div>
-            {/if}
-
+        <SharedStorage />
+        <form class="panel" autocomplete="off" on:submit|preventDefault={save}>
+            <h3>{$_("services.files")}</h3>
+            <p class="txt-sm txt-hint m-t-xs m-b-base">{$_("services.filesHint")}</p>
             {#if isLoading}
                 <div class="loader" />
+            {:else if !formSettings.s3}
+                <p>{$_("services.loadError")}</p>
             {:else}
+                {#if requireS3}
+                    <div class="alert alert-info">{$_("page.setting.content.fileStorage.content.4")}</div>
+                {/if}
                 <S3Fields
-                    toggleLabel={$_("page.setting.content.fileStorage.action.s3Enable")}
+                    toggleLabel={$_("services.filesExternal")}
                     originalConfig={originalFormSettings.s3}
                     bind:config={formSettings.s3}
                     bind:isTesting
                     bind:testError
-                    requireS3={requireS3}
+                    {requireS3}
                 >
-                    {#if originalFormSettings.s3?.enabled != formSettings.s3.enabled}
-                        <div transition:slide={{ duration: 150 }}>
-                            <div class="alert alert-warning m-0">
-                                <div class="icon">
-                                    <i class="ri-error-warning-line" />
-                                </div>
-                                <div class="content">
-                                    {$_("page.setting.content.fileStorage.content.2")}
-                                    <br />
-                                    {$_("page.setting.content.fileStorage.content.3")}
-                                    <a
-                                        href="https://github.com/rclone/rclone"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="txt-bold"
-                                    >
-                                        rclone
-                                    </a>
-                                    /
-                                    <a
-                                        href="https://github.com/peak/s5cmd"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="txt-bold"
-                                    >
-                                        s5cmd
-                                    </a> / etc
-                                </div>
-                            </div>
-                            <div class="clearfix m-t-base" />
-                        </div>
+                    {#if originalFormSettings.s3.enabled !== formSettings.s3.enabled}
+                        <div class="alert alert-warning">{$_("services.filesHint")}</div>
                     {/if}
                 </S3Fields>
 
-                <div class="flex">
+                <div class="flex panel-actions flex-wrap">
                     <div class="flex-fill" />
 
                     {#if formSettings.s3?.enabled && !hasChanges && !isSaving}
@@ -203,12 +131,12 @@
                                 use:tooltip={testError.data?.message}
                             >
                                 <i class="ri-error-warning-line txt-warning" />
-                                <span class="txt">Failed to establish S3 connection</span>
+                                <span class="txt">{$_("services.failed")}</span>
                             </div>
                         {:else}
                             <div class="label label-sm label-success entrance-right">
                                 <i class="ri-checkbox-circle-line txt-success" />
-                                <span class="txt">S3 connected successfully</span>
+                                <span class="txt">{$_("services.connected")}</span>
                             </div>
                         {/if}
                     {/if}
@@ -229,7 +157,6 @@
                         class="btn btn-expanded"
                         class:btn-loading={isSaving}
                         disabled={!hasChanges || isSaving}
-                        on:click={() => save()}
                     >
                         <span class="txt">{$_("common.action.save")}</span>
                     </button>

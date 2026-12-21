@@ -61,7 +61,7 @@
 </script>
 
 <PageWrapper>
-    <div class="page-header-wrapper m-b-0">
+    <div class="page-header-wrapper">
         <header class="page-header">
             <nav class="breadcrumbs">
                 <div class="breadcrumb-item">{$pageTitle}</div>

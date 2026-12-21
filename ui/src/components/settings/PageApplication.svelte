@@ -1,6 +1,5 @@
 <script>
     import { _ } from "svelte-i18n";
-    import { getCookie, setCookie } from "@/utils/Cookie";
     import ApiClient from "@/utils/ApiClient";
     import CommonHelper from "@/utils/CommonHelper";
     import tooltip from "@/actions/tooltip";
@@ -65,9 +64,6 @@
             init(settings);
 
             await loadHealthData();
-
-            // 🐱 after saving to the backend database, also update the page cookie
-            setCookie("pbUrl", formSettings.meta.appURL);
 
             setErrors({});
 
@@ -236,7 +232,7 @@
                     </div>
                 </div>
 
-                <div class="flex m-t-base">
+                <div class="flex panel-actions">
                     <div class="flex-fill" />
 
                     {#if hasChanges}

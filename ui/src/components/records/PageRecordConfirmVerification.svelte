@@ -3,8 +3,8 @@
     import ApiClient from "@/utils/ApiClient";
     import BosBase, { getTokenPayload, isTokenExpired } from "bosbase";
 
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl");
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl();
 
     export let params;
 

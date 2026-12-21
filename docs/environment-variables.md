@@ -3,6 +3,28 @@
 Set these on the container (`docker run -e NAME=value` or the `environment:` section of
 `docker/docker-compose.yml`). Variables marked "new" were added with the built-in S3 server and the low-memory work.
 
+## Public application URL
+
+`PB_APP_URL` sets the initial public URL used in email links. The Caddy deployment supplies
+`https://${DOMAIN}` automatically. Without it, new databases default to `http://localhost:8090`.
+Once initialized, the database setting takes precedence. Use `/_/#/settings` to change it.
+
+## Superuser-only mode
+
+`PB_SUPERUSER_ONLY` defaults to `false`. Set it to `true` on every BosBase instance and recreate
+the containers to restrict access to the built-in `_superusers` collection. Roles in other
+collections do not qualify. The admin UI, superuser sign-in and recovery, and the basic
+`/api/health` check remain available. Superusers can still manage records.
+
+The server blocks self-registration, ordinary sign-in and token refresh, existing ordinary
+sessions, anonymous data access, files, realtime connections, mail APIs and custom routes.
+The built-in S3 gateway rejects ordinary keys and anonymous public objects. Its internal
+root credentials and superuser keys remain active. Protect signed links issued with those
+credentials. The switch does not change external storage policies or stop inbound SMTP.
+
+Return the variable to `false` and recreate the containers to restore the original rules.
+Accounts, public rules and keys are preserved. Existing tokens work again if still valid.
+
 ## Optional components (new)
 
 | Variable | Default | Description |
@@ -95,3 +117,23 @@ environment:
   S3_ROOT_ACCESS_KEY: admin
   S3_ROOT_SECRET_KEY: "<long random secret>"
 ```
+
+## Built-in instant messaging
+
+Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
+
+| Variable | Default | Description |
+|---|---|---|
+| `IM_SEND_PER_MINUTE` | `60` | Messages a user can send per minute. |
+| `IM_CONVERSATION_PER_SECOND` | `100` | Messages a conversation takes per second. |
+| `IM_REACT_PER_MINUTE` | `120` | Reactions a user can send per minute. |
+| `IM_EDIT_PER_MINUTE` | `30` | Message edits a user can make per minute. |
+| `IM_E2EE_BUNDLES_PER_HOUR` | `200` | Key bundles a user can fetch per hour (end to end encrypted chats). |
+| `IM_E2EE_BUNDLES_PER_TARGET_PER_HOUR` | `20` | Key bundles a user can fetch per hour for one target user (protects the one-time prekeys). |
+
+## Voice and video calls
+
+`CALLS_RING_SECONDS`, `CALLS_MAX_MINUTES`, `CALLS_GRACE_SECONDS`, `CALLS_MESH_MAX`, `CALLS_START_PER_MINUTE`, `CALLS_STUN_URLS`,
+`CALLS_TURN_LISTEN`, `CALLS_TURN_PUBLIC_IP`, `CALLS_TURN_MIN_PORT`, `CALLS_TURN_MAX_PORT`, `CALLS_TURN_ALLOW_PRIVATE`,
+`CALLS_TURN_URLS`, `CALLS_TURN_SECRET`, `CALLS_TURN_TTL_SECONDS`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`:
+see the table in [im-calls.md](im-calls.md#environment-variables).

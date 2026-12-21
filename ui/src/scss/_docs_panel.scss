@@ -102,3 +102,12 @@
         }
     }
 }
+
+[data-theme="dark"] .prism-light {
+    .token { color: var(--txtPrimaryColor); }
+    .comment, .prolog, .doctype { color: var(--txtHintColor); }
+    .keyword, .boolean, .tag { color: #d6a3ff; }
+    .function, .property, .attr-name { color: var(--infoColor); }
+    .string, .attr-value, .regex { color: var(--successColor); }
+    .number, .constant, .class-name { color: var(--warningColor); }
+}

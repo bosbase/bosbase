@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BosBase chat</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --text:#17191c; --muted:#6b7280; --line:#e5e7eb; --accent:#2f6fed; --mine:#dbe8ff; --theirs:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --panel:#181b21; --text:#e8eaed; --muted:#8b93a1; --line:#2a2f38; --accent:#6a9bff; --mine:#22406f; --theirs:#232830; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: var(--accent); color: #fff; border-radius: 8px; padding: 8px 14px; }
+  button.ghost { background: none; color: var(--accent); padding: 4px 8px; }
+  input, textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; width: 100%; }
+  #login { max-width: 360px; margin: 12vh auto; padding: 0 16px; display: grid; gap: 10px; }
+  #app { display: none; height: 100%; grid-template-columns: 320px 1fr; }
+  #list { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  #list header, #thread header { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+  #list header strong, #thread header strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #convs { overflow-y: auto; flex: 1; }
+  .conv { padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .conv.active, .conv:hover { background: var(--bg); }
+  .conv .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv .p { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; grid-column: 1; }
+  .badge { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; align-self: center; grid-row: 1 / 3; grid-column: 2; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9aa3af; margin-right: 6px; }
+  .dot.on { background: #22c55e; }
+  #thread { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  #banner { display: none; padding: 8px 14px; font-size: 13px; }
+  #banner.offline { display: block; background: #f59e0b; color: #1a1300; }
+  .ann { display: block; background: #fde68a; color: #1a1300; }
+  .ann.critical { background: #fca5a5; }
+  #msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .m { max-width: min(78%, 560px); padding: 7px 11px; border-radius: 12px; background: var(--theirs); border: 1px solid var(--line); align-self: flex-start; word-wrap: break-word; }
+  .m .b { white-space: pre-wrap; }
+  .m.mine { align-self: flex-end; background: var(--mine); }
+  .m.system { align-self: center; background: none; border: 0; color: var(--muted); font-size: 13px; }
+  .m .who { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .m .meta { font-size: 11px; color: var(--muted); text-align: right; margin-top: 2px; }
+  .m .reply { border-left: 3px solid var(--accent); padding-left: 8px; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  .m .media img, .m .media video { max-width: 100%; max-height: 320px; border-radius: 8px; display: block; margin-bottom: 4px; }
+  .m .media audio { width: 100%; }
+  .m .sticker { font-size: 56px; line-height: 1.1; }
+  .m .rx { margin-top: 3px; font-size: 13px; }
+  .m.gone { color: var(--muted); font-style: italic; }
+  .m .acts { display: none; font-size: 12px; }
+  .m:hover .acts { display: block; }
+  #typing { height: 20px; padding: 0 14px; color: var(--muted); font-size: 13px; }
+  #compose { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  #compose textarea { resize: none; height: 42px; }
+  #replying { grid-column: 1 / 3; font-size: 13px; color: var(--muted); display: none; }
+  #empty { margin: auto; color: var(--muted); }
+  #back { display: none; }
+  #call { display: none; position: fixed; inset: 0; background: #0b0d10; color: #fff; z-index: 10; flex-direction: column; }
+  #call.on { display: flex; }
+  #callhead { padding: 14px; text-align: center; }
+  #tiles { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; padding: 8px; min-height: 0; }
+  .tile { background: #1b1f26; border-radius: 12px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 120px; }
+  .tile video { width: 100%; height: 100%; object-fit: cover; }
+  .tile span { position: absolute; left: 10px; bottom: 8px; font-size: 13px; background: #0008; padding: 2px 8px; border-radius: 8px; }
+  #callbar { display: flex; gap: 12px; justify-content: center; padding: 14px calc(14px + env(safe-area-inset-bottom)); }
+  #callbar button { border-radius: 50%; width: 52px; height: 52px; font-size: 20px; padding: 0; background: #2b313b; }
+  #callbar button.off { background: #6b7280; }
+  #callbar #hang { background: #dc2626; }
+  #ring { display: none; position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 11; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; box-shadow: 0 8px 30px #0005; gap: 12px; align-items: center; }
+  #ring.on { display: flex; }
+  #ring .no { background: #dc2626; }
+  #ring .yes { background: #16a34a; }
+  @media (max-width: 720px) {
+    #app { grid-template-columns: 1fr; }
+    #app.open #list { display: none; }
+    #app:not(.open) #thread { display: none; }
+    #back { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+<form id="login">
+  <h2>BosBase chat</h2>
+  <input id="url" placeholder="Server URL" autocomplete="url">
+  <input id="id" placeholder="E-mail" autocomplete="username">
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <button>Sign in</button>
+  <div id="err" style="color:#dc2626"></div>
+</form>
+
+<div id="ring"><span id="ringtext"></span><button class="yes" id="ringyes">Accept</button><button class="no" id="ringno">Decline</button></div>
+<div id="call"><div id="callhead"></div><div id="tiles"></div>
+  <div id="callbar"><button id="mute" title="Mute">🎤</button><button id="cam" title="Camera">📷</button><button id="hang" title="Hang up">📞</button></div></div>
+
+<div id="app">
+  <aside id="list">
+    <header><strong id="me"></strong><button class="ghost" id="newchat">New chat</button><button class="ghost" id="newgroup">Group</button></header>
+    <div id="anns"></div>
+    <div id="convs"></div>
+  </aside>
+  <section id="thread">
+    <header><button class="ghost" id="back">&larr;</button><strong id="title">Select a conversation</strong><span id="sub" style="color:var(--muted);font-size:13px"></span><button class="ghost" id="callaudio" title="Voice call">📞</button><button class="ghost" id="callvideo" title="Video call">🎥</button></header>
+    <div id="banner"></div>
+    <div id="msgs"><div id="empty">Pick a conversation or start a new chat.</div></div>
+    <div id="typing"></div>
+    <form id="compose">
+      <div id="replying"></div>
+      <textarea id="text" placeholder="Message" rows="1" enterkeyhint="send"></textarea>
+      <button>Send</button>
+    </form>
+  </section>
+</div>
+
+<script type="module">
+import { BosBaseIM, tickOf } from "../bosbase-im.js";
+import { Calls } from "../bosbase-call.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let im, calls, convs = new Map(), msgs = new Map(), cur = null, replyTo = null, names = new Map(), typingTimer, members = new Map();
+
+$("url").value = localStorage.getItem("im-url") || location.origin;
+$("login").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    localStorage.setItem("im-url", $("url").value);
+    im = await BosBaseIM.login($("url").value, $("id").value, $("pw").value);
+    start();
+  } catch (err) { $("err").textContent = err.message; }
+};
+
+async function start() {
+  $("login").style.display = "none"; $("app").style.display = "grid";
+  $("me").textContent = im.record?.name || im.record?.email || "me";
+  im.on("status", ({ status }) => { $("banner").className = status === "online" ? "" : "offline"; $("banner").textContent = status === "online" ? "" : "Offline: messages are kept and sent when the connection returns."; });
+  im.on("synced", () => loadList());
+  im.on("message", ({ message }) => upsert(message));
+  im.on("reaction", (f) => { const m = msgs.get(f.message); if (m) { m.reactions = f.reactions; render(); } });
+  im.on("receipt", (f) => { const c = convs.get(f.conversation); if (c) { c[f.kind === "read" ? "readSeq" : "deliveredSeq"] = f.seq; render(); } });
+  im.on("mark", (f) => { const c = convs.get(f.conversation); if (c) { c.unread = 0; renderList(); } });
+  im.on("typing", (f) => { if (f.conversation === cur && f.state === "composing") { $("typing").textContent = `${names.get(f.user) || "…"} is typing…`; clearTimeout(typingTimer); typingTimer = setTimeout(() => $("typing").textContent = "", 6000); } });
+  im.on("presence", (f) => { for (const c of convs.values()) if (c.peer === f.user) c.peerOnline = f.status === "online"; renderList(); });
+  im.on("conversation", () => loadList());
+  im.on("announcement", ({ announcement: a }) => showAnn(a));
+  im.on("announcement_removed", ({ id }) => document.getElementById("ann-" + id)?.remove());
+  im.on("auth_expired", () => location.reload());
+  await loadList();
+  (await im.announcements()).items.filter((a) => !a.read).forEach(showAnn);
+  setupCalls();
+  im.connect();
+}
+
+// ---- voice and video calls (bosbase-call.js) ----
+function setupCalls() {
+  calls = new Calls(im);
+  window.bosbase = { im, calls }; // for debugging in the console
+  const tiles = new Map(), label = (u) => u === im.user ? "You" : names.get(u) || convs.get(calls.call?.conversation)?.title || u.slice(0, 6);
+  const tile = (user, stream, muted) => {
+    let t = tiles.get(user);
+    if (!t) {
+      t = document.createElement("div"); t.className = "tile"; t.innerHTML = `<video autoplay playsinline></video><span>${esc(label(user))}</span>`;
+      $("tiles").append(t); tiles.set(user, t);
+    }
+    const v = t.querySelector("video"); v.srcObject = stream; v.muted = !!muted; v.play().catch(() => {});
+  };
+  const hide = () => { $("call").classList.remove("on"); $("ring").classList.remove("on"); $("tiles").innerHTML = ""; tiles.clear(); };
+  const show = (info) => {
+    $("call").classList.add("on"); $("cam").style.display = info.media === "video" ? "" : "none";
+    $("callhead").textContent = (info.kind === "group" ? "Group " : "") + (info.media === "video" ? "video" : "voice") + " call" + (info.state === "ringing" ? (info.calleeOnline ? " - ringing…" : " - calling…") : "");
+    if (calls.local) tile(im.user, calls.local, true);
+  };
+  calls.on("update", show);
+  calls.on("incoming", (c) => {
+    const who = names.get(c.caller) || convs.get(c.conversation)?.title || "Someone";
+    $("ringtext").textContent = `${who} is calling (${c.media})${c.kind === "group" ? " in a group" : ""}`;
+    $("ring").classList.add("on");
+  });
+  calls.on("dismiss", () => $("ring").classList.remove("on"));
+  calls.on("stream", ({ user, stream }) => tile(user, stream, false));
+  calls.on("stream-removed", ({ user }) => { tiles.get(user)?.remove(); tiles.delete(user); });
+  calls.on("ended", ({ call, status }) => { hide(); if (status !== "ended") alert(`Call ${status}`); });
+  $("ringyes").onclick = async () => { $("ring").classList.remove("on"); try { await calls.accept(); show(calls.call); } catch (e) { alert(e.message); } };
+  $("ringno").onclick = () => calls.reject();
+  $("hang").onclick = () => calls.end();
+  let muted = false, cam = true;
+  $("mute").onclick = () => { calls.setMuted(muted = !muted); $("mute").classList.toggle("off", muted); };
+  $("cam").onclick = () => { calls.setCamera(cam = !cam); $("cam").classList.toggle("off", !cam); };
+  const place = async (media) => {
+    const c = convs.get(cur); if (!c) return;
+    try { await calls.start({ conversation: c.id, media }); } catch (e) { alert(e.message); }
+  };
+  $("callaudio").onclick = () => place("audio");
+  $("callvideo").onclick = () => place("video");
+}
+
+function showAnn(a) {
+  if ($("ann-" + a.id)) return;
+  const d = document.createElement("div");
+  d.id = "ann-" + a.id; d.className = "ann " + a.level; d.style.padding = "8px 14px";
+  d.innerHTML = `<b>${esc(a.title)}</b> ${esc(a.body)} <button class="ghost" style="color:inherit">OK</button>`;
+  d.querySelector("button").onclick = () => { im.ackAnnouncement(a.id); d.remove(); };
+  $("anns").prepend(d);
+}
+
+async function loadList() {
+  convs = new Map((await im.conversations()).map((c) => [c.id, c]));
+  renderList();
+  if (cur && convs.has(cur)) openConv(cur, true);
+}
+
+function renderList() {
+  $("convs").innerHTML = [...convs.values()].sort((a, b) => (b.lastAt || "").localeCompare(a.lastAt || "")).map((c) =>
+    `<div class="conv ${c.id === cur ? "active" : ""}" data-id="${c.id}">
+       <div class="t">${c.kind === "direct" ? `<span class="dot ${c.peerOnline ? "on" : ""}"></span>` : ""}${esc(c.title)}</div>
+       <div class="p">${esc(c.lastMessage ? preview(c.lastMessage) : "")}</div>
+       ${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div>`).join("");
+  $("convs").querySelectorAll(".conv").forEach((el) => el.onclick = () => openConv(el.dataset.id));
+}
+
+async function openConv(id, keep) {
+  cur = id; $("app").classList.add("open"); replyTo = null; $("replying").style.display = "none";
+  const c = convs.get(id);
+  $("title").textContent = c.title;
+  $("sub").textContent = c.kind === "group" ? `${c.memberCount} members` : "";
+  if (c.kind === "group" && !members.has(id)) for (const m of (await im.conversation(id)).members || []) names.set(m.user, m.name);
+  if (c.peer) names.set(c.peer, c.title);
+  if (!keep || !msgs.size) { msgs = new Map((await im.messages(id, { limit: 100 })).map((m) => [m.id, m])); }
+  render(); renderList();
+  const last = Math.max(0, ...[...msgs.values()].map((m) => m.seq));
+  if (c.unread) { c.unread = 0; im.markRead(id, last).catch(() => {}); renderList(); }
+}
+
+function upsert(m) {
+  const c = convs.get(m.conversation);
+  if (!c) return loadList();
+  c.lastSeq = Math.max(c.lastSeq, m.seq); c.lastAt = m.created; c.lastMessage = m;
+  if (m.conversation === cur) {
+    const old = msgs.get(m.id) || [...msgs.values()].find((x) => x.clientId && x.clientId === m.clientId);
+    if (old && old.id !== m.id) msgs.delete(old.id);
+    msgs.set(m.id, m); render();
+    if (m.sender !== im.user && document.visibilityState === "visible") im.markRead(cur, m.seq).catch(() => {});
+  } else if (m.sender !== im.user && !m.retracted) c.unread = (c.unread || 0) + 1;
+  renderList();
+}
+
+function render() {
+  const c = convs.get(cur); if (!c) return;
+  const list = [...msgs.values()].sort((a, b) => (a.seq || 1e12) - (b.seq || 1e12));
+  const atEnd = $("msgs").scrollHeight - $("msgs").scrollTop - $("msgs").clientHeight < 80;
+  $("msgs").innerHTML = list.map((m) => {
+    if (m.kind === "system") return `<div class="m system">${esc(systemText(m))}</div>`;
+    const mine = m.sender === im.user;
+    const parent = m.replyTo && msgs.get(m.replyTo);
+    const rx = (m.reactions || []).map((r) => r.emoji).join(" ");
+    return `<div class="m ${mine ? "mine" : ""} ${m.retracted ? "gone" : ""}" data-id="${m.id}">
+      ${!mine && c.kind === "group" ? `<div class="who">${esc(names.get(m.sender) || "")}</div>` : ""}
+      ${parent ? `<div class="reply">${esc(parent.retracted ? "Deleted message" : parent.body.slice(0, 80))}</div>` : ""}
+      ${mediaHtml(m)}
+      <span class="b">${m.retracted ? "This message was deleted" : esc(m.body)}</span>
+      ${rx ? `<div class="rx">${esc(rx)}</div>` : ""}
+      <div class="meta">${m.editedAt ? "edited " : ""}${new Date(m.created).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${mine ? " " + tick(m, c) : ""}</div>
+      ${m.retracted || m.pending ? "" : `<div class="acts"><a href="#" data-a="reply">Reply</a> <a href="#" data-a="react">👍</a>${mine ? ` <a href="#" data-a="edit">Edit</a> <a href="#" data-a="del">Delete</a>` : ""}</div>`}
+    </div>`;
+  }).join("") || '<div id="empty">No messages yet.</div>';
+  $("msgs").querySelectorAll(".acts a").forEach((a) => a.onclick = (e) => { e.preventDefault(); act(a.dataset.a, a.closest(".m").dataset.id); });
+  if (atEnd) $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+// Media: metadata.attachments [{type, url, name, mime, ...}] and metadata.sticker {pack, id}. The files live in the
+// built-in object storage (see storage_upload); the message only carries the link.
+function mediaHtml(m) {
+  if (m.retracted) return "";
+  const out = (m.metadata?.attachments || []).map((a) => {
+    const u = esc(a.url);
+    if (a.type === "image") return `<a href="${u}" target="_blank" class="media"><img src="${u}" alt="${esc(a.name)}" loading="lazy"></a>`;
+    if (a.type === "video") return `<div class="media"><video src="${u}" controls preload="metadata" playsinline></video></div>`;
+    if (a.type === "audio") return `<div class="media"><audio src="${u}" controls preload="none"></audio></div>`;
+    return `<div class="media"><a href="${u}" target="_blank">📎 ${esc(a.name || "file")}</a></div>`;
+  });
+  if (m.metadata?.sticker) out.push(`<div class="sticker">${esc(m.body || "🙂")}</div>`);
+  return out.join("");
+}
+const preview = (lm) => lm.retracted ? "Message deleted" : lm.body || ({ image: "📷 Photo", video: "🎬 Video", audio: "🎤 Voice message", file: "📎 File", sticker: "Sticker" })[lm.media] || "";
+
+const tick = (m, c) => ({ sending: "⏳", sent: "✓", delivered: "✓✓", read: "✓✓ read" })[m.failed ? "sent" : tickOf(m, c)];
+const callText = (md) => {
+  const kind = md.media === "video" ? "video" : "voice", d = md.duration ? ` · ${Math.floor(md.duration / 60)}:${String(md.duration % 60).padStart(2, "0")}` : "";
+  return ({ ended: `📞 ${kind} call${d}`, missed: `Missed ${kind} call`, declined: `Declined ${kind} call`, cancelled: `Cancelled ${kind} call`, busy: `Busy: ${kind} call`, failed: `${kind} call dropped${d}` })[md.status] || "Call";
+};
+const systemText = (m) => m.metadata?.event === "call" ? callText(m.metadata) : `${names.get(m.metadata?.actor) || ""} ${(m.metadata?.event || "").replace(/_/g, " ")}`.trim() || m.body;
+
+function act(a, id) {
+  const m = msgs.get(id);
+  if (a === "reply") { replyTo = id; $("replying").style.display = "block"; $("replying").textContent = "Replying to: " + m.body.slice(0, 60); $("text").focus(); }
+  if (a === "react") im.react(id, (m.reactions || []).some((r) => r.user === im.user) ? "" : "👍").catch(alert);
+  if (a === "edit") { const t = prompt("Edit message", m.body); if (t) im.edit(id, t).catch((e) => alert(e.message)); }
+  if (a === "del" && confirm("Delete for everybody?")) im.retract(id).catch((e) => alert(e.message));
+}
+
+$("compose").onsubmit = (e) => {
+  e.preventDefault();
+  const body = $("text").value.trim(); if (!body || !cur) return;
+  $("text").value = "";
+  const { clientId, promise } = im.send({ conversation: cur, body, replyTo });
+  const temp = { id: "tmp-" + clientId, clientId, conversation: cur, sender: im.user, kind: "text", body, replyTo: replyTo || "", seq: 0, created: new Date().toISOString(), pending: true, reactions: [] };
+  msgs.set(temp.id, temp); replyTo = null; $("replying").style.display = "none"; render();
+  promise.then((saved) => { msgs.delete(temp.id); msgs.set(saved.id, saved); render(); }).catch((err) => { temp.failed = true; temp.pending = false; temp.body += "  (not sent: " + err.message + ")"; render(); });
+};
+$("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("compose").requestSubmit(); } };
+$("text").oninput = () => { if (cur) im.typing(cur, "composing"); };
+$("back").onclick = () => $("app").classList.remove("open");
+$("newchat").onclick = async () => {
+  const peer = prompt("E-mail or user id"); if (!peer) return;
+  try { const c = await im.open(peer); await loadList(); openConv(c.id); } catch (e) { alert(e.message); }
+};
+$("newgroup").onclick = async () => {
+  const name = prompt("Group name"); if (!name) return;
+  const who = (prompt("Members (comma separated e-mails)") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  try { const c = await im.createGroup(name, who); await loadList(); openConv(c.id); } catch (e) { alert(e.message); }
+};
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && im) im.catchUp().catch(() => {}); });
+</script>
+</body>
+</html>

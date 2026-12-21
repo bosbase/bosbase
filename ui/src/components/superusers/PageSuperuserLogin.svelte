@@ -1,4 +1,5 @@
 <script>
+    import ThemeSwitcher from "@/components/base/ThemeSwitcher.svelte";
     import { _ } from "svelte-i18n";
     import { onMount } from "svelte";
     import { link, replace, querystring } from "svelte-spa-router";
@@ -126,7 +127,8 @@
 </script>
 
 <FullPage>
-    <div class="login-language">
+    <div slot="actions" class="login-language">
+        <ThemeSwitcher />
         <LanguageSwitcher />
     </div>
     <div class="content txt-center m-b-base">
@@ -146,12 +148,22 @@
         <button type="button" class="btn btn-setting-loading" on:click={setUrlPopup}>
             <i class="ri-settings-4-line" id="icon-setting" />
         </button>
+    {:else if !authMethods.password}
+        <p>{$_("common.message.checkServerConnect")}</p>
+        <div class="flex">
+            <button type="button" class="btn" on:click={loadAuthMethods}>{$_("common.action.refresh")}</button>
+            <button type="button" class="btn btn-outline" on:click={setUrlPopup}>
+                {$_("common.action.connectionTest")}
+            </button>
+        </div>
     {:else if authMethods.password.enabled && !mfaId}
         <!-- auth with password -->
         <form class="block" on:submit|preventDefault={authWithPassword}>
             <Field class="form-field required" name="identity" let:uniqueId>
                 <label for={uniqueId}>
-                    {CommonHelper.sentenize(authMethods.password.identityFields.join(" or "), false)}
+                    {authMethods.password.identityFields.length === 1 && authMethods.password.identityFields[0] === "email"
+                        ? $_("common.user.email")
+                        : CommonHelper.sentenize(authMethods.password.identityFields.join(" or "), false)}
                 </label>
                 <!-- svelte-ignore a11y-autofocus -->
                 <input
@@ -185,7 +197,13 @@
                 </div>
             </Field>
             <div class="flex">
-                <button type="button" class="btn btn-lg btn-login-setting" on:click={setUrlPopup}>
+                <button
+                    type="button"
+                    class="btn btn-outline btn-lg btn-login-setting"
+                    aria-label={$_("common.action.connectionTest")}
+                    title={$_("common.action.connectionTest")}
+                    on:click={setUrlPopup}
+                >
                     <i class="ri-settings-4-line" id="icon-setting" />
                 </button>
                 <button
@@ -279,6 +297,8 @@
     .login-language {
         display: flex;
         justify-content: flex-end;
-        margin-bottom: var(--xsSpacing);
+        align-items: center;
+        gap: 8px;
+        padding: 16px var(--baseSpacing);
     }
 </style>

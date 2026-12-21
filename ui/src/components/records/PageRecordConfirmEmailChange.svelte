@@ -5,8 +5,8 @@
     import FullPage from "@/components/base/FullPage.svelte";
     import Field from "@/components/base/Field.svelte";
 
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl");
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl();
 
     export let params;
 

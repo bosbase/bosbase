@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -164,12 +165,18 @@ type Settings struct {
 }
 
 func newDefaultSettings() *Settings {
+	// Seed the public URL on first install. ReloadSettings restores saved settings on later starts.
+	appURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PB_APP_URL")), "/")
+	if appURL == "" {
+		appURL = "http://localhost:8090"
+	}
+
 	return &Settings{
 		isNew: true,
 		settings: settings{
 			Meta: MetaConfig{
 				AppName:       "Acme",
-				AppURL:        "http://localhost:8090",
+				AppURL:        appURL,
 				HideControls:  false,
 				SenderName:    "Support",
 				SenderAddress: "support@example.com",

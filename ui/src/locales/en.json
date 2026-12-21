@@ -1,5 +1,42 @@
 {
+    "services": {
+        "mail": "Outgoing mail",
+        "storage": "Default shared object storage",
+        "mailInternal": "Built-in mail",
+        "mailExternal": "External SMTP",
+        "storageInternal": "Built-in S3",
+        "storageExternal": "External S3",
+        "internalHint": "Use the service on this BosBase server.",
+        "externalHint": "Connect with your provider’s credentials.",
+        "mailOff": "Built-in mail is unavailable. Enable the mail service on the server or configure SMTP.",
+        "mailHost": "Mail host",
+        "domains": "Enabled domains",
+        "noDomain": "No domain configured",
+        "senderHint": "Use a sender address on a configured domain and verify its DNS records before sending.",
+        "unavailable": "Built-in S3 is unavailable. Check the server configuration.",
+        "sharedHint": "Applies to new Storage API uploads without a specified provider. Existing objects stay in their original buckets.",
+        "provider": "Storage provider",
+        "add": "Add a new provider",
+        "name": "Provider name",
+        "keys": "Use a dedicated bucket and credentials. This provider will be shared with users of this instance.",
+        "test": "Test connection",
+        "tested": "Connection successful",
+        "files": "Record attachments",
+        "filesHint": "Attachment storage is configured separately. Switching locations does not move existing files.",
+        "filesExternal": "Use external S3 for attachments",
+        "loadError": "Unable to load service settings.",
+        "invalidName": "Choose a different name. This name is reserved or already in use.",
+        "tls": "Implicit TLS",
+        "connected": "S3 connected",
+        "failed": "S3 connection failed"
+    },
     "common": {
+        "theme": {
+            "label": "Theme",
+            "system": "System",
+            "light": "Light",
+            "dark": "Dark"
+        },
         "user": {
             "email": "Mail",
             "password": "password",
@@ -219,13 +256,13 @@
             }
         },
         "menu": {
-            "collection": "Data panel",
-            "log": "log",
+            "collection": "Collections",
+            "log": "Logs",
             "llmDocuments": "LLM documents",
-            "setting": "set up",
+            "setting": "Settings",
             "appConfig": "Basic settings",
             "smtpConfig": "Mail service",
-            "storageConfig": "object storage",
+            "storageConfig": "Object storage",
             "backupConfig": "Data backup"
         },
         "placeholder": {
@@ -642,7 +679,7 @@
             "content": {
                 "application": {
                     "nowAppName": "Front-end site title",
-                    "serverUrl": "Backend service URL",
+                    "serverUrl": "Public application URL",
                     "proxy": {
                         "title": "Get the real IP of the client",
                         "curIp": "Detected that your current IP is",

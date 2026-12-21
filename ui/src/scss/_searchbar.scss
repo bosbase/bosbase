@@ -1,5 +1,5 @@
 .searchbar {
-    --searchHeight: 44px;
+    --searchHeight: 38px;
 
     outline: 0;
     display: flex;
@@ -10,21 +10,22 @@
     margin: 0;
     white-space: nowrap;
     color: var(--txtHintColor);
-    background: var(--baseAlt1Color);
-    border-radius: var(--btnHeight);
+    background: var(--baseColor);
+    border: 1px solid var(--baseAlt2Color);
+    border-radius: var(--btnRadius);
     transition: color var(--baseAnimationSpeed),
                 background var(--baseAnimationSpeed),
                 box-shadow var(--baseAnimationSpeed);
     & > :first-child {
-        border-top-left-radius: var(--btnHeight);
-        border-bottom-left-radius: var(--btnHeight);
+        border-top-left-radius: var(--btnRadius);
+        border-bottom-left-radius: var(--btnRadius);
     }
     & > :last-child {
-        border-top-right-radius: var(--btnHeight);
-        border-bottom-right-radius: var(--btnHeight);
+        border-top-right-radius: var(--btnRadius);
+        border-bottom-right-radius: var(--btnRadius);
     }
     .btn {
-        border-radius: var(--btnHeight);
+        border-radius: var(--btnRadius);
     }
     .code-editor,
     input,
@@ -40,6 +41,7 @@
         padding-bottom: 0;
     }
     .cm-editor {
+        background: transparent;
         flex-grow: 0;
         margin-top: auto;
         margin-bottom: auto;
@@ -61,6 +63,7 @@
     }
     &:focus-within {
         color: var(--txtPrimaryColor);
-        background: var(--baseAlt2Color);
+        border-color: var(--baseAlt4Color);
+        box-shadow: 0 0 0 3px var(--baseAlt1Color);
     }
 }

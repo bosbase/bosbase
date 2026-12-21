@@ -1,5 +1,11 @@
 {
     "common": {
+        "theme": {
+            "label": "테마",
+            "system": "시스템 설정",
+            "light": "라이트",
+            "dark": "다크"
+        },
         "user": {
             "email": "우편",
             "password": "비밀번호",

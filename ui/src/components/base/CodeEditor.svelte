@@ -43,6 +43,8 @@
         placeholder as placeholderExt,
     } from "@codemirror/view";
     import { EditorState, Compartment } from "@codemirror/state";
+    import { darkMode } from "@/stores/theme";
+    import { oneDark } from "@codemirror/theme-one-dark";
     import { defaultHighlightStyle, syntaxHighlighting, bracketMatching } from "@codemirror/language";
     import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
     import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
@@ -73,6 +75,11 @@
 
     let editor;
     let container;
+    const themeCompartment = new Compartment();
+    $: if (editor) {
+        editor.dispatch({ effects: themeCompartment.reconfigure($darkMode ? oneDark : []) });
+    }
+
     let langCompartment = new Compartment();
     let editableCompartment = new Compartment();
     let readOnlyCompartment = new Compartment();
@@ -227,6 +234,7 @@
                     drawSelection(),
                     dropCursor(),
                     EditorState.allowMultipleSelections.of(true),
+                    themeCompartment.of($darkMode ? oneDark : []),
                     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
                     bracketMatching(),
                     closeBrackets(),

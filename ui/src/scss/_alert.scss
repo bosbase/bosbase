@@ -115,14 +115,9 @@
 }
 
 @media screen and (min-width: 980px) {
-    body:not(.overlay-active):has(.app-sidebar) {
-        .toasts-wrapper {
-            left: var(--appSidebarWidth);
-        }
-    }
     body:not(.overlay-active):has(.page-sidebar) {
         .toasts-wrapper {
-            left: calc(var(--appSidebarWidth) + var(--pageSidebarWidth));
+            left: var(--pageSidebarWidth);
         }
     }
 }

@@ -1,36 +1,38 @@
 :root {
-    --baseFontFamily: 'Source Sans Pro', sans-serif, emoji;
-    --monospaceFontFamily: 'Ubuntu Mono', monospace, emoji;
+    --baseFontFamily: 'Geist Variable', system-ui, sans-serif, emoji;
+    --monospaceFontFamily: 'Geist Mono Variable', ui-monospace, monospace, emoji;
     --iconFontFamily: 'remixicon';
 
-    --txtPrimaryColor: #1d1d1f;
-    --txtHintColor: #86868b;
-    --txtDisabledColor: #c7c7cc;
+    --txtPrimaryColor: #171717;
+    --txtHintColor: #666666;
+    --txtDisabledColor: #909090;
 
-    --primaryColor: #007aff;
+    --primaryColor: #171717;
+    --onAccentColor: #fff;
+    --disabledOverlay: rgba(255, 255, 255, 0.45);
 
     --bodyColor: #fafafa;
 
     --baseColor: #ffffff;
-    --baseAlt1Color: #f5f5f7;
-    --baseAlt2Color: #e5e5e7;
-    --baseAlt3Color: #d2d2d7;
-    --baseAlt4Color: #a1a1a6;
+    --baseAlt1Color: #f5f5f5;
+    --baseAlt2Color: #e5e5e5;
+    --baseAlt3Color: #d4d4d4;
+    --baseAlt4Color: #8f8f8f;
 
-    --infoColor: #007aff;
+    --infoColor: #0068d6;
     --infoAltColor: #e3f2fd;
-    --successColor: #34c759;
+    --successColor: #168443;
     --successAltColor: #d4f4dd;
-    --dangerColor: #ff3b30;
+    --dangerColor: #d1242f;
     --dangerAltColor: #ffe5e3;
-    --warningColor: #ff9500;
+    --warningColor: #b45309;
     --warningAltColor: #ffe5cc;
 
     --overlayColor: rgba(0, 0, 0, 0.4);
     --tooltipColor: rgba(0, 0, 0, 0.85);
     --shadowColor: rgba(0, 0, 0, 0.05);
 
-    --baseFontSize: 14.5px;
+    --baseFontSize: 14px;
     --xsFontSize: 12px;
     --smFontSize: 13px;
     --lgFontSize: 15px;
@@ -42,15 +44,15 @@
 
     --inputHeight: 34px;
 
-    --btnHeight: 40px;
+    --btnHeight: 36px;
     --xsBtnHeight: 22px;
     --smBtnHeight: 30px;
-    --lgBtnHeight: 54px;
+    --lgBtnHeight: 42px;
 
     // base spacing 🐱
-    --baseSpacing: 20px;
-    --xsSpacing: 15px;
-    --smSpacing: 20px;
+    --baseSpacing: 24px;
+    --xsSpacing: 14px;
+    --smSpacing: 16px;
     --lgSpacing: 50px;
     --xlSpacing: 60px;
 
@@ -58,16 +60,15 @@
     --smWrapperWidth: 420px;
     --lgWrapperWidth: 1200px;
 
-    --appSidebarWidth: 75px;
-    --pageSidebarWidth: 235px;
+    --pageSidebarWidth: 240px;
 
     --baseAnimationSpeed: 150ms;
     --activeAnimationSpeed: 70ms;
     --entranceAnimationSpeed: 250ms;
 
-    --baseRadius: 4px;
-    --lgRadius: 12px;
-    --btnRadius: 4px;
+    --baseRadius: 6px;
+    --lgRadius: 10px;
+    --btnRadius: 7px;
 
     // https://developer.mozilla.org/en-US/docs/Web/CSS/accent-color
     accent-color: var(--primaryColor);
@@ -102,3 +103,32 @@ $sizesMap: (
     "lg": var(--lgSpacing),
     "xl": var(--xlSpacing),
 );
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bodyColor: #000000;
+    --baseColor: #0a0a0a;
+    --baseAlt1Color: #191919;
+    --baseAlt2Color: #2e2e2e;
+    --baseAlt3Color: #454545;
+    --baseAlt4Color: #878787;
+
+    --txtPrimaryColor: #ededed;
+    --txtHintColor: #a1a1a1;
+    --txtDisabledColor: #808080;
+    --onAccentColor: #0a0a0a;
+    --disabledOverlay: rgba(0, 0, 0, 0.18);
+
+    --primaryColor: #ededed;
+    --infoColor: #52a8ff;
+    --infoAltColor: #183552;
+    --successColor: #62c073;
+    --successAltColor: #163c30;
+    --dangerColor: #ff8080;
+    --dangerAltColor: #4a242b;
+    --warningColor: #ffbc56;
+    --warningAltColor: #46321c;
+
+    --overlayColor: rgba(0, 0, 0, 0.65);
+    --shadowColor: rgba(0, 0, 0, 0.32);
+}

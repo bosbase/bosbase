@@ -1,5 +1,11 @@
 {
     "common": {
+        "theme": {
+            "label": "المظهر",
+            "system": "حسب النظام",
+            "light": "فاتح",
+            "dark": "داكن"
+        },
         "user": {
             "email": "Mail",
             "password": "password",

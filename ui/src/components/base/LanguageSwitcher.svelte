@@ -19,9 +19,15 @@
 </script>
 
 <div class="language-switcher">
-    <label class="switcher-label" for="app-language">{$_("common.action.checkLocale")}</label>
+    <i class="ri-global-line" aria-hidden="true" />
 
-    <select id="app-language" class="switcher-select" bind:value={selected} on:change={handleChange}>
+    <select
+        aria-label={$_("common.action.checkLocale")}
+        id="app-language"
+        class="switcher-select"
+        bind:value={selected}
+        on:change={handleChange}
+    >
         {#each supportedLocales as option}
             <option value={option.code}>{option.label}</option>
         {/each}
@@ -32,19 +38,28 @@
     .language-switcher {
         display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
-        font-size: 0.85rem;
+        position: relative;
+        font-size: var(--smFontSize);
     }
 
-    .switcher-label {
+    i {
+        position: absolute;
+        left: 10px;
+        pointer-events: none;
+        font-size: 16px;
         color: var(--txtHintColor);
     }
 
     .switcher-select {
-        border-radius: 4px;
-        border: 1px solid var(--separatorColor);
-        background-color: var(--inputBgColor);
-        color: var(--txtColor);
-        padding: 4px 8px;
+        border-radius: var(--btnRadius);
+        border: 1px solid var(--baseAlt2Color);
+        background-color: var(--baseColor);
+        color: var(--txtPrimaryColor);
+        padding: 0 6px 0 32px;
+        font-size: inherit;
+        cursor: pointer;
+    }
+    select:focus-visible {
+        outline: 2px solid var(--infoColor);
     }
 </style>

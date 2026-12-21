@@ -91,16 +91,12 @@
     });
 </script>
 
-<Field class="form-field form-field-toggle" let:uniqueId>
-    <input
-        type="checkbox"
-        id={uniqueId}
-        required
-        bind:checked={config.enabled}
-        disabled={requireS3 && config.enabled}
-    />
-    <label for={uniqueId}>{toggleLabel}</label>
-</Field>
+{#if toggleLabel}
+    <Field class="form-field form-field-toggle" let:uniqueId>
+        <input type="checkbox" id={uniqueId} bind:checked={config.enabled} disabled={requireS3 && config.enabled} />
+        <label for={uniqueId}>{toggleLabel}</label>
+    </Field>
+{/if}
 
 <slot {isTesting} {testError} enabled={config.enabled} />
 

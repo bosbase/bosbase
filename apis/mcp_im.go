@@ -1,0 +1,427 @@
+package apis
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+
+	"github.com/bosbase/bosbase-enterprise/core"
+)
+
+// MCP tools for the built-in instant messaging service: thin wrappers around the /api/im HTTP API (dispatched
+// in-process), so the permissions and the privacy rules are shared with the HTTP API. The tools act as the
+// authenticated user, which is why they need a user account (a superuser can create one for an agent).
+
+var mcpImTools []mcpTool
+
+func init() {
+	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+	integer := func(desc string) map[string]any { return map[string]any{"type": "integer", "description": desc} }
+	boolean := func(desc string) map[string]any { return map[string]any{"type": "boolean", "description": desc} }
+	strArr := func(desc string) map[string]any {
+		return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": desc}
+	}
+	actions := func(list ...string) map[string]any { return map[string]any{"type": "string", "enum": list} }
+	obj := func(props map[string]any, required ...string) map[string]any {
+		s := map[string]any{"type": "object", "properties": props}
+		if len(required) > 0 {
+			s["required"] = required
+		}
+		return s
+	}
+
+	mcpImTools = []mcpTool{
+		{
+			Name: "im_conversations",
+			Description: "Your chats: one to one chats and groups (like WhatsApp). Actions: list (most recent first; each item has the title, the last message, unread count, whether the peer is online and the delivered/read watermarks of your messages; archived: true lists the archived chats), " +
+				"open (peer: user id or e-mail; creates the one to one chat when it doesn't exist and returns it), get (id; groups include the members with their roles), mute / unmute / archive / unarchive (id). " +
+				"Groups (rooms with an owner, admins and members; new members only see what is sent after they join): create_group (name, members: ids or e-mails, optional description), update_group (id + name, description and/or announcement: the notice pinned to the group; admins), " +
+				"members (id), add_members (id + users; admins), remove_member (id + user; admins remove members, the owner removes everybody), set_role (id + user + role admin|member; owner), leave (id; the owner role passes to another member), delete_group (id; owner).",
+			InputSchema: obj(map[string]any{
+				"action":       actions("list", "open", "get", "mute", "unmute", "archive", "unarchive", "create_group", "update_group", "members", "add_members", "remove_member", "set_role", "leave", "delete_group"),
+				"id":           str("Conversation id."),
+				"peer":         str("open: the user to chat with (id or e-mail)."),
+				"name":         str("create_group / update_group: the group name."),
+				"description":  str("create_group / update_group: the group description."),
+				"announcement": str("update_group: the notice pinned to the group (the group announcement; empty clears it)."),
+				"members":      strArr("create_group: the users to add (ids or e-mails)."),
+				"users":        strArr("add_members: the users to add (ids or e-mails)."),
+				"user":         str("remove_member / set_role: the member (id or e-mail)."),
+				"role":         actions("admin", "member"),
+				"archived":     boolean("list: the archived conversations."),
+				"limit":        integer("list: page size (max 200)."),
+				"offset":       integer("list: offset."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImConversations,
+		},
+		{
+			Name: "im_send",
+			Description: "Send a chat message to a user (peer: id or e-mail; the chat is created when needed) or into an existing conversation or group. The message is pushed in realtime to the recipient when they are connected. " +
+				"Use clientId to make retries safe (the same clientId is stored once) and replyTo (message id) to quote a message. Limits: 16KB per message, 60 messages per minute. You can't message users who blocked you. In a group every member receives the message.",
+			InputSchema: obj(map[string]any{
+				"peer":         str("The recipient (user id or e-mail)."),
+				"conversation": str("Conversation id (instead of peer)."),
+				"body":         str("Message text (may be empty when metadata carries media)."),
+				"clientId":     str("Idempotency key chosen by you (max 100 chars)."),
+				"replyTo":      str("Id of the message you reply to."),
+				"metadata":     map[string]any{"type": "object", "description": "Optional JSON object stored with the message (max 4KB), eg. {\"kind\":\"task\"}. Media: {\"attachments\":[{\"type\":\"image|video|audio|file\",\"url\":...,\"name\",\"mime\",\"size\",\"sha256\"}]} with the url returned by storage_upload (upload the file first), or {\"sticker\":{\"pack\",\"id\"}}; the text may then be empty."},
+			}),
+			NoScopeArgs: true,
+			Handler: func(e *core.RequestEvent, args json.RawMessage) (any, error) {
+				body := map[string]any{}
+				if err := json.Unmarshal(args, &body); err != nil {
+					return nil, mcpToolErr("Invalid arguments.")
+				}
+				if c, _ := body["conversation"].(string); c != "" {
+					delete(body, "conversation")
+					return mcpDispatchJSON(e, http.MethodPost, "/api/im/conversations/"+url.PathEscape(c)+"/messages", nil, body)
+				}
+				if p, _ := body["peer"].(string); p == "" {
+					return nil, mcpToolErr("peer or conversation is required.")
+				}
+				return mcpDispatchJSON(e, http.MethodPost, "/api/im/send", nil, body)
+			},
+		},
+		{
+			Name: "im_messages",
+			Description: "Read and manage the messages of a conversation. Actions: list (conversation; the latest messages, oldest first; before = seq to page back, after = seq to catch up; your own messages have status sent|delivered|read), " +
+				"edit (id + body; your own messages, within 15 minutes), delete (id; deletes your own message for everybody within 48 hours, a tombstone stays), " +
+				"react (id + emoji: your reaction, one per message; empty emoji removes it), read (conversation, optional seq: mark as read, the sender sees the read receipt), " +
+				"typing (conversation, state composing|paused: the peer sees that you are typing).",
+			InputSchema: obj(map[string]any{
+				"action":       actions("list", "edit", "delete", "react", "read", "typing"),
+				"conversation": str("Conversation id (list, read, typing)."),
+				"id":           str("Message id (edit, delete, react)."),
+				"body":         str("edit: the new text."),
+				"emoji":        str("react: a single emoji, empty removes your reaction."),
+				"seq":          integer("read: mark the messages up to this seq as read (default all)."),
+				"state":        actions("composing", "paused"),
+				"before":       integer("list: only the messages before this seq."),
+				"after":        integer("list: only the messages after this seq."),
+				"limit":        integer("list: page size (max 200)."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImMessages,
+		},
+		{
+			Name: "im_inbox",
+			Description: "Your unread chat messages, grouped by conversation (oldest first). With wait (seconds, max 55) it waits until a message arrives when there is nothing unread, so an agent can listen with a loop of im_inbox calls. " +
+				"Reading marks the messages as delivered; call im_messages action read to mark them as read (then they leave the inbox).",
+			InputSchema: obj(map[string]any{
+				"wait":  integer("Seconds to wait for a new message when the inbox is empty (max 55)."),
+				"limit": integer("Max messages per conversation (default 50)."),
+			}),
+			NoScopeArgs: true,
+			ReadOnly:    true,
+			NoLog:       true,
+			Handler: func(e *core.RequestEvent, args json.RawMessage) (any, error) {
+				body := map[string]any{}
+				_ = json.Unmarshal(args, &body)
+				return mcpDispatchJSON(e, http.MethodGet, "/api/im/unread", mcpQueryFromBody(body, "wait", "limit"), nil)
+			},
+		},
+		{
+			Name: "im_e2ee",
+			Description: "Key directory of the end to end encrypted chats (the Signal protocol design, like WhatsApp). The server only stores PUBLIC keys and relays ciphertext: the cryptography (X3DH key agreement, Double Ratchet, encryption) runs in the client with a vetted library, never in this server, so only a client that holds the private keys can use encrypted chats (a plain LLM agent can't encrypt by hand). " +
+				"Actions: devices (your registered devices with the number of one-time prekeys left), put_device (device + identityKey, signedPreKey {id,key,signature}, preKeys [{id,key}], optional extra: registers or replaces a device; a different identityKey is a new identity and your contacts are warned), " +
+				"add_prekeys (device + preKeys: top up when the stock is low), remove_device (device), bundles (user: the key bundles of all the devices of a user, one one-time prekey of each is consumed; budgeted per hour). Key values are base64 strings.",
+			InputSchema: obj(map[string]any{
+				"action":       actions("devices", "put_device", "add_prekeys", "remove_device", "bundles"),
+				"device":       integer("Device id (1 to 2147483647) chosen by the client."),
+				"user":         str("bundles: the user (id or e-mail)."),
+				"identityKey":  str("put_device: base64 public identity key."),
+				"signedPreKey": map[string]any{"type": "object", "description": "put_device: {id, key, signature} (base64)."},
+				"preKeys":      map[string]any{"type": "array", "description": "put_device / add_prekeys: one-time prekeys [{id, key}] (max 100 per request, 200 per device).", "items": map[string]any{"type": "object"}},
+				"extra":        map[string]any{"type": "object", "description": "put_device: additional opaque keys (eg. a post quantum prekey)."},
+				"exclude":      integer("bundles: skip this device when you fetch your own bundles."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImE2EE,
+		},
+		{
+			Name: "im_call",
+			Description: "Voice and video calls between BosBase users: 1:1, and group calls (peer to peer up to CALLS_MESH_MAX members, an SFU above that). This tool is the call CONTROL: it rings people and tells you the state; the audio and video themselves are WebRTC media that a client with a WebRTC stack carries (a browser, an app, or an agent that runs a WebRTC library such as Pion or aiortc and listens to the websocket /api/im/ws for the call events and the SDP / ICE signaling, see docs/im-calls.md). " +
+				"Actions: config (ICE servers with temporary TURN credentials, limits), start (peer or conversation, media audio|video: rings the other members; the call is recorded in the conversation as missed / declined / ended with its duration), accept (id), reject (id), end (id: hangs up, or cancels a call that still rings), invite (id, users: ring more members of the group during the call), status (id: one call), active (conversation optional: your running or ringing calls), sfu (id: the LiveKit url and token of a large group call).",
+			InputSchema: obj(map[string]any{
+				"action":       actions("config", "start", "accept", "reject", "end", "invite", "status", "active", "sfu"),
+				"id":           str("Call id."),
+				"peer":         str("start: the user to call (id or e-mail)."),
+				"conversation": str("start / active: the conversation (a group to call everybody in it)."),
+				"media":        map[string]any{"type": "string", "enum": []string{"audio", "video"}, "description": "start: audio or video call."},
+				"users":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "invite: members to ring (id or e-mail)."},
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImCall,
+		},
+		{
+			Name: "im_announce",
+			Description: "Server wide announcements (like the notices of a game server). Actions: list (the active announcements, newest first, with read: whether you acknowledged them), " +
+				"read (id: acknowledge an announcement), publish (title, body, level info|warning|critical, expiresIn seconds; superusers only: it is pushed in realtime to every connected user and handed to the others when they connect), " +
+				"delete (id; superusers only: withdraws it).",
+			InputSchema: obj(map[string]any{
+				"action":    actions("list", "read", "publish", "delete"),
+				"id":        str("Announcement id (read, delete)."),
+				"title":     str("publish: short title."),
+				"body":      str("publish: the text (max 4000 bytes)."),
+				"level":     actions("info", "warning", "critical"),
+				"expiresIn": integer("publish: seconds until it expires (default: stays until deleted)."),
+				"all":       boolean("list, superusers only: include the expired ones."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImAnnounce,
+		},
+		{
+			Name: "im_contacts",
+			Description: "Presence and blocking. Actions: presence (user: id or e-mail; online, or offline with the last seen time; hidden between users who blocked each other), " +
+				"block / unblock (user: you stop receiving messages from them and they can't see your presence), blocked (list of the users you blocked).",
+			InputSchema: obj(map[string]any{
+				"action": actions("presence", "block", "unblock", "blocked"),
+				"user":   str("User id or e-mail."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImContacts,
+		},
+	}
+}
+
+func mcpImConversations(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "list":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/conversations", mcpQueryFromBody(body, "archived", "limit", "offset"), nil)
+	case "open":
+		peer, _ := body["peer"].(string)
+		if peer == "" {
+			return nil, mcpToolErr("peer is required for action open.")
+		}
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/conversations", nil, mcpPick(body, "peer", "encrypted"))
+	case "create_group":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/groups", nil, mcpPick(body, "name", "description", "members"))
+	}
+	if err := mcpRequireId(id, action); err != nil {
+		return nil, err
+	}
+	path := "/api/im/conversations/" + url.PathEscape(id)
+	switch action {
+	case "get":
+		return mcpDispatchJSON(e, http.MethodGet, path, nil, nil)
+	case "mute", "unmute":
+		return mcpDispatchJSON(e, http.MethodPatch, path, nil, map[string]any{"muted": action == "mute"})
+	case "archive", "unarchive":
+		return mcpDispatchJSON(e, http.MethodPatch, path, nil, map[string]any{"archived": action == "archive"})
+	case "update_group":
+		return mcpDispatchJSON(e, http.MethodPatch, path, nil, mcpPick(body, "name", "description", "announcement"))
+	case "members":
+		return mcpDispatchJSON(e, http.MethodGet, path+"/members", nil, nil)
+	case "add_members":
+		return mcpDispatchJSON(e, http.MethodPost, path+"/members", nil, mcpPick(body, "users"))
+	case "remove_member", "set_role":
+		user, _ := body["user"].(string)
+		if user == "" {
+			return nil, mcpToolErr("user is required for action " + action + ".")
+		}
+		if action == "set_role" {
+			return mcpDispatchJSON(e, http.MethodPatch, path+"/members/"+url.PathEscape(user), nil, mcpPick(body, "role"))
+		}
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path+"/members/"+url.PathEscape(user), nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"removed": true, "user": user}, nil
+	case "leave":
+		if _, err := mcpDispatchJSON(e, http.MethodPost, path+"/leave", nil, map[string]any{}); err != nil {
+			return nil, err
+		}
+		return map[string]any{"left": true, "id": id}, nil
+	case "delete_group":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"deleted": true, "id": id}, nil
+	default:
+		return nil, mcpToolErr("action must be one of list, open, get, mute, unmute, archive, unarchive, create_group, update_group, members, add_members, remove_member, set_role, leave, delete_group.")
+	}
+}
+
+func mcpImMessages(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	conversation, _ := body["conversation"].(string)
+	needConversation := func() error {
+		if conversation == "" {
+			return mcpToolErr("conversation is required for action " + action + ".")
+		}
+		return nil
+	}
+	switch action {
+	case "list":
+		if err := needConversation(); err != nil {
+			return nil, err
+		}
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/conversations/"+url.PathEscape(conversation)+"/messages", mcpQueryFromBody(body, "before", "after", "limit"), nil)
+	case "read":
+		if err := needConversation(); err != nil {
+			return nil, err
+		}
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/conversations/"+url.PathEscape(conversation)+"/read", nil, mcpPick(body, "seq"))
+	case "typing":
+		if err := needConversation(); err != nil {
+			return nil, err
+		}
+		payload := mcpPick(body, "state")
+		if _, err := mcpDispatchJSON(e, http.MethodPost, "/api/im/conversations/"+url.PathEscape(conversation)+"/typing", nil, payload); err != nil {
+			return nil, err
+		}
+		return map[string]any{"sent": true}, nil
+	}
+	if err := mcpRequireId(id, action); err != nil {
+		return nil, err
+	}
+	path := "/api/im/messages/" + url.PathEscape(id)
+	switch action {
+	case "edit":
+		return mcpDispatchJSON(e, http.MethodPatch, path, nil, mcpPick(body, "body"))
+	case "delete":
+		return mcpDispatchJSON(e, http.MethodDelete, path, nil, nil)
+	case "react":
+		if emoji, _ := body["emoji"].(string); emoji == "" {
+			return mcpDispatchJSON(e, http.MethodDelete, path+"/reaction", nil, nil)
+		}
+		return mcpDispatchJSON(e, http.MethodPut, path+"/reaction", nil, mcpPick(body, "emoji"))
+	default:
+		return nil, mcpToolErr("action must be one of list, edit, delete, react, read, typing.")
+	}
+}
+
+func mcpImContacts(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, _, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	if action == "blocked" {
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/blocks", nil, nil)
+	}
+	user, _ := body["user"].(string)
+	if user == "" {
+		return nil, mcpToolErr("user is required for action " + action + ".")
+	}
+	path := url.PathEscape(user)
+	switch action {
+	case "presence":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/presence/"+path, nil, nil)
+	case "block":
+		if _, err := mcpDispatchJSON(e, http.MethodPut, "/api/im/blocks/"+path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"blocked": true, "user": user}, nil
+	case "unblock":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, "/api/im/blocks/"+path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"blocked": false, "user": user}, nil
+	default:
+		return nil, mcpToolErr("action must be one of presence, block, unblock, blocked.")
+	}
+}
+
+func mcpImAnnounce(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "list":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/announcements", mcpQueryFromBody(body, "all"), nil)
+	case "publish":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/announcements", nil, mcpPick(body, "title", "body", "level", "expiresIn"))
+	}
+	if err := mcpRequireId(id, action); err != nil {
+		return nil, err
+	}
+	path := "/api/im/announcements/" + url.PathEscape(id)
+	switch action {
+	case "read":
+		if _, err := mcpDispatchJSON(e, http.MethodPost, path+"/read", nil, map[string]any{}); err != nil {
+			return nil, err
+		}
+		return map[string]any{"read": true, "id": id}, nil
+	case "delete":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"deleted": true, "id": id}, nil
+	default:
+		return nil, mcpToolErr("action must be one of list, read, publish, delete.")
+	}
+}
+
+func mcpImE2EE(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, _, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	if action == "devices" {
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/e2ee/devices", nil, nil)
+	}
+	if action == "bundles" {
+		user, _ := body["user"].(string)
+		if user == "" {
+			return nil, mcpToolErr("user is required for action bundles.")
+		}
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/e2ee/bundles/"+url.PathEscape(user), mcpQueryFromBody(body, "exclude"), nil)
+	}
+	device, ok := body["device"].(float64)
+	if !ok || device < 1 {
+		return nil, mcpToolErr("device is required for action " + action + ".")
+	}
+	path := "/api/im/e2ee/devices/" + jsonInt(device)
+	switch action {
+	case "put_device":
+		return mcpDispatchJSON(e, http.MethodPut, path, nil, mcpPick(body, "identityKey", "signedPreKey", "preKeys", "extra"))
+	case "add_prekeys":
+		return mcpDispatchJSON(e, http.MethodPost, path+"/prekeys", nil, mcpPick(body, "preKeys"))
+	case "remove_device":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"removed": true, "device": int(device)}, nil
+	default:
+		return nil, mcpToolErr("action must be one of devices, put_device, add_prekeys, remove_device, bundles.")
+	}
+}
+
+func mcpImCall(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, _, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := body["id"].(string)
+	switch action {
+	case "config":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/calls/config", nil, nil)
+	case "active":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/calls", mcpQueryFromBody(body, "conversation"), nil)
+	case "start":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/calls", nil, mcpPick(body, "peer", "conversation", "media"))
+	}
+	if id == "" {
+		return nil, mcpToolErr("id is required for action " + action + ".")
+	}
+	base := "/api/im/calls/" + url.PathEscape(id)
+	switch action {
+	case "status":
+		return mcpDispatchJSON(e, http.MethodGet, base, nil, nil)
+	case "sfu":
+		return mcpDispatchJSON(e, http.MethodGet, base+"/sfu", nil, nil)
+	case "accept", "reject", "end":
+		return mcpDispatchJSON(e, http.MethodPost, base+"/"+action, nil, map[string]any{})
+	case "invite":
+		return mcpDispatchJSON(e, http.MethodPost, base+"/invite", nil, mcpPick(body, "users"))
+	}
+	return nil, mcpToolErr("unknown action " + action + ".")
+}

@@ -7,8 +7,8 @@
     import { createEventDispatcher } from "svelte";
 
     // 🐱 for frontend-only requests the image endpoint URL needs to be fixed here
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl") + "/_";
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl() + "/_";
 
     const dispatch = createEventDispatcher();
 

@@ -6,7 +6,7 @@
     import active from "svelte-spa-router/active";
 </script>
 
-<PageSidebar class="settings-sidebar">
+<PageSidebar label={$_("common.menu.setting")} class="settings-sidebar">
     <div class="sidebar-content">
         <div class="sidebar-title">{$_("common.menu.setting")}</div>
         <a href="/settings" class="sidebar-list-item" use:active={{ path: "/settings" }} use:link>

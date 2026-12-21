@@ -35,6 +35,7 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	pbRouter.Bind(rateLimit())
 	pbRouter.Bind(loadAuthToken())
 	pbRouter.Bind(securityHeaders())
+	pbRouter.Bind(superuserOnly())
 	pbRouter.Bind(BodyLimit(DefaultMaxBodySize))
 
 	bindOutputProxy(app, pbRouter)
@@ -65,6 +66,7 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	bindS3Api(app, apiGroup)
 	bindMailApi(app, apiGroup)
 	bindChatApi(app, apiGroup)
+	bindImApi(app, apiGroup)
 	bindDiagnosticsApi(app, apiGroup)
 	bindPubSubApi(app, apiGroup)
 	bindCacheApi(app, apiGroup)

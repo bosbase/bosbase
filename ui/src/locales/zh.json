@@ -1,5 +1,42 @@
 {
+    "services": {
+        "mail": "系统邮件发送方式",
+        "storage": "默认共享对象存储",
+        "mailInternal": "内置邮件服务",
+        "mailExternal": "第三方 SMTP",
+        "storageInternal": "内置 S3",
+        "storageExternal": "第三方 S3",
+        "internalHint": "使用本机 BosBase 提供的服务，无需填写密钥。",
+        "externalHint": "使用第三方服务商提供的连接信息。",
+        "mailOff": "内置邮件服务不可用，请在服务器上启用邮件服务或配置 SMTP。",
+        "mailHost": "邮件主机",
+        "domains": "已启用域名",
+        "noDomain": "暂未配置域名",
+        "senderHint": "请使用已配置域名下的发件地址，并在发送前检查域名的 DNS 记录。",
+        "unavailable": "内置 S3 不可用，请检查服务器配置。",
+        "sharedHint": "适用于未指定服务商且无个人默认配置的 Storage API 新上传对象。已有对象保留在原存储桶。",
+        "provider": "存储服务商",
+        "add": "添加新的服务商",
+        "name": "服务商名称",
+        "keys": "请使用独立的存储桶和访问密钥。此服务商将供本实例用户共享使用。",
+        "test": "测试连接",
+        "tested": "连接成功",
+        "files": "数据表附件",
+        "filesHint": "附件独立存储。切换位置不会自动迁移已有文件。",
+        "filesExternal": "附件使用第三方 S3",
+        "loadError": "无法加载服务配置。",
+        "invalidName": "名称已被占用或保留，请更换名称。",
+        "tls": "隐式 TLS",
+        "connected": "S3 连接成功",
+        "failed": "S3 连接失败"
+    },
     "common": {
+        "theme": {
+            "label": "主题",
+            "system": "跟随系统",
+            "light": "浅色模式",
+            "dark": "夜间模式"
+        },
         "user": {
             "email": "邮箱",
             "password": "密码",
@@ -285,7 +322,7 @@
             "setting": "设置",
             "appConfig": "基础设置",
             "smtpConfig": "邮件服务",
-            "storageConfig": "对象储存",
+            "storageConfig": "对象存储",
             "backupConfig": "数据备份"
         },
         "popup": {
@@ -642,7 +679,7 @@
             "content": {
                 "application": {
                     "nowAppName": "本站标题",
-                    "serverUrl": "后端内网地址",
+                    "serverUrl": "应用公开地址",
                     "proxy": {
                         "title": "获取客户端真实 IP",
                         "curIp": "检测到您当前的 IP 为",

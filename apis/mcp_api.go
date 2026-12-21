@@ -303,7 +303,7 @@ func (r *mcpResponseRecorder) Write(b []byte) (int, error) {
 
 func (r *mcpResponseRecorder) Flush() {}
 
-var mcpApiStreamingRoutes = regexp.MustCompile(`^/api/(realtime|pubsub)/?$|/execute/(sse|ws)/?$`)
+var mcpApiStreamingRoutes = regexp.MustCompile(`^/api/(realtime|pubsub|im/ws)/?$|/execute/(sse|ws)/?$`)
 
 func mcpApiValidatePath(method, path string) error {
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {

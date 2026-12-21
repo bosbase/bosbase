@@ -11,8 +11,8 @@
     import CommonHelper from "@/utils/CommonHelper";
     import { scale, slide } from "svelte/transition";
 
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl");
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl();
 
     export let collection;
 

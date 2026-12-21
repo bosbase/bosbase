@@ -24,7 +24,7 @@ button {
     margin: 0;
     flex-shrink: 0;
     cursor: pointer;
-    padding: 5px 20px;
+    padding: 5px 14px;
     column-gap: 7px;
     -webkit-user-select: none;
     user-select: none;
@@ -33,8 +33,8 @@ button {
     text-align: center;
     text-decoration: none;
     line-height: 1;
-    font-weight: 600;
-    color: #fff;
+    font-weight: 500;
+    color: var(--onAccentColor);
     font-size: var(--baseFontSize);
     font-family: var(--baseFontFamily);
     border-radius: var(--btnRadius);
@@ -69,6 +69,11 @@ button {
         background: var(--primaryColor);
         transition: filter var(--baseAnimationSpeed), opacity var(--baseAnimationSpeed),
             transform var(--baseAnimationSpeed), background var(--baseAnimationSpeed);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--infoColor);
+        outline-offset: 2px;
     }
 
     // hover/active states
@@ -121,8 +126,9 @@ button {
 
     // secondary/bordered styles
     &.btn-outline {
-        border: 2px solid currentColor;
-        background: #fff;
+        border: 1px solid var(--baseAlt3Color);
+        box-shadow: 0 1px 2px var(--shadowColor);
+        background: var(--baseColor);
     }
 
     @mixin btnOpacity($base: 1, $hover: 1, $active: 1) {
@@ -223,7 +229,7 @@ button {
 
     // sizes
     &.btn-expanded {
-        min-width: 150px;
+        min-width: 110px;
     }
 
     &.btn-expanded-sm {
@@ -236,7 +242,7 @@ button {
 
     &.btn-lg {
         column-gap: 10px;
-        height: 60px;
+        height: var(--lgBtnHeight);
         font-size: var(--lgFontSize);
         min-height: var(--lgBtnHeight);
         min-width: var(--lgBtnHeight);
@@ -295,7 +301,8 @@ button {
 
     // settings button of the login page
     &.btn-login-setting {
-        width: 50px;
+        width: var(--lgBtnHeight);
+        padding: 0;
     }
 
     // login button
@@ -317,7 +324,7 @@ button {
         right: 3.6vw;
     }
     #icon-setting {
-        font-size: 24px;
+        font-size: 18px;
     }
 
     // pill
@@ -737,7 +744,7 @@ select {
     &.disabled {
         label,
         %input {
-            box-shadow: inset 0 0 0 var(--btnHeight) rgba(#fff, 0.45);
+            box-shadow: inset 0 0 0 var(--btnHeight) var(--disabledOverlay);
         }
 
         > label {
@@ -1502,7 +1509,7 @@ select {
             left: 2px;
             right: 2px;
             bottom: 2px;
-            background: #fff;
+            background: var(--baseColor);
             border-radius: var(--baseRadius);
         }
     }
@@ -1569,4 +1576,76 @@ body {
             overflow: hidden;
         }
     }
+}
+
+[data-theme="dark"] .tox {
+    .tox-editor-header,
+    .tox-statusbar,
+    .tox-statusbar__path-item,
+    .tox-toolbar__group,
+    .tox-toolbar,
+    .tox-toolbar__primary,
+    .tox-toolbar__overflow,
+    .tox-edit-area__iframe,
+    .tox-menu,
+    .tox-dialog,
+    .tox-dialog__header,
+    .tox-dialog__footer {
+        background: var(--baseColor);
+        color: var(--txtPrimaryColor);
+        border-color: var(--baseAlt2Color);
+    }
+
+    .tox-tbtn,
+    .tox-collection__item,
+    .tox-label {
+        color: var(--txtPrimaryColor);
+
+        svg { fill: currentColor; }
+    }
+
+    .tox-tbtn:hover,
+    .tox-tbtn--enabled,
+    .tox-collection__item--active {
+        color: var(--primaryColor);
+        background: var(--baseAlt2Color);
+    }
+}
+
+// Separate labels from simple fields. Composite controls keep their attached labels.
+.form-field:has(> label + input:not([type="checkbox"], [type="radio"])):not(:has(.form-field-addon)) {
+    > label {
+        padding: 0 0 8px;
+        background: transparent;
+        font-weight: 500;
+        line-height: 18px;
+    }
+    > label + input {
+        background: var(--baseColor);
+        border: 1px solid var(--baseAlt3Color);
+        border-radius: var(--baseRadius);
+        height: 38px;
+        padding: 8px 12px;
+        box-shadow: 0 1px 2px var(--shadowColor);
+        &:focus {
+            border-color: var(--baseAlt4Color);
+            box-shadow: 0 0 0 3px var(--baseAlt1Color);
+        }
+        &:disabled, &[readonly] {
+            background: var(--baseAlt1Color);
+        }
+    }
+    &.error, &.invalid {
+        > input { border-color: var(--dangerColor); }
+    }
+    .help-block { margin-top: 10px; }
+}
+
+.panel > .panel-actions {
+    margin: var(--baseSpacing) calc(-1 * var(--baseSpacing)) calc(5px - var(--baseSpacing));
+    width: auto;
+    padding: 14px var(--baseSpacing);
+    background: var(--bodyColor);
+    border-top: 1px solid var(--baseAlt2Color);
+    border-radius: 0 0 var(--lgRadius) var(--lgRadius);
 }

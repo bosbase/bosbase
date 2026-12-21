@@ -4,6 +4,7 @@ import { get, writable } from "svelte/store";
 
 export const collections = writable([]);
 export const activeCollection = writable({});
+export const collectionsLoadFailed = writable(false);
 export const isCollectionsLoading = writable(false);
 export const protectedFilesCollectionsCache = writable({});
 export const scaffolds = writable({});
@@ -74,6 +75,7 @@ export function removeCollection(collection) {
 // load all collections
 export async function loadCollections(activeIdOrName = null) {
     isCollectionsLoading.set(true);
+    collectionsLoadFailed.set(false);
 
     try {
         let items = await ApiClient.collections.getFullList(200, {
@@ -95,6 +97,7 @@ export async function loadCollections(activeIdOrName = null) {
 
         scaffolds.set(await ApiClient.collections.getScaffolds());
     } catch (err) {
+        collectionsLoadFailed.set(true);
         ApiClient.error(err);
     }
 

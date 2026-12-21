@@ -52,10 +52,11 @@
 
 <script>
     import { onMount, createEventDispatcher } from "svelte";
+    import { darkMode } from "@/stores/theme";
     import CommonHelper from "@/utils/CommonHelper";
 
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl");
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl();
 
     export let id = "tinymce_svelte" + CommonHelper.randomString(7);
     export let inline = undefined;
@@ -151,6 +152,17 @@
     let container;
     let element;
     let editorRef;
+    let frameStyle;
+
+    // Keep theme styles in the iframe head, outside the saved HTML.
+    $: if (frameStyle) {
+        const style = getComputedStyle(document.documentElement);
+        frameStyle.textContent = $darkMode ? `
+            html { color-scheme: dark; }
+            body { background: ${style.getPropertyValue("--baseColor")}; color: ${style.getPropertyValue("--txtPrimaryColor")}; }
+            a { color: ${style.getPropertyValue("--primaryColor")}; }
+        ` : "";
+    }
 
     let lastVal = value;
     let disablindCache = disabled;
@@ -189,6 +201,10 @@
             setup: (editor) => {
                 editorRef = editor;
                 editor.on("init", () => {
+                    if (!editor.inline) {
+                        const doc = editor.getDoc();
+                        frameStyle = doc.head.appendChild(doc.createElement("style"));
+                    }
                     editor.setContent(value);
                     // bind model events
                     editor.on(modelEvents, () => {

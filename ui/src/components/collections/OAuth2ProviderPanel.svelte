@@ -9,8 +9,8 @@
     import OverlayPanel from "@/components/base/OverlayPanel.svelte";
     import RedactedPasswordInput from "@/components/base/RedactedPasswordInput.svelte";
 
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl");
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl();
 
     const dispatch = createEventDispatcher();
 

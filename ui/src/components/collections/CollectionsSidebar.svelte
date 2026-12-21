@@ -73,7 +73,7 @@
     }
 </script>
 
-<PageSidebar class="collection-sidebar">
+<PageSidebar label={$_("common.menu.collection")} class="collection-sidebar">
     <header class="sidebar-header">
         <div class="form-field search" class:active={hasSearch}>
             <div class="form-field-addon">

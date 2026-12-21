@@ -104,6 +104,8 @@
         filter = "";
     }
 
+    let fileToken = "";
+
     async function loadList(reset = false) {
         if (!selectedCollection?.id) {
             return;
@@ -116,6 +118,7 @@
         }
 
         try {
+            fileToken = ApiClient.superuserOnly ? await ApiClient.getSuperuserFileToken() : "";
             const page = reset ? 1 : currentPage + 1;
 
             const fallbackSearchFields = CommonHelper.getAllCollectionIdentifiers(selectedCollection);
@@ -283,7 +286,7 @@
                                     {#if CommonHelper.hasImageExtension(name)}
                                         <img
                                             loading="lazy"
-                                            src={ApiClient.files.getURL(record, name, { thumb: "100x100" })}
+                                            src={ApiClient.files.getURL(record, name, { thumb: "100x100", token: fileToken })}
                                             alt={name}
                                         />
                                     {:else}

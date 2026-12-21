@@ -1,0 +1,323 @@
+// bosbase-im.js - a dependency free client for the BosBase instant messaging service.
+//
+// It runs unchanged in browsers, Node 22+, Deno, Bun, Electron, React Native and any other runtime that has
+// `fetch` and `WebSocket`. Copy this single file into your app. It implements the client rules of docs/im-guide.md:
+//
+//   * every message gets a clientId and is retried until the server confirms it (no loss, no duplicate),
+//   * the websocket reconnects with backoff + jitter and a heartbeat watchdog,
+//   * after every (re)connect the client catches up with GET /api/im/sync,
+//   * incoming messages are confirmed with batched `received` receipts.
+//
+// Usage:
+//   const im = await BosBaseIM.login("https://bosbase.example.com", "alice@example.com", "secret");
+//   im.on("message", ({ message }) => console.log(message.sender, message.body));
+//   im.connect();
+//   await im.send({ peer: "bob@example.com", body: "hello" });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export class ApiError extends Error {
+  constructor(status, body) {
+    super((body && body.message) || `HTTP ${status}`);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+export class BosBaseIM {
+  /**
+   * @param {object} opts
+   * @param {string} opts.baseUrl   Site root, without a trailing slash or /api.
+   * @param {string} opts.token     A user token (any auth collection except _superusers).
+   * @param {string} [opts.collection] Auth collection of the token, used to refresh it (default "users").
+   * @param {object} [opts.storage] {getItem,setItem} to keep the sync cursor between runs (default: localStorage or memory).
+   */
+  constructor({ baseUrl, token, collection = "users", storage, fetchImpl, WebSocketImpl } = {}) {
+    this.baseUrl = baseUrl.replace(/\/+$/, "");
+    this.token = token;
+    this.collection = collection;
+    this._fetch = fetchImpl || ((...a) => fetch(...a));
+    this._WS = WebSocketImpl || (typeof WebSocket !== "undefined" ? WebSocket : null);
+    this._storage = storage || (typeof window !== "undefined" && window.localStorage ? window.localStorage : memoryStorage());
+    this._handlers = new Map();
+    this._pending = new Map(); // clientId -> {payload, resolve, reject}
+    this._receipts = new Map(); // conversation -> highest seq to confirm
+    this._receiptTimer = null;
+    this._closed = true;
+    this._attempt = 0;
+    this._ws = null;
+    this.status = "offline"; // offline | connecting | online
+    this.user = null; // own user id, known after the first "ready"
+    this.cursor = Number(this._get("cursor") || 0);
+  }
+
+  /** Signs in with a password and returns a ready client. */
+  static async login(baseUrl, identity, password, collection = "users", opts = {}) {
+    const base = baseUrl.replace(/\/+$/, "");
+    const res = await fetch(`${base}/api/collections/${collection}/auth-with-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identity, password }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, body);
+    const im = new BosBaseIM({ baseUrl: base, token: body.token, collection, ...opts });
+    im.user = body.record && body.record.id;
+    im.record = body.record;
+    return im;
+  }
+
+  // ---- events -----------------------------------------------------------------------------------------------
+  // Events: status, ready, message, receipt, mark, typing, presence, reaction, conversation, announcement,
+  //   announcement_removed, e2ee_*, auth_expired, "*" (every frame). `message` fires for a new, edited or deleted
+  //   message and also for the changes found by a sync: treat it as an upsert by `message.id`.
+
+  on(type, fn) {
+    if (!this._handlers.has(type)) this._handlers.set(type, new Set());
+    this._handlers.get(type).add(fn);
+    return () => this._handlers.get(type).delete(fn);
+  }
+
+  _emit(type, data) {
+    for (const t of [type, "*"]) {
+      for (const fn of this._handlers.get(t) || []) {
+        try { fn(data, type); } catch (e) { console.error("im handler", e); }
+      }
+    }
+  }
+
+  // ---- HTTP -------------------------------------------------------------------------------------------------
+
+  async api(method, path, body, { retried = false } = {}) {
+    const res = await this._fetch(this.baseUrl + path, {
+      method,
+      headers: { Authorization: this.token, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 401 && !retried && (await this.refreshToken())) return this.api(method, path, body, { retried: true });
+    if (res.status === 401) this._emit("auth_expired", {});
+    const text = await res.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
+    if (!res.ok) {
+      const err = new ApiError(res.status, data);
+      err.retryAfter = Number(res.headers.get("Retry-After") || 0);
+      throw err;
+    }
+    return data;
+  }
+
+  async refreshToken() {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/collections/${this.collection}/auth-refresh`, {
+        method: "POST",
+        headers: { Authorization: this.token },
+      });
+      if (!res.ok) return false;
+      const body = await res.json();
+      this.token = body.token;
+      this._emit("token", { token: this.token });
+      return true;
+    } catch { return false; }
+  }
+
+  // ---- conversations and messages ----------------------------------------------------------------------------
+
+  async conversations(query = "") { return (await this.api("GET", "/api/im/conversations" + query)).items; }
+  conversation(id) { return this.api("GET", `/api/im/conversations/${id}`); }
+  /** Opens (or creates) the direct conversation with a user id or e-mail. */
+  open(peer, encrypted = false) { return this.api("POST", "/api/im/conversations", { peer, encrypted }); }
+  createGroup(name, members = [], description = "") { return this.api("POST", "/api/im/groups", { name, description, members }); }
+  addMembers(id, users) { return this.api("POST", `/api/im/conversations/${id}/members`, { users }); }
+  removeMember(id, user) { return this.api("DELETE", `/api/im/conversations/${id}/members/${user}`); }
+  leave(id) { return this.api("POST", `/api/im/conversations/${id}/leave`, {}); }
+  update(id, patch) { return this.api("PATCH", `/api/im/conversations/${id}`, patch); }
+
+  /** Messages of a conversation, oldest first. opts: {before, after, limit}. */
+  async messages(id, opts = {}) {
+    const q = new URLSearchParams(Object.entries(opts).filter(([, v]) => v !== undefined)).toString();
+    return (await this.api("GET", `/api/im/conversations/${id}/messages${q ? "?" + q : ""}`)).items;
+  }
+
+  /**
+   * Sends a text message. Returns {clientId, promise}: show the message as "sending" at once, the promise resolves
+   * with the stored message. The send is retried (same clientId) on network errors, 429 and 503 until it succeeds or
+   * the server rejects it for good (400/403/404 -> the promise rejects).
+   */
+  send({ conversation, peer, body, replyTo, metadata, encrypted }) {
+    const clientId = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const payload = { body, clientId, ...(replyTo ? { replyTo } : {}), ...(metadata ? { metadata } : {}) };
+    let path;
+    if (conversation) path = `/api/im/conversations/${conversation}/messages`;
+    else { path = "/api/im/send"; payload.peer = peer; if (encrypted) payload.encrypted = true; }
+    const promise = new Promise((resolve, reject) => {
+      this._pending.set(clientId, { reject });
+      this._deliver(clientId, path, payload).then(resolve, reject).finally(() => this._pending.delete(clientId));
+    });
+    return { clientId, promise };
+  }
+
+  async _deliver(clientId, path, payload) {
+    for (let attempt = 0; ; attempt++) {
+      if (!this._pending.has(clientId)) throw new Error("cancelled");
+      try {
+        const msg = await this.api("POST", path, payload);
+        this._emit("sent", { clientId, message: msg });
+        return msg;
+      } catch (e) {
+        const retryable = !(e instanceof ApiError) || e.status === 429 || e.status === 503 || e.status >= 500;
+        if (!retryable) throw e;
+        this._emit("send_retry", { clientId, attempt, error: e });
+        await sleep(Math.max((e.retryAfter || 0) * 1000, backoff(attempt, 500, 15000)));
+      }
+    }
+  }
+
+  edit(id, body) { return this.api("PATCH", `/api/im/messages/${id}`, { body }); }
+  retract(id) { return this.api("DELETE", `/api/im/messages/${id}`); }
+  react(id, emoji) { return emoji ? this.api("PUT", `/api/im/messages/${id}/reaction`, { emoji }) : this.api("DELETE", `/api/im/messages/${id}/reaction`); }
+  markRead(conversation, seq) { return this.api("POST", `/api/im/conversations/${conversation}/read`, seq ? { seq } : {}); }
+  typing(conversation, state = "composing") {
+    const now = Date.now();
+    if (state === "composing" && now - (this._lastTyping || 0) < 3000) return; // at most every 3 seconds
+    this._lastTyping = now;
+    this._wsSend({ type: "typing", conversation, state });
+  }
+  announcements() { return this.api("GET", "/api/im/announcements"); }
+  ackAnnouncement(id) { return this.api("POST", `/api/im/announcements/${id}/read`, {}); }
+
+  // ---- connection ------------------------------------------------------------------------------------------
+
+  connect() {
+    if (!this._closed) return;
+    this._closed = false;
+    this._open();
+    if (typeof window !== "undefined" && window.addEventListener) {
+      this._onNet = () => { if (this.status !== "online") { this._attempt = 0; this._open(); } };
+      window.addEventListener("online", this._onNet);
+    }
+  }
+
+  close() {
+    this._closed = true;
+    clearTimeout(this._retryTimer);
+    clearInterval(this._pingTimer);
+    clearInterval(this._watchdog);
+    if (this._onNet) window.removeEventListener("online", this._onNet);
+    for (const p of this._pending.values()) p.reject(new Error("closed"));
+    this._pending.clear();
+    if (this._ws) try { this._ws.close(); } catch { /* ignore */ }
+    this._setStatus("offline");
+  }
+
+  _setStatus(s) { if (s !== this.status) { this.status = s; this._emit("status", { status: s }); } }
+
+  _open() {
+    if (this._closed || (this._ws && this._ws.readyState <= 1)) return;
+    this._setStatus("connecting");
+    const url = this.baseUrl.replace(/^http/, "ws") + "/api/im/ws?token=" + encodeURIComponent(this.token);
+    const ws = new this._WS(url);
+    this._ws = ws;
+    ws.onmessage = (ev) => {
+      this._lastFrame = Date.now();
+      let f;
+      try { f = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch { return; }
+      this._frame(f);
+    };
+    ws.onclose = () => {
+      if (this._ws !== ws) return;
+      clearInterval(this._pingTimer);
+      clearInterval(this._watchdog);
+      this._setStatus("offline");
+      if (this._closed) return;
+      this._retryTimer = setTimeout(() => this._open(), backoff(this._attempt++, 1000, 30000));
+    };
+    ws.onerror = () => { /* onclose follows */ };
+  }
+
+  _wsSend(obj) {
+    if (this._ws && this._ws.readyState === 1) { this._ws.send(JSON.stringify(obj)); return true; }
+    return false;
+  }
+
+  _frame(f) {
+    switch (f.type) {
+      case "ready": {
+        this.user = f.user;
+        this._attempt = 0;
+        this._setStatus("online");
+        const ping = Math.min(f.pingInterval || 30, 25) * 1000;
+        const idle = (f.idleTimeout || 75) * 1000;
+        this._pingTimer = setInterval(() => this._wsSend({ type: "ping" }), ping);
+        this._watchdog = setInterval(() => { if (Date.now() - this._lastFrame > idle) try { this._ws.close(); } catch { /* ignore */ } }, 5000);
+        this._emit("ready", f);
+        this.catchUp(f.rev).catch((e) => this._emit("sync_error", { error: e }));
+        return;
+      }
+      case "message": case "edit": case "retract":
+        this._seen(f.message);
+        this._emit("message", { message: f.message, source: "push", event: f.type });
+        return;
+      case "pong": return;
+      default: this._emit(f.type, f);
+    }
+  }
+
+  _seen(m) {
+    if (m.rev > this.cursor) { this.cursor = m.rev; this._set("cursor", String(m.rev)); }
+    if (m.sender && m.sender !== this.user && m.seq) this._confirm(m.conversation, m.seq);
+  }
+
+  /** Loads what changed since the last cursor (call it yourself after the app comes to the foreground). */
+  async catchUp(readyRev) {
+    if (!this.cursor) { // first install: the baseline is "now", history is loaded by conversations()/messages()
+      this.cursor = readyRev || (await this.api("GET", "/api/im/sync")).cursor;
+      this._set("cursor", String(this.cursor));
+      this._emit("synced", { baseline: true, cursor: this.cursor });
+      return;
+    }
+    for (;;) {
+      const r = await this.api("GET", `/api/im/sync?after=${this.cursor}`);
+      for (const m of r.items) { this._seen(m); this._emit("message", { message: m, source: "sync", event: "sync" }); }
+      if (r.cursor > this.cursor) { this.cursor = r.cursor; this._set("cursor", String(r.cursor)); }
+      if (!r.hasMore) break;
+    }
+    this._emit("synced", { baseline: false, cursor: this.cursor });
+  }
+
+  // Delivery receipts: batched, at most every 200ms, highest seq per conversation.
+  _confirm(conversation, seq) {
+    if (seq > (this._receipts.get(conversation) || 0)) this._receipts.set(conversation, seq);
+    if (this._receiptTimer) return;
+    this._receiptTimer = setTimeout(() => {
+      this._receiptTimer = null;
+      for (const [c, s] of this._receipts) {
+        if (!this._wsSend({ type: "received", conversation: c, seq: s })) {
+          this.api("POST", `/api/im/conversations/${c}/received`, { seq: s }).catch(() => {});
+        }
+      }
+      this._receipts.clear();
+    }, 200);
+  }
+
+  _get(k) { try { return this._storage.getItem("bosbase-im:" + this.baseUrl + ":" + k); } catch { return null; } }
+  _set(k, v) { try { this._storage.setItem("bosbase-im:" + this.baseUrl + ":" + k, v); } catch { /* ignore */ } }
+}
+
+function backoff(attempt, base, max) {
+  const d = Math.min(max, base * 2 ** attempt);
+  return d / 2 + Math.random() * (d / 2); // equal jitter
+}
+
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) };
+}
+
+/** Message status helper: "sending" | "sent" | "delivered" | "read" for a message of the current user. */
+export function tickOf(message, conversation) {
+  if (message.pending) return "sending";
+  if (conversation.readSeq >= message.seq) return "read";
+  if (conversation.deliveredSeq >= message.seq) return "delivered";
+  return "sent";
+}

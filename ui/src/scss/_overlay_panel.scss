@@ -79,7 +79,7 @@
             border-bottom-left-radius: 50%;
             border-top-right-radius: 0;
             border-bottom-right-radius: 0;
-            color: #fff;
+            color: var(--onAccentColor);
             background: var(--primaryColor);
             opacity: 0.5;
             transition: opacity var(--baseAnimationSpeed);

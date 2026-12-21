@@ -297,6 +297,14 @@ Suggested system prompt for the AI (the server instructions already contain the 
 | `mail_address` | Your mail addresses: `list`, `create`, `delete` |
 | `mail_messages` | Your private mailbox: `list`, `get`, `attachment`, `update` (read, starred, folder), `delete`, `queue` |
 | `mail_send` | Send an e-mail (DKIM signed, queued with retries) from one of your addresses |
+| `im_conversations` | Your chats (one to one and groups): `list`, `open`, `get`, `mute` / `archive`, and the group management: `create_group`, `update_group` (name, description, pinned announcement), `members`, `add_members`, `remove_member`, `set_role`, `leave`, `delete_group`. See the [instant messaging guide](im-guide.md) |
+| `im_send` | Send a chat message to a user (id or e-mail) or into a conversation / group; `clientId` makes retries safe |
+| `im_messages` | `list` the history, `edit`, `delete` (for everybody), `react`, `read` (mark as read), `typing` |
+| `im_inbox` | Unread messages by conversation; `wait` (max 55s) listens for the next message |
+| `im_contacts` | `presence` of a user, `block` / `unblock`, `blocked` |
+| `im_e2ee` | Public key directory of the end to end encrypted chats: `devices`, `put_device`, `add_prekeys`, `remove_device`, `bundles` (the encryption runs in the client; the server never sees private keys or plaintext) |
+| `im_call` | Voice and video call control: `config`, `start`, `accept`, `reject`, `end`, `invite`, `status`, `active`, `sfu` (the media needs a WebRTC client, see [im-calls.md](im-calls.md)) |
+| `im_announce` | Server wide announcements: `list`, `read`; superusers `publish` and `delete` |
 
 Common configs:
 

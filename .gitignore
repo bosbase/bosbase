@@ -5,3 +5,7 @@ wasmedge/
 PRODUCTION_SERVER.local.md
 *.local.md
 offical_web/
+
+# Private backlink submission logs and receipts
+BosBase-submissions/
+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-bosbase.md

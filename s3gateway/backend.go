@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/bosbase/bosbase-enterprise/core"
+	"github.com/versity/versitygw/auth"
 	"github.com/versity/versitygw/backend"
+	"github.com/versity/versitygw/s3api/utils"
 	"github.com/versity/versitygw/s3err"
 )
 
@@ -75,4 +78,15 @@ func containsWildcard(v any) bool {
 		}
 	}
 	return false
+}
+
+// Deny anonymous policy evaluation without removing stored public rules.
+func (g guardedBackend) GetBucketPolicy(ctx context.Context, bucket string) ([]byte, error) {
+	if core.SuperuserOnly() {
+		account, ok := ctx.Value(string(utils.ContextKeyAccount)).(auth.Account)
+		if !ok || account.Access == "" {
+			return nil, s3err.GetAPIError(s3err.ErrAccessDenied)
+		}
+	}
+	return g.Backend.GetBucketPolicy(ctx, bucket)
 }

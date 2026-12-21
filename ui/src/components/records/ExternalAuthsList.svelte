@@ -7,8 +7,8 @@
     import CommonHelper from "@/utils/CommonHelper";
     import { createEventDispatcher } from "svelte";
 
-    import { getCookie } from "@/utils/Cookie";
-    let pbUrl = getCookie("pbUrl");
+    import { getBackendUrl } from "@/utils/Cookie";
+    const pbUrl = getBackendUrl();
 
     const dispatch = createEventDispatcher();
 

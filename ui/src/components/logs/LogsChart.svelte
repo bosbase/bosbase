@@ -1,5 +1,6 @@
 <script>
     import { _ } from "svelte-i18n";
+    import { darkMode } from "@/stores/theme";
     import { onMount } from "svelte";
     import { scale } from "svelte/transition";
     import ApiClient from "@/utils/ApiClient";
@@ -32,7 +33,21 @@
         load();
     }
 
-    $: if (typeof chartData !== "undefined" && chartInst) {
+    function chartColors(dark) {
+        if (!dark) {
+            return { grid: "#edf0f3", border: "#e4e9ec", tick: "#666f75", major: "#16161a" };
+        }
+        const style = getComputedStyle(document.documentElement);
+        return {
+            grid: style.getPropertyValue("--baseAlt2Color"),
+            border: style.getPropertyValue("--baseAlt3Color"),
+            tick: style.getPropertyValue("--txtHintColor"),
+            major: style.getPropertyValue("--txtPrimaryColor"),
+        };
+    }
+
+    $: colors = chartColors($darkMode);
+    $: if (colors && chartInst) {
         chartInst.data.datasets[0].data = chartData;
         chartInst.update();
     }
@@ -119,16 +134,16 @@
                     y: {
                         beginAtZero: true,
                         grid: {
-                            color: "#edf0f3",
+                            color: () => colors.grid,
                         },
                         border: {
-                            color: "#e4e9ec",
+                            color: () => colors.border,
                         },
                         ticks: {
                             precision: 0,
                             maxTicksLimit: 4,
                             autoSkip: true,
-                            color: "#666f75",
+                            color: () => colors.tick,
                         },
                     },
                     x: {
@@ -138,9 +153,9 @@
                             tooltipFormat: "DD h a",
                         },
                         grid: {
-                            color: (c) => (c.tick?.major ? "#edf0f3" : ""),
+                            color: (c) => (c.tick?.major ? colors.grid : ""),
                         },
-                        color: "#e4e9ec",
+                        border: { color: () => colors.border },
                         ticks: {
                             maxTicksLimit: 15,
                             autoSkip: true,
@@ -148,7 +163,7 @@
                             major: {
                                 enabled: true,
                             },
-                            color: (c) => (c.tick?.major ? "#16161a" : "#666f75"),
+                            color: (c) => (c.tick?.major ? colors.major : colors.tick),
                         },
                     },
                 },

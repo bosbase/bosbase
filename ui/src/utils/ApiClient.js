@@ -8,8 +8,8 @@ import CommonHelper from "@/utils/CommonHelper";
 import { replace } from "svelte-spa-router";
 import { get } from "svelte/store";
 
-import { getCookie } from "@/utils/Cookie";
-let pbUrl = getCookie("pbUrl");
+import { getBackendUrl } from "@/utils/Cookie";
+const pbUrl = getBackendUrl();
 
 const superuserFileTokenKey = "pb_superuser_file_token";
 
@@ -72,7 +72,7 @@ BosBase.prototype.getSuperuserFileToken = async function (collectionId = "") {
     let needToken = true;
 
 
-    if (collectionId) {
+    if (collectionId && !this.superuserOnly) {
         const protectedCollections = get(protectedFilesCollectionsCache);
         needToken = typeof protectedCollections[collectionId] !== "undefined"
             ? protectedCollections[collectionId]
@@ -135,6 +135,11 @@ class AppAuthStore extends LocalAuthStore {
 }
 
 const pb = new BosBase(pbUrl, new AppAuthStore());
+
+pb.afterSend = (response, data) => {
+    pb.superuserOnly = response.headers.get("X-BosBase-Superuser-Only") === "true";
+    return data;
+};
 
 if (pb.authStore.isValid) {
     pb.collection(pb.authStore.record.collectionName)

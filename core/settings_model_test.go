@@ -13,6 +13,20 @@ import (
 	"github.com/bosbase/bosbase-enterprise/tools/mailer"
 )
 
+func TestInitialAppURL(t *testing.T) {
+	for _, tc := range []struct{ env, want string }{
+		{"", "http://localhost:8090"},
+		{"https://service.example.org/", "https://service.example.org"},
+		{" https://service.example.org/pb/ ", "https://service.example.org/pb"},
+	} {
+		t.Setenv("PB_APP_URL", tc.env)
+		app := core.NewBaseApp(core.BaseAppConfig{})
+		if got := app.Settings().Meta.AppURL; got != tc.want {
+			t.Errorf("PB_APP_URL=%q: got %q, want %q", tc.env, got, tc.want)
+		}
+	}
+}
+
 func TestSettingsDelete(t *testing.T) {
 	t.Parallel()
 

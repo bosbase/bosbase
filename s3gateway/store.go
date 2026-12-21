@@ -266,7 +266,21 @@ func (s *Store) GetUserAccount(access string) (auth.Account, error) {
 		return auth.Account{}, err
 	}
 
+	if !s.allowedAccount(acc) {
+		return auth.Account{}, auth.ErrNoSuchUser
+	}
 	return s.toAuthAccount(acc)
+}
+
+func (s *Store) allowedAccount(acc *Account) bool {
+	if !core.SuperuserOnly() {
+		return true
+	}
+	if acc.OwnerCollection != core.CollectionNameSuperusers || acc.Owner == "" {
+		return false
+	}
+	_, err := s.app.FindRecordById(core.CollectionNameSuperusers, acc.Owner)
+	return err == nil
 }
 
 // ResolveAccounts implements auth.IAMService: it returns the access keys that don't exist.
@@ -344,6 +358,9 @@ func (s *Store) ListUserAccounts() ([]auth.Account, error) {
 	}
 	result := make([]auth.Account, 0, len(items))
 	for _, item := range items {
+		if !s.allowedAccount(item) {
+			continue
+		}
 		acc, err := s.toAuthAccount(item)
 		if err != nil {
 			return nil, err

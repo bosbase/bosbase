@@ -1,94 +1,89 @@
-// sidebar
-// -------------------------------------------------------------------
-
-.main-menu {
-    --menuItemSize: 45px;
-
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    row-gap: var(--smSpacing);
-    font-size: var(--xlFontSize);
-    color: var(--txtPrimaryColor);
-    i {
-        font-size: 24px;
-        line-height: 1;
-    }
-    .menu-item {
-        position: relative;
-        outline: 0;
-        cursor: pointer;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        text-align: center;
-        justify-content: center;
-        user-select: none;
-        color: inherit;
-        min-width: var(--menuItemSize);
-        min-height: var(--menuItemSize);
-        border: 2px solid transparent;
-        border-radius: var(--lgRadius);
-        transition: background var(--baseAnimationSpeed),
-                    border var(--baseAnimationSpeed);
-        &:focus-visible,
-        &:hover {
-            background: var(--baseAlt1Color);
-        }
-        &:active {
-            background: var(--baseAlt2Color);
-            transition-duration: var(--activeAnimationSpeed);
-        }
-        &.active,
-        &.current-route {
-            background: var(--baseColor);
-            border-color: var(--primaryColor);
-        }
-    }
-}
-
-.app-sidebar {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-direction: column;
-    align-items: center;
-    width: var(--appSidebarWidth);
-    padding: var(--smSpacing) 0px var(--smSpacing);
-    background: var(--baseColor);
-    border-right: 1px solid var(--baseAlt2Color);
-    .main-menu {
-        flex-grow: 1;
-        justify-content: flex-start;
-        overflow-x: hidden;
-        overflow-y: auto; /* fallback */
-        overflow-y: overlay;
-        // "visual" vertical alignment
-        margin-top: 34px;
-        margin-bottom: var(--baseSpacing);
-    }
-}
-
-// layout container
-// -------------------------------------------------------------------
-
 .app-layout {
     display: flex;
-    width: 100%;
-    height: 100vh;
+    flex-direction: column;
+    height: 100dvh;
     .app-body {
-        flex-grow: 1;
-        min-width: 0;
-        height: 100%;
         display: flex;
-        align-items: stretch;
+        flex: 1;
+        min-height: 0;
     }
-    .app-sidebar ~ .app-body {
-        min-width: 650px;
+}
+
+.app-header {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    background: var(--baseColor);
+    border-bottom: 1px solid var(--baseAlt2Color);
+}
+
+.workspace-bar,
+.workspace-actions,
+.main-menu,
+.main-menu .menu-item {
+    display: flex;
+    align-items: center;
+}
+
+.workspace-bar {
+    height: 60px;
+    padding: 0 var(--baseSpacing);
+    gap: 16px;
+
+    .workspace-name {
+        font-weight: 550;
+        font-size: 15px;
+        &:before {
+            content: "/";
+            margin-right: 16px;
+            font-weight: 400;
+            color: var(--baseAlt3Color);
+        }
+    }
+}
+
+.workspace-actions {
+    margin-left: auto;
+    gap: 12px;
+    .thumb {
+        --thumbSize: 32px;
+        cursor: pointer;
+        background: var(--txtPrimaryColor);
+        color: var(--baseColor) !important;
+        box-shadow: none;
+        &:focus-visible {
+            outline: 2px solid var(--infoColor);
+            outline-offset: 2px;
+        }
+    }
+}
+
+.main-menu {
+    gap: 4px;
+    overflow-x: auto;
+    padding: 0 calc(var(--baseSpacing) - 10px);
+    .menu-item {
+        position: relative;
+        flex: none;
+        gap: 7px;
+        padding: 0 10px;
+        height: 44px;
+        font-weight: 500;
+        text-decoration: none;
+        color: var(--txtHintColor);
+        transition: color var(--baseAnimationSpeed);
+        i { font-size: 16px; }
+        &:hover, &:focus-visible, &.current-route {
+            color: var(--txtPrimaryColor);
+        }
+        &:focus-visible { outline-offset: -3px; }
+        &.current-route:after {
+            content: "";
+            position: absolute;
+            inset: auto 8px 0;
+            height: 2px;
+            background: currentColor;
+        }
     }
 }
 
@@ -96,7 +91,7 @@
 // -------------------------------------------------------------------
 
 .page-sidebar {
-    --sidebarListItemMargin: 10px;
+    --sidebarListItemMargin: 3px;
 
     position: relative;
     z-index: 0;
@@ -136,11 +131,9 @@
         column-gap: 5px;
         margin: 0 0 var(--xsSpacing);
         color: var(--txtHintColor);
-        opacity: 0.7;
-        transition: opacity var(--baseAnimationSpeed),
-                    color var(--baseAnimationSpeed);
+        transition: color var(--baseAnimationSpeed);
         input {
-            border: 0;
+            border: 1px solid var(--baseAlt2Color);
             background: var(--baseColor);
             transition: box-shadow var(--baseAnimationSpeed),
                         background var(--baseAnimationSpeed);
@@ -154,7 +147,7 @@
             opacity: 1;
             color: var(--txtPrimaryColor);
             input {
-                background: var(--baseAlt2Color);
+                border-color: var(--baseAlt4Color);
             }
         }
     }
@@ -183,7 +176,7 @@
         column-gap: 10px;
         margin: var(--sidebarListItemMargin) 0;
         padding: 3px 10px;
-        font-size: var(--xlFontSize);
+        font-size: var(--baseFontSize);
         min-height: var(--btnHeight);
         min-width: 0;
         color: var(--txtHintColor);
@@ -271,7 +264,8 @@
     gap: 30px;
     color: var(--txtDisabledColor);
     .breadcrumb-item {
-        @extend h2;
+        font-size: 15px;
+        color: var(--txtHintColor);
         position: relative;
         margin: 0;
         line-height: 1;
@@ -287,6 +281,10 @@
             opacity: 0.4;
         }
         &:last-child {
+            font-weight: 600;
+            font-size: 21px;
+            line-height: 1.3;
+            letter-spacing: -0.5px;
             word-break: break-word;
             color: var(--txtPrimaryColor);
             &:after {
@@ -352,7 +350,10 @@
     }
     &.full-page {
         scrollbar-gutter: auto;
-        background: var(--baseColor);
+        background: var(--bodyColor);
+        .page-content {
+            padding: 0 16px 60px;
+        }
     }
     &.center-content {
         .page-content {
@@ -368,4 +369,65 @@
             flex-direction: column;
         }
     }
+}
+
+.sidebar-toggle {
+    display: none;
+}
+
+@media screen and (max-width: 760px) {
+    :root {
+        --baseSpacing: 16px;
+        --xsSpacing: 10px;
+    }
+    .workspace-bar {
+        height: 54px;
+        gap: 8px;
+    }
+    .workspace-actions { gap: 6px; }
+    .workspace-name { display: none; }
+    .app-body {
+        flex-direction: column;
+        .page-wrapper { min-height: 0; }
+        > .dragline { display: none; }
+    }
+    .sidebar-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 var(--baseSpacing);
+        background: var(--baseColor);
+        color: var(--txtPrimaryColor);
+        border-bottom: 1px solid var(--baseAlt2Color);
+        cursor: pointer;
+        i:last-child { margin-left: auto; }
+    }
+    .page-sidebar {
+        display: none;
+        &.expanded {
+            display: flex;
+            width: 100% !important; // override the saved desktop width
+            max-width: none;
+            max-height: 45dvh;
+            border: 0;
+            border-bottom: 1px solid var(--baseAlt2Color);
+        }
+    }
+    .page-header .btns-group { flex-wrap: wrap; }
+    .page-header .breadcrumbs { min-width: 0; }
+    .table-wrapper { overflow: auto; }
+}
+
+@media screen and (max-width: 480px) {
+    .main-menu {
+        padding: 0 8px;
+        gap: 0;
+        .menu-item {
+            padding: 0 8px;
+            font-size: var(--smFontSize);
+            i { display: none; }
+        }
+    }
+    .workspace-bar { padding: 0 12px; }
 }
