@@ -1,5 +1,7 @@
 # BosBase
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-bosbase-bosbase-f744a341/badge.svg)](https://www.tensorblock.co/mcp/servers/github-bosbase-bosbase-f744a341)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Docker Image](https://img.shields.io/docker/pulls/bosbase/bosbase.svg)](https://hub.docker.com/r/bosbase/bosbase)
 
