@@ -3,6 +3,12 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.2.0
+
+- Smarter memories: `kind` (persona, episodic, instruction, fact), `priority` and `eventTime` on `memory_store`, a `kind` filter and hybrid (vector + keyword, rank fusion) search in `memory_search`.
+- `memory_extract` stores, updates, merges or skips each fact against the similar existing memories (an LLM decides; `resolve: false` keeps the plain similarity threshold) and drops trivial facts.
+- `memory_persona`: the server keeps a persona of the user and rewrites it only when new memories conflict with it or add something new; `memory_context` starts with the persona and the strict standing instructions.
+
 ## 1.1.0
 
 - Private tables for regular users (`my_collection`, `/api/my/*`): create tables, store the data of an agent with the record tools, share them (read or write) and see the limits.

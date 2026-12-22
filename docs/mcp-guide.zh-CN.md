@@ -188,6 +188,17 @@ Claude Desktop / Cursor 等（`mcp.json`）：
 
 ---
 
+
+### 3.4 更聪明的记忆：类型、混合检索、冲突处理和用户画像
+
+| 功能 | 说明 |
+| --- | --- |
+| 记忆类型 | `memory_store` 和 `memory_remember` 的事实支持 `kind`：`persona`（用户稳定的属性或偏好）、`episodic`（事件、决定、计划，`eventTime` 为 ISO 时间）、`instruction`（对 AI 的长期规则）、`fact`（其他事实）。`priority` 为 0-100（80 以上为核心），-1 表示严格的全局规则。`memory_search` 可按 `kind` 过滤 |
+| 混合检索 | `memory_search` 同时做向量检索和关键词检索，用倒数排名融合（RRF）合并两个排名，两边都命中的排最前，重要记忆略微加权。`mode` 仍可强制 `semantic` 或 `keyword`，结果里 `mode` 为 `hybrid` |
+| 冲突处理 | `memory_extract` 会把每条提取出的事实和相似的已有记忆比较，由 LLM 决定：新增、跳过、覆盖旧记忆（`update`）或把多条合并成一条（`merge`），冲突时以较新的信息为准。优先级低于 50 的琐碎事实会被丢弃。`resolve: false` 只用相似度阈值；LLM 失败时也会退回阈值 |
+| 用户画像 | `memory_persona` 返回服务端维护的用户画像（身份、偏好、技能、长期指令），来源是人格、指令和重要记忆。`refresh` 只有在新记忆与画像冲突、改变了某条规则的适用范围或增加了新规则时才会用 LLM 重写，重复或无关的记忆不会改动它。`memory_extract` 在 `MCP_MEMORY_PERSONA_EVERY`（默认 5，0 为不自动）条相关记忆变化后自动刷新 |
+| 简报 | `memory_context` 和会话说明以画像和严格的长期指令（kind 为 `instruction`、优先级 90 以上或 -1）开头 |
+
 ## 4. 向量模型供应商（超级用户）
 
 记忆和笔记由存在数据库里的供应商生成向量，支持所有 OpenAI 兼容的 `/embeddings` 接口（OpenAI、OpenRouter、Azure 网关、Ollama、vLLM、Jina、Voyage 等）。修改后立即生效，不需要重启服务。
@@ -377,6 +388,7 @@ client.chat.completions.create(model="openai/gpt-4o-mini", messages=[{"role":"us
 | `MCP_ACTIVITY_RETENTION_DAYS` | 操作日志保留天数 | 180 |
 | `MCP_MEMORY_AUTO_CONTEXT` | 在会话初始化说明中自动带上记忆上下文 | true |
 | `MCP_CONVERSATION_SUMMARIZE_AFTER` | 新增多少轮后自动生成对话摘要 | 40 |
+| `MCP_MEMORY_PERSONA_EVERY` | 多少条人格、指令或重要记忆变化后，`memory_extract` 自动刷新用户画像（0 表示不自动刷新） | 5 |
 | `MCP_CONVERSATION_RETENTION_DAYS` | 对话轮次保留天数（0 表示永久） | 0 |
 | `BS_ENCRYPTION_KEY`（或 `BOSBASE_ENCRYPTION_KEY`） | 加密设置和密钥用的 key（正好 32 个字符） | 未设置或格式不对：不加密保存，服务照常运行 |
 | `BOSBASE_ALLOW_SETTINGS_RESET` | 允许覆盖用已丢失的 key 加密过的设置 | false |

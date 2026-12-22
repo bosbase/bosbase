@@ -119,12 +119,13 @@ Use `memory_context` when the task needs prior context and access is authorized.
 
 | Goal | Tool |
 | --- | --- |
-| Store a fact (avoid duplicates, pin stable preferences) | `memory_store {content, title, project, tags, dedupe: true, pinned}` |
-| Find memories | `memory_search {query, project, mode}` |
+| Store a fact (avoid duplicates, pin stable preferences) | `memory_store {content, title, project, tags, dedupe: true, pinned, kind, priority}` (`kind`: persona, episodic, instruction, fact; `priority` 0-100, -1 = strict rule) |
+| Find memories (hybrid vector + keyword search) | `memory_search {query, project, kind, mode}` |
 | Update / delete | `memory_update {id, ...}`, `memory_delete {ids}` |
 | Relate memories, explore the graph | `memory_link`, `memory_unlink`, `memory_graph`, `memory_path` |
 | Save the conversation outcome | `memory_remember {summary, facts, decisions, todos, project}` |
-| Let the server extract memories from a transcript (needs an LLM channel) | `memory_extract {text, project}` |
+| Let the server extract memories from a transcript (needs an LLM channel); it stores, updates, merges or skips each fact against the similar memories | `memory_extract {text, project}` |
+| Read or refresh the persona of the user (identity, preferences, standing instructions) | `memory_persona {action: get/refresh}` |
 | Keep conversation turns and recall them later | `conversation_save {messages, conversationId}`, `conversation_recall {query}` |
 | Condense long conversations / a project | `conversation_summarize`, `memory_consolidate {project}` |
 | Obsidian-like notes | `note_write {project, path, content, mode}`, `note_read`, `note_list`, `note_move`, `note_backlinks`, `note_daily`, `note_history`, `note_restore` |

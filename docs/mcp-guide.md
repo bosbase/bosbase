@@ -97,7 +97,7 @@ Regular users see 59 tools, superusers see 70.
 | Tool | Purpose |
 | --- | --- |
 | `memory_store` | Save a memory (embedded automatically); `relations` links it to existing memories; `pinned: true` makes it a core memory; `dedupe: true` updates a similar memory instead of duplicating |
-| `memory_search` | Semantic search plus keyword matches; `expandDepth` also returns graph neighbours; `folder` restricts to a note folder |
+| `memory_search` | Hybrid search (vector + keyword, fused by rank; `kind` filter); `expandDepth` also returns graph neighbours; `folder` restricts to a note folder |
 | `memory_get` / `memory_list` | Read / list |
 | `memory_update` / `memory_delete` | Update (re-embedded, previous version kept) / delete |
 | `memory_link` / `memory_unlink` | Create / remove typed directed relations, eg. `depends_on`, `part_of`, `supersedes` |
@@ -187,6 +187,23 @@ Several users can share one memory library (eg. a team) through their AIs:
 See [`apidocs/api-reference/12-chat-accounts.md`](../apidocs/api-reference/12-chat-accounts.md).
 
 ---
+
+
+### 3.4 Smarter memories: types, hybrid search, conflict resolution and the persona
+
+| Feature | What it does |
+| --- | --- |
+| Memory types | `kind` on `memory_store` and on the facts of `memory_remember`: `persona` (stable attribute or preference of the user), `episodic` (event, decision, plan; `eventTime` holds its ISO date), `instruction` (long-term rule for the AI) or `fact`. `priority` is 0-100 (80+ core, 50-79 normal) and -1 marks a strict global rule. `memory_search` can filter by `kind` |
+| Hybrid search | `memory_search` runs the vector search and the keyword search, fuses the two rankings with reciprocal rank fusion (a memory found by both ranks first) and lets important memories rank a little higher. `mode` can still force `semantic` or `keyword`; the result reports `mode: "hybrid"` |
+| Conflict resolution | `memory_extract` compares every extracted fact with the similar memories of the user: an LLM decides to store it, skip it, replace an older memory (`update`) or merge several memories into one (`merge`); the more recent information wins. Trivial facts (priority below 50) are dropped. `resolve: false` keeps the plain similarity threshold, which is also the fallback when the LLM fails |
+| Persona | `memory_persona` returns the profile of the user (identity, preferences, skills, standing instructions) which the server maintains from the persona, instruction and important memories. `refresh` rewrites it with an LLM only when the new memories conflict with it, change the scope of one of its rules or add a new one; repeated or irrelevant memories leave it untouched. `memory_extract` refreshes it automatically once `MCP_MEMORY_PERSONA_EVERY` (default 5, 0 = never) such memories changed |
+| Briefing | `memory_context` and the session instructions start with the persona and the strict standing instructions (kind `instruction`, priority 90+ or -1) |
+
+```json
+{"name":"memory_store","arguments":{"content":"Always answer in Chinese","kind":"instruction","priority":-1}}
+{"name":"memory_search","arguments":{"query":"how does the user like answers","kind":"instruction"}}
+{"name":"memory_persona","arguments":{"action":"refresh"}}
+```
 
 ## 4. Embedding Providers (superusers)
 
@@ -399,6 +416,7 @@ Streaming endpoints (realtime, pubsub, SSE, WebSocket) can't be called through M
 | `MCP_ACTIVITY_RETENTION_DAYS` | Activity log retention in days | 180 |
 | `MCP_MEMORY_AUTO_CONTEXT` | Add the memory context to the initialize instructions | true |
 | `MCP_CONVERSATION_SUMMARIZE_AFTER` | New turns before the automatic conversation summary | 40 |
+| `MCP_MEMORY_PERSONA_EVERY` | Persona, instruction or important memories that changed before `memory_extract` refreshes the user persona (0 = never) | 5 |
 | `MCP_CONVERSATION_RETENTION_DAYS` | Conversation turns retention (0 = forever) | 0 |
 | `BS_ENCRYPTION_KEY` (or `BOSBASE_ENCRYPTION_KEY`) | Key used to encrypt the settings and stored secrets (exactly 32 characters) | Unset or invalid: stored unencrypted, the server keeps running |
 | `BOSBASE_ALLOW_SETTINGS_RESET` | Allow overwriting settings that were encrypted with a lost key | false |

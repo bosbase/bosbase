@@ -70,6 +70,9 @@ func init() {
 				"metadata":  map[string]any{"type": "object", "description": "Optional arbitrary JSON metadata."},
 				"embedding": numArr("Optional precomputed embedding. When omitted the server computes it (if an embedding provider is configured)."),
 				"pinned":    map[string]any{"type": "boolean", "description": "Pin it as a core memory: pinned memories are given to you at the start of every session (use for stable user preferences, identity, key project facts)."},
+				"kind":      map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "Type of the memory: persona (stable attribute or preference of the user), episodic (event, decision, plan), instruction (long-term rule for the AI), fact (anything else). Persona and instruction memories feed the user persona."},
+				"priority":  map[string]any{"type": "integer", "description": "Importance 0-100 (80+ core, 50-79 normal), -1 for a strict global rule. Important memories rank higher in searches; instructions with 90+ (or -1) are always given at the start of a session."},
+				"eventTime": str("ISO 8601 time at which the event happened (episodic memories)."),
 				"dedupe":    map[string]any{"type": "boolean", "description": "If a very similar memory already exists in the project, update it instead of storing a duplicate (default false)."},
 				"relations": map[string]any{
 					"type":        "array",
@@ -86,14 +89,15 @@ func init() {
 		},
 		{
 			Name:        "memory_search",
-			Description: "Search memories by meaning (vector similarity) with keyword fallback. Optionally expand each hit with its graph neighbours.",
+			Description: "Search memories with a hybrid of meaning (vector similarity) and keywords: both rankings are fused (reciprocal rank fusion) and important memories rank a little higher. Optionally expand each hit with its graph neighbours.",
 			InputSchema: obj(map[string]any{
 				"query":         str("Natural language query."),
 				"project":       str("Restrict to a project (all projects when omitted)."),
 				"tags":          strArr("Only return memories having all of these tags."),
 				"limit":         integer("Max results (default 10, max 100)."),
 				"minScore":      map[string]any{"type": "number", "description": "Minimum cosine similarity (0..1) for semantic hits."},
-				"mode":          map[string]any{"type": "string", "enum": []string{"auto", "semantic", "keyword"}, "description": "Search mode. Defaults to \"auto\"."},
+				"mode":          map[string]any{"type": "string", "enum": []string{"auto", "hybrid", "semantic", "keyword"}, "description": "Search mode. Defaults to \"auto\" (hybrid when an embedding provider is configured, else keyword)."},
+				"kind":          map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "Only memories of this type."},
 				"embedding":     numArr("Optional precomputed query embedding."),
 				"includeShared": map[string]any{"type": "boolean", "description": "Also search the public knowledge bases (shared notes). Defaults to true."},
 				"expandDepth":   integer("If > 0, also return graph neighbours of the hits up to this depth (max 2)."),
@@ -664,6 +668,9 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Relations []mcpRelationArg `json:"relations"`
 		Pinned    *bool            `json:"pinned"`
 		Dedupe    bool             `json:"dedupe"`
+		Kind      string           `json:"kind"`
+		Priority  *int             `json:"priority"`
+		EventTime string           `json:"eventTime"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -671,6 +678,10 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 
 	if payload.Metadata == nil {
 		payload.Metadata = map[string]any{}
+	}
+	payload.Metadata, err = mcpApplyFactMeta(payload.Metadata, payload.Kind, payload.Priority, payload.EventTime)
+	if err != nil {
+		return nil, err
 	}
 	tags := payload.Tags
 	if tags == nil {
@@ -761,6 +772,8 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		IncludeShared *bool     `json:"includeShared"`
 		ExpandDepth   int       `json:"expandDepth"`
 		Folder        string    `json:"folder"`
+		Kind          string    `json:"kind"`
+		NoTouch       bool      `json:"noTouch"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -774,8 +787,20 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	includeShared := payload.IncludeShared == nil || *payload.IncludeShared
 	owners := scope.readOwners(includeShared)
 
-	params := dbx.Params{"limit": limit}
+	// both legs of the hybrid search fetch more candidates than the result size,
+	// the fusion keeps the best ones
+	hybrid := strings.ToLower(strings.TrimSpace(payload.Mode)) != "semantic" && strings.ToLower(strings.TrimSpace(payload.Mode)) != "keyword"
+	candidates := limit
+	if hybrid {
+		candidates = min(limit*3, 100)
+	}
+
+	params := dbx.Params{"limit": candidates}
 	filters := []string{mcpOwnerParams(owners, params)}
+	if kind := strings.ToLower(strings.TrimSpace(payload.Kind)); kind != "" {
+		params["kind"] = kind
+		filters = append(filters, "[[metadata]]->>'kind' = {:kind}")
+	}
 	if ns := strings.TrimSpace(payload.Namespace); ns != "" {
 		params["namespace"] = ns
 		filters = append(filters, "[[namespace]] = {:namespace}")
@@ -836,7 +861,8 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	}
 
 	// keyword search (also used to complete semantic results for memories without embeddings)
-	if usedMode == "keyword" || (len(rows) < limit && payload.Query != "") {
+	fuse := usedMode == "semantic" && hybrid && payload.Query != ""
+	if usedMode == "keyword" || fuse || (len(rows) < limit && payload.Query != "") {
 		if payload.Query == "" {
 			return nil, mcpToolErr("query is required for keyword search.")
 		}
@@ -846,7 +872,7 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 			`(to_tsvector('simple', [[title]] || ' ' || [[content]]) @@ plainto_tsquery('simple', {:q})
 				OR [[content]] ILIKE {:like} OR [[title]] ILIKE {:like})`,
 		}, filters...)
-		if usedMode == "semantic" {
+		if usedMode == "semantic" && !fuse {
 			// complete with the memories not covered by the semantic search
 			// (no embedding or embedded with another model)
 			keywordFilters = append(keywordFilters, "NOT ("+semanticCond+")")
@@ -865,11 +891,20 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, r := range keywordRows {
-			if len(rows) >= limit {
-				break
+		switch {
+		case fuse:
+			// both legs ranked the candidates: fuse the two rankings
+			rows = mcpFuseRankings(rows, keywordRows, limit)
+			usedMode = "hybrid"
+		case usedMode == "keyword" && hybrid:
+			rows = mcpFuseRankings(nil, keywordRows, limit)
+		default:
+			for _, r := range keywordRows {
+				if len(rows) >= limit {
+					break
+				}
+				rows = append(rows, r)
 			}
-			rows = append(rows, r)
 		}
 	}
 
@@ -881,7 +916,9 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		items[i] = item
 		ids[i] = r.Id
 	}
-	mcpTouchMemories(e.App, scope.writeOwner, ids)
+	if !payload.NoTouch {
+		mcpTouchMemories(e.App, scope.writeOwner, ids)
+	}
 	mcpAnnotateAuthors(e.App, items)
 
 	result := map[string]any{

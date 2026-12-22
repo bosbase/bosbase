@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"dbx"
 	"github.com/bosbase/bosbase-enterprise/core"
@@ -70,10 +71,13 @@ func init() {
 			"anyOf": []any{
 				map[string]any{"type": "string"},
 				obj(map[string]any{
-					"title":   str("Short title."),
-					"content": str("The fact."),
-					"tags":    strArr("Tags."),
-					"pinned":  boolean("Pin it as a core memory (stable user preferences/identity, key project facts)."),
+					"title":     str("Short title."),
+					"content":   str("The fact."),
+					"tags":      strArr("Tags."),
+					"pinned":    boolean("Pin it as a core memory (stable user preferences/identity, key project facts)."),
+					"kind":      map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "persona = stable attribute or preference of the user, episodic = event/decision/plan, instruction = long-term rule for the AI, fact = anything else."},
+					"priority":  integer("Importance 0-100 (80+ core), -1 for a strict global rule."),
+					"eventTime": str("ISO 8601 time of the event (episodic)."),
 				}, "content"),
 			},
 		},
@@ -125,8 +129,23 @@ func init() {
 				"maxFacts":     integer("Max facts to extract (default 20, max 50)."),
 				"instructions": str("Extra extraction instructions (eg. what to focus on)."),
 				"tags":         strArr("Tags added to all the saved memories."),
+				"resolve":      boolean("Let the LLM compare each fact with the similar existing memories and store, update, merge or skip it (default true). false only uses the similarity threshold."),
+				"persona":      boolean("Refresh the user persona when enough persona/instruction memories changed (default true, see memory_persona)."),
 			}, "text"),
 			Handler: mcpMemoryExtract,
+		},
+		{
+			Name: "memory_persona",
+			Description: "The persona of the user: a profile document (identity, preferences, skills, standing instructions) which the server maintains from the persona, instruction and important memories " +
+				"and gives you at the start of every session. get = read it and see how many memories changed since; refresh = update it now with an LLM (it is rewritten only when the new memories " +
+				"conflict with it, change the scope of one of its rules or add something new); clear = delete it.",
+			InputSchema: obj(map[string]any{
+				"action":  map[string]any{"type": "string", "enum": []string{"get", "refresh", "clear"}, "description": "Defaults to get."},
+				"force":   boolean("refresh: rebuild from all the important memories, not only the changed ones."),
+				"channel": str("LLM channel id or name (default channel when empty)."),
+				"model":   str("Model (the channel default model when empty)."),
+			}),
+			Handler: mcpMemoryPersona,
 		},
 	}
 }
@@ -213,6 +232,17 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		return nil, err
 	}
 
+	// persona of the user and the strict standing instructions
+	personaRow := mcpLoadPersona(e.App, owner)
+	instrParams := params()
+	instrParams["ctxPrio"] = mcpPriorityRegexp
+	instructionRows, err := mcpLoadContextRows(e.App, owner,
+		fmt.Sprintf("[[metadata]]->>'kind' = 'instruction' AND [[metadata]]->>'priority' ~ {:ctxPrio} AND (([[metadata]]->>'priority')::int >= %d OR ([[metadata]]->>'priority')::int = -1) AND NOT [[pinned]]", mcpInstructionMinPrio),
+		instrParams, "([[metadata]]->>'priority')::int ASC, [[updated]] DESC", 10)
+	if err != nil {
+		return nil, err
+	}
+
 	// latest session summaries
 	sessionParams := params()
 	sessionRows, err := mcpLoadContextRows(e.App, owner, nsFilter+" AND "+tagParam(sessionParams, "ctxSession", mcpSessionTag), sessionParams, "[[created]] DESC", mcpContextSessionsLimit)
@@ -239,10 +269,13 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		return nil, err
 	}
 
-	for _, rows := range [][]*mcpMemoryRow{pinnedRows, summaryRows, sessionRows, todoRows} {
+	for _, rows := range [][]*mcpMemoryRow{pinnedRows, summaryRows, sessionRows, todoRows, instructionRows} {
 		for _, r := range rows {
 			seen[r.Id] = true
 		}
+	}
+	if personaRow != nil {
+		seen[personaRow.Id] = true
 	}
 
 	// relevant memories (semantic + keyword search)
@@ -332,7 +365,7 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 	recentRows := []*mcpMemoryRow{}
 	if !opts.SkipRecent {
 		recentParams := params()
-		rows, err := mcpLoadContextRows(e.App, owner, nsFilter+" AND NOT "+tagParam(recentParams, "ctxRecentSession", mcpSessionTag)+" AND NOT "+tagParam(recentParams, "ctxRecentSummary", mcpProjectSummaryTag), recentParams, "[[updated]] DESC", mcpContextRecentLimit+len(seen))
+		rows, err := mcpLoadContextRows(e.App, owner, nsFilter+" AND NOT "+tagParam(recentParams, "ctxRecentSession", mcpSessionTag)+" AND NOT "+tagParam(recentParams, "ctxRecentSummary", mcpProjectSummaryTag)+" AND NOT "+tagParam(recentParams, "ctxRecentPersona", mcpPersonaTag), recentParams, "[[updated]] DESC", mcpContextRecentLimit+len(seen))
 		if err != nil {
 			return nil, err
 		}
@@ -360,6 +393,16 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		return items
 	}
 
+	if personaRow != nil {
+		b.section("About the user (persona)")
+		b.line(strings.ReplaceAll(mcpTruncate(personaRow.Content, 2500), "\n", "\n  "))
+	}
+	if len(instructionRows) > 0 {
+		b.section("Standing instructions of the user")
+		for _, r := range instructionRows {
+			b.line(mcpBriefingLine(r.Title, r.Content, r.Namespace, mcpContextItemMaxChars))
+		}
+	}
 	if len(pinnedRows) > 0 {
 		b.section("Core memories (pinned)")
 		for _, r := range pinnedRows {
@@ -463,6 +506,7 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		"briefing":         b.String(),
 		"truncated":        b.truncated,
 		"pinned":           toItems(pinnedRows, mcpContextItemMaxChars),
+		"instructions":     toItems(instructionRows, mcpContextItemMaxChars),
 		"projectSummaries": toItems(summaryRows, 3000),
 		"conversations":    conversations,
 		"associated":       mcpAssocItems(associated, assocTitles),
@@ -471,6 +515,9 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		"relevant":         relevant,
 		"recent":           toItems(recentRows, mcpContextItemMaxChars),
 		"activity":         activityItems,
+	}
+	if personaRow != nil {
+		result["persona"] = personaRow.Content
 	}
 	if searchMode != "" {
 		result["searchMode"] = searchMode
@@ -650,6 +697,11 @@ type mcpFactInput struct {
 	Tags     []string       `json:"tags"`
 	Pinned   *bool          `json:"pinned"`
 	Metadata map[string]any `json:"metadata"`
+	// Kind (persona, episodic, instruction, fact), Priority (0-100, -1 = strict rule) and
+	// EventTime (ISO 8601) are stored in the metadata.
+	Kind      string `json:"kind"`
+	Priority  *int   `json:"priority"`
+	EventTime string `json:"eventTime"`
 }
 
 func (f *mcpFactInput) UnmarshalJSON(b []byte) error {
@@ -672,8 +724,9 @@ func mcpNormalizeFactText(s string) string {
 // It also returns the computed embedding so that it can be reused when saving.
 func mcpFindDuplicate(e *core.RequestEvent, scope *mcpScope, namespace, text string, threshold float64) (*mcpMemoryRow, float64, []float64, string, error) {
 	sessionTag, _ := json.Marshal([]string{mcpSessionTag})
-	base := "[[owner]] = {:owner} AND [[namespace]] = {:namespace} AND [[path]] = '' AND NOT [[tags]] @> {:sessionTag}::jsonb"
-	params := dbx.Params{"owner": scope.writeOwner, "namespace": namespace, "sessionTag": string(sessionTag), "text": mcpNormalizeFactText(text)}
+	personaTag, _ := json.Marshal([]string{mcpPersonaTag})
+	base := "[[owner]] = {:owner} AND [[namespace]] = {:namespace} AND [[path]] = '' AND NOT [[tags]] @> {:sessionTag}::jsonb AND NOT [[tags]] @> {:personaTag}::jsonb"
+	params := dbx.Params{"owner": scope.writeOwner, "namespace": namespace, "sessionTag": string(sessionTag), "personaTag": string(personaTag), "text": mcpNormalizeFactText(text)}
 
 	// exact match
 	rows := []*mcpMemoryRow{}
@@ -729,13 +782,18 @@ func mcpRememberFact(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 		title = mcpParseMarkdown(content).Title
 	}
 	tags := normalizeTags(fact.Tags)
+	factMeta, err := mcpApplyFactMeta(fact.Metadata, fact.Kind, fact.Priority, fact.EventTime)
+	if err != nil {
+		return nil, err
+	}
+	hasMeta := fact.Kind != "" || fact.Priority != nil || strings.TrimSpace(fact.EventTime) != ""
+	fact.Metadata = factMeta
 
 	var dup *mcpMemoryRow
 	var score float64
 	var vector []float64
 	var model string
 	if threshold > 0 {
-		var err error
 		dup, score, vector, model, err = mcpFindDuplicate(e, scope, namespace, strings.TrimSpace(title+"\n"+content), threshold)
 		if err != nil {
 			return nil, err
@@ -755,12 +813,31 @@ func mcpRememberFact(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 		sameContent := mcpNormalizeFactText(dup.Content) == mcpNormalizeFactText(content)
 		sameTags := len(mergedTags) == len(dup.tags())
 		samePinned := fact.Pinned == nil || *fact.Pinned == dup.Pinned
-		if sameContent && sameTags && samePinned {
+		var dupMeta map[string]any
+		metaChanged := false
+		if hasMeta {
+			// a repeated fact never lowers the importance of the memory (-1, a strict rule, is the highest)
+			priority := fact.Priority
+			if priority != nil && dup.metadata()["priority"] != nil {
+				old := dup.priority()
+				if old == -1 || (*priority != -1 && old > *priority) {
+					priority = &old
+				}
+			}
+			dupMeta, _ = mcpApplyFactMeta(dup.metadata(), fact.Kind, priority, fact.EventTime)
+			before, _ := json.Marshal(dup.metadata())
+			after, _ := json.Marshal(dupMeta)
+			metaChanged = string(before) != string(after)
+		}
+		if sameContent && sameTags && samePinned && !metaChanged {
 			mcpTouchMemories(e.App, scope.writeOwner, []string{dup.Id})
 			return map[string]any{"id": dup.Id, "title": dup.Title, "action": "unchanged", "similarity": score, "author": dup.Author}, nil
 		}
 
 		in := &mcpSaveInput{Tags: &mergedTags, Pinned: fact.Pinned}
+		if metaChanged {
+			in.Metadata = &dupMeta
+		}
 		if !sameContent {
 			in.Content = &content
 			if fact.Title != "" {
@@ -828,6 +905,12 @@ type mcpSessionInput struct {
 	SessionMemoryId string `json:"-"`
 	// SessionMetadata is stored in the session memory metadata.
 	SessionMetadata map[string]any `json:"-"`
+
+	// Resolve lets an LLM compare every fact with the similar existing memories
+	// (store, update, merge or skip) instead of the similarity threshold alone.
+	Resolve        bool   `json:"-"`
+	ResolveChannel string `json:"-"`
+	ResolveModel   string `json:"-"`
 }
 
 func mcpRememberSession(e *core.RequestEvent, scope *mcpScope, in *mcpSessionInput) (map[string]any, error) {
@@ -870,14 +953,29 @@ func mcpRememberSession(e *core.RequestEvent, scope *mcpScope, in *mcpSessionInp
 	}
 
 	results := []map[string]any{}
-	counts := map[string]int{"created": 0, "updated": 0, "unchanged": 0}
+	counts := map[string]int{"created": 0, "updated": 0, "unchanged": 0, "merged": 0}
 	factIds := []string{}
-	for _, f := range facts {
-		r, err := mcpRememberFact(e, scope, namespace, f, threshold)
+	resolveWarning := ""
+	if in.Resolve && threshold > 0 && len(facts) > 0 {
+		resolved, err := mcpResolveFacts(e, scope, namespace, facts, in.ResolveChannel, in.ResolveModel)
 		if err != nil {
-			return nil, err
+			// the conflict resolution is an improvement: fall back to the similarity threshold
+			resolveWarning = "Conflict resolution failed, used the similarity threshold: " + err.Error()
+		} else {
+			results = resolved
 		}
-		results = append(results, r)
+	}
+	if results == nil || len(results) == 0 {
+		results = []map[string]any{}
+		for _, f := range facts {
+			r, err := mcpRememberFact(e, scope, namespace, f, threshold)
+			if err != nil {
+				return nil, err
+			}
+			results = append(results, r)
+		}
+	}
+	for _, r := range results {
 		if action, _ := r["action"].(string); action != "" {
 			counts[action]++
 		}
@@ -892,6 +990,12 @@ func mcpRememberSession(e *core.RequestEvent, scope *mcpScope, in *mcpSessionInp
 		"created":   counts["created"],
 		"updated":   counts["updated"],
 		"unchanged": counts["unchanged"],
+	}
+	if counts["merged"] > 0 {
+		result["merged"] = counts["merged"]
+	}
+	if resolveWarning != "" {
+		result["warning"] = resolveWarning
 	}
 
 	if summary != "" {
@@ -988,11 +1092,15 @@ func mcpMemoryRemember(e *core.RequestEvent, args json.RawMessage) (any, error) 
 const mcpExtractSystemPrompt = `You maintain the long-term memory of an AI assistant. From the conversation or text provided, extract what is worth remembering in future conversations.
 
 Return ONLY a JSON object (no markdown fences, no comments) with this shape:
-{"title": "short session title", "summary": "2-5 sentences: goal, what was done, outcome, open questions", "facts": [{"title": "short title", "content": "one atomic self-contained fact", "tags": ["tag"], "pinned": false}], "decisions": ["decision taken"], "todos": ["open follow-up"]}
+{"title": "short session title", "summary": "2-5 sentences: goal, what was done, outcome, open questions", "facts": [{"title": "short title", "content": "one atomic self-contained fact", "kind": "persona|episodic|instruction|fact", "priority": 70, "eventTime": "ISO 8601 or empty", "tags": ["tag"], "pinned": false}], "decisions": ["decision taken"], "todos": ["open follow-up"]}
 
 Rules:
 - Facts must be durable and useful later: user preferences and identity, people, projects, conventions, architecture, environments, problems and their solutions. Skip greetings, chit-chat and transient details.
 - Each fact is atomic and understandable on its own (use names instead of pronouns; refer to the user as "The user").
+- "kind": "persona" = stable attribute, preference, skill or habit of the user ("The user (Maya) is a senior product manager in Berlin"); "episodic" = something that happened or was decided or planned, never a pure feeling; "instruction" = a long-term rule the user gives the AI ("from now on answer in Chinese"); "fact" = any other durable fact (project, environment, convention).
+- "priority" (0-100): 80-100 core traits, health or dietary constraints, important events and plans; 50-79 ordinary preferences and activities; below 50 means trivial, do not output it. Strict global rules of the user have priority -1, important rules 90-100.
+- Merge strongly related messages into one complete fact instead of several fragments. Prefer fewer, better facts: skip one-off requests ("this time", "for this order"), small talk and what the assistant itself did.
+- For episodic facts give the absolute date in "eventTime" (resolve "yesterday", "next Friday" from the current time given below); leave it empty when unknown.
 - Set "pinned": true only for stable core facts about the user (name, role, language, strong preferences) or essential project facts.
 - NEVER include secrets: passwords, API keys, tokens, private keys, credentials.
 - Use the language of the conversation.
@@ -1013,6 +1121,8 @@ func mcpMemoryExtract(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		MaxFacts     int      `json:"maxFacts"`
 		Instructions string   `json:"instructions"`
 		Tags         []string `json:"tags"`
+		Resolve      *bool    `json:"resolve"`
+		Persona      *bool    `json:"persona"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -1028,6 +1138,8 @@ func mcpMemoryExtract(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	}
 	extracted.Namespace = payload.Namespace
 	extracted.Tags = payload.Tags
+	extracted.Resolve = payload.Resolve == nil || *payload.Resolve
+	extracted.ResolveChannel, extracted.ResolveModel = payload.Channel, payload.Model
 
 	if payload.Save != nil && !*payload.Save {
 		return map[string]any{
@@ -1050,6 +1162,11 @@ func mcpMemoryExtract(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	saved["summary"] = extracted.Summary
 	saved["model"] = res["model"]
 	saved["channel"] = res["channel"]
+	if payload.Persona == nil || *payload.Persona {
+		if persona := mcpMaybeRefreshPersona(e, scope, payload.Channel, payload.Model); persona != nil {
+			saved["persona"] = persona
+		}
+	}
 	return saved, nil
 }
 
@@ -1062,7 +1179,7 @@ func mcpRunExtraction(e *core.RequestEvent, text, channel, model string, maxFact
 	}
 	maxFacts = clampInt(maxFacts, mcpExtractDefaultFacts, 50)
 
-	system := mcpExtractSystemPrompt + fmt.Sprintf("\n- Extract at most %d facts.", maxFacts) + mcpLanguageHint(text)
+	system := mcpExtractSystemPrompt + fmt.Sprintf("\n- Extract at most %d facts.\n- Current time: %s.", maxFacts, time.Now().UTC().Format(time.RFC3339)) + mcpLanguageHint(text)
 	if strings.TrimSpace(instructions) != "" {
 		system += "\n- " + strings.TrimSpace(instructions)
 	}
@@ -1072,6 +1189,18 @@ func mcpRunExtraction(e *core.RequestEvent, text, channel, model string, maxFact
 	if err != nil {
 		return nil, nil, err
 	}
+	// drop the trivial facts the model returned anyway
+	kept := extracted.Facts[:0]
+	for _, f := range extracted.Facts {
+		if f.Priority != nil && *f.Priority >= 0 && *f.Priority < mcpPriorityDrop {
+			continue
+		}
+		if _, err := mcpNormalizeKind(f.Kind); err != nil {
+			f.Kind = ""
+		}
+		kept = append(kept, f)
+	}
+	extracted.Facts = kept
 	if len(extracted.Facts) > maxFacts {
 		extracted.Facts = extracted.Facts[:maxFacts]
 	}
