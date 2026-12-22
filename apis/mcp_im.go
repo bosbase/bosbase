@@ -155,6 +155,34 @@ func init() {
 			Handler:     mcpImCall,
 		},
 		{
+			Name: "im_channel",
+			Description: "Publish / subscribe channels on top of the chat (like the channels of Telegram or the topics of ntfy): a user or an agent publishes to a channel and every subscriber receives the posts, in realtime and from the history after a disconnection. " +
+				"Subscribers read the posts with im_messages (conversation = the channel id), im_unread and the websocket, mute with im_conversations. Channel id or slug go in id. " +
+				"Actions: create (name, slug optional, description, public default true: a private channel is joined with its invite code), discover (q, owner: a user id or e-mail, sort popular, limit, offset: the public channels), get (id), subscribe (id, code for a private channel), unsubscribe (id), " +
+				"publish (id, body, metadata like attachments, clientId: only the owner and the admins), subscribers (id: the publishers see who subscribed), update (id, name, description, slug, public), invite (id: new invite code), revoke_invite (id), delete (id: owner only), " +
+				"list (the channels you subscribe to), feed (your own feed: a public channel that other users follow to get what you post there), follow / unfollow (user: id or e-mail: subscribe to the feed of a user).",
+			InputSchema: obj(map[string]any{
+				"action":      actions("create", "discover", "get", "subscribe", "unsubscribe", "publish", "subscribers", "update", "invite", "revoke_invite", "delete", "list", "feed", "follow", "unfollow"),
+				"id":          str("Channel id or slug."),
+				"name":        str("create / update: the title."),
+				"slug":        str("create / update: unique readable name (3 to 64 characters: a-z, 0-9, dot, dash, underscore)."),
+				"description": str("create / update."),
+				"public":      boolean("create / update: public channels can be found and joined by anybody."),
+				"code":        str("subscribe: invite code of a private channel."),
+				"q":           str("discover: words of the name, slug or description."),
+				"owner":       str("discover: only the channels of this user (id or e-mail)."),
+				"sort":        actions("recent", "popular"),
+				"body":        str("publish: the text of the post."),
+				"metadata":    map[string]any{"type": "object", "description": "publish: attachments / sticker / links, like im_messages send."},
+				"clientId":    str("publish: your own unique id, makes a retry safe."),
+				"user":        str("follow / unfollow: the user (id or e-mail)."),
+				"limit":       integer("discover / subscribers / list."),
+				"offset":      integer("discover / subscribers / list."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImChannel,
+		},
+		{
 			Name: "im_announce",
 			Description: "Server wide announcements (like the notices of a game server). Actions: list (the active announcements, newest first, with read: whether you acknowledged them), " +
 				"read (id: acknowledge an announcement), publish (title, body, level info|warning|critical, expiresIn seconds; superusers only: it is pushed in realtime to every connected user and handed to the others when they connect), " +
@@ -192,7 +220,7 @@ func mcpImConversations(e *core.RequestEvent, args json.RawMessage) (any, error)
 	}
 	switch action {
 	case "list":
-		return mcpDispatchJSON(e, http.MethodGet, "/api/im/conversations", mcpQueryFromBody(body, "archived", "limit", "offset"), nil)
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/conversations", mcpQueryFromBody(body, "kind", "archived", "limit", "offset"), nil)
 	case "open":
 		peer, _ := body["peer"].(string)
 		if peer == "" {
@@ -243,6 +271,72 @@ func mcpImConversations(e *core.RequestEvent, args json.RawMessage) (any, error)
 		return map[string]any{"deleted": true, "id": id}, nil
 	default:
 		return nil, mcpToolErr("action must be one of list, open, get, mute, unmute, archive, unarchive, create_group, update_group, members, add_members, remove_member, set_role, leave, delete_group.")
+	}
+}
+
+func mcpImChannel(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "create":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/channels", nil, mcpPick(body, "name", "slug", "description", "public"))
+	case "discover":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/channels", mcpQueryFromBody(body, "q", "owner", "sort", "limit", "offset"), nil)
+	case "list":
+		q := mcpQueryFromBody(body, "limit", "offset")
+		q["kind"] = "channel"
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/conversations", q, nil)
+	case "feed":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/feed", nil, nil)
+	case "follow", "unfollow":
+		user, _ := body["user"].(string)
+		if user == "" {
+			return nil, mcpToolErr("user is required for action " + action + ".")
+		}
+		if action == "follow" {
+			return mcpDispatchJSON(e, http.MethodPost, "/api/im/users/"+url.PathEscape(user)+"/follow", nil, map[string]any{})
+		}
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, "/api/im/users/"+url.PathEscape(user)+"/follow", nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"unfollowed": true, "user": user}, nil
+	}
+	if err := mcpRequireId(id, action); err != nil {
+		return nil, err
+	}
+	path := "/api/im/channels/" + url.PathEscape(id)
+	switch action {
+	case "get":
+		return mcpDispatchJSON(e, http.MethodGet, path, nil, nil)
+	case "subscribe":
+		return mcpDispatchJSON(e, http.MethodPost, path+"/subscribe", nil, mcpPick(body, "code"))
+	case "unsubscribe":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path+"/subscribe", nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"unsubscribed": true, "id": id}, nil
+	case "publish":
+		return mcpDispatchJSON(e, http.MethodPost, path+"/publish", nil, mcpPick(body, "body", "metadata", "clientId"))
+	case "subscribers":
+		return mcpDispatchJSON(e, http.MethodGet, path+"/subscribers", mcpQueryFromBody(body, "limit", "offset"), nil)
+	case "update":
+		return mcpDispatchJSON(e, http.MethodPatch, path, nil, mcpPick(body, "name", "description", "slug", "public"))
+	case "invite":
+		return mcpDispatchJSON(e, http.MethodPost, path+"/invite", nil, map[string]any{})
+	case "revoke_invite":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path+"/invite", nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"revoked": true, "id": id}, nil
+	case "delete":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"deleted": true, "id": id}, nil
+	default:
+		return nil, mcpToolErr("action must be one of create, discover, list, get, subscribe, unsubscribe, publish, subscribers, update, invite, revoke_invite, delete, feed, follow, unfollow.")
 	}
 }
 

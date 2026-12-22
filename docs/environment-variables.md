@@ -127,6 +127,9 @@ Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
 | `IM_SEND_PER_MINUTE` | `60` | Messages a user can send per minute. |
 | `IM_CONVERSATION_PER_SECOND` | `100` | Messages a conversation takes per second. |
 | `IM_REACT_PER_MINUTE` | `120` | Reactions a user can send per minute. |
+| `IM_CHANNELS_PER_USER` | `20` | Channels a user can own (publish / subscribe topics). |
+| `IM_CHANNEL_MAX_SUBSCRIBERS` | `10000` | Subscribers of a channel. |
+| `IM_SUBSCRIPTIONS_PER_USER` | `1000` | Channels a user can subscribe to. |
 | `IM_EDIT_PER_MINUTE` | `30` | Message edits a user can make per minute. |
 | `IM_E2EE_BUNDLES_PER_HOUR` | `200` | Key bundles a user can fetch per hour (end to end encrypted chats). |
 | `IM_E2EE_BUNDLES_PER_TARGET_PER_HOUR` | `20` | Key bundles a user can fetch per hour for one target user (protects the one-time prekeys). |

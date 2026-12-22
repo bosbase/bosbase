@@ -55,6 +55,9 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	imEnvInt("IM_CONVERSATION_PER_SECOND", &imsvc.ConversationPerSecond)
 	imEnvInt("IM_REACT_PER_MINUTE", &imsvc.ReactPerMinute)
 	imEnvInt("IM_EDIT_PER_MINUTE", &imsvc.EditPerMinute)
+	imEnvInt("IM_CHANNELS_PER_USER", &imsvc.ChannelsPerUser)
+	imEnvInt("IM_CHANNEL_MAX_SUBSCRIBERS", &imsvc.MaxSubscribers)
+	imEnvInt("IM_SUBSCRIPTIONS_PER_USER", &imsvc.SubscriptionsPerUser)
 	imEnvInt("IM_E2EE_BUNDLES_PER_HOUR", &imsvc.BundlesPerHour)
 	imEnvInt("IM_E2EE_BUNDLES_PER_TARGET_PER_HOUR", &imsvc.BundlesPerTargetPerHour)
 
@@ -108,6 +111,22 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.POST("/conversations/{id}/messages", imMessageSend)
 	sub.POST("/conversations/{id}/read", imMarkRead)
 	sub.POST("/conversations/{id}/typing", imTyping)
+
+	// channels: publish / subscribe topics and user feeds
+	sub.GET("/channels", imChannelDiscover)
+	sub.POST("/channels", imChannelCreate)
+	sub.GET("/channels/{ref}", imChannelView)
+	sub.PATCH("/channels/{ref}", imChannelUpdate)
+	sub.DELETE("/channels/{ref}", imChannelDelete)
+	sub.POST("/channels/{ref}/subscribe", imChannelSubscribe)
+	sub.DELETE("/channels/{ref}/subscribe", imChannelUnsubscribe)
+	sub.POST("/channels/{ref}/publish", imChannelPublish)
+	sub.GET("/channels/{ref}/subscribers", imChannelSubscribers)
+	sub.POST("/channels/{ref}/invite", imChannelInvite)
+	sub.DELETE("/channels/{ref}/invite", imChannelInviteRevoke)
+	sub.GET("/feed", imFeed)
+	sub.POST("/users/{user}/follow", imFollow)
+	sub.DELETE("/users/{user}/follow", imUnfollow)
 
 	sub.POST("/send", imMessageSend)
 	sub.GET("/unread", imUnread)
@@ -180,6 +199,7 @@ func imQueryInt(e *core.RequestEvent, key string) int64 {
 
 func imConversationList(e *core.RequestEvent) error {
 	items, err := imsvc.For(e.App).Conversations(e.Auth.Id, imsvc.ListOptions{
+		Kind:     e.Request.URL.Query().Get("kind"),
 		Archived: e.Request.URL.Query().Get("archived") == "true",
 		Limit:    int(imQueryInt(e, "limit")),
 		Offset:   int(imQueryInt(e, "offset")),

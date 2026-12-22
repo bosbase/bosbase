@@ -227,6 +227,9 @@ func (s *Service) AddMembers(user, conversation string, users []string) (*Conver
 	if !isAdmin(a.Me.Role) {
 		return nil, newErr(ErrForbidden, "Only the admins can add members.")
 	}
+	if a.Conv.Channel {
+		return nil, newErr(ErrBadRequest, "Users subscribe to a channel themselves: share its slug, or its invite code for a private channel.")
+	}
 	existing := map[string]bool{}
 	for _, m := range a.Members {
 		existing[m] = true
@@ -309,6 +312,9 @@ func (s *Service) dropMember(a *access, actor, target, event string) error {
 			Bind(dbx.Params{"c": a.Conv.Id, "u": target}).Execute(); err != nil {
 			return err
 		}
+		if a.Conv.Channel {
+			return nil // a subscriber that leaves is not an event of the channel
+		}
 		var err error
 		sysId, _, err = addSystem(tx, a.Conv.Id, actor, event, []string{target}, nil)
 		return err
@@ -317,8 +323,17 @@ func (s *Service) dropMember(a *access, actor, target, event string) error {
 		return err
 	}
 	remaining := a.Others(target)
-	s.publishSystem(remaining, sysId)
+	if sysId != "" {
+		s.publishSystem(remaining, sysId)
+	}
 	// the removed user is told too (they no longer receive the messages of the group)
+	if a.Conv.Channel {
+		// only the publishers and the subscriber are told, not the other thousands of subscribers
+		audience := append(s.publisherIds(a.Conv.Id), target)
+		s.invalidateChannel(a.Conv.Id, len(a.Members))
+		s.Hub.Publish(audience, Event{"type": "conversation", "action": event, "conversation": a.Conv.Id, "actor": actor, "users": []string{target}})
+		return nil
+	}
 	s.groupEvent(a.Members, a.Conv.Id, event, actor, []string{target})
 	return nil
 }
@@ -356,6 +371,12 @@ func (s *Service) Leave(user, conversation string) error {
 	a, err := s.requireGroup(user, conversation)
 	if err != nil {
 		return err
+	}
+	if a.Conv.Channel {
+		if a.Me.Role == RoleOwner {
+			return newErr(ErrBadRequest, "The owner can't unsubscribe from the own channel: delete it instead.")
+		}
+		return s.dropMember(a, user, user, "unsubscribed")
 	}
 	others := a.Others(user)
 	if len(others) == 0 {

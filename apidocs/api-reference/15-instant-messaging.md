@@ -174,6 +174,31 @@ Unblocks a user.
 between users who blocked each other. A user stays "online" for 8 seconds after the last connection closed, so a
 flaky network doesn't make the presence flap.
 
+## Channels (publish / subscribe)
+
+A channel is a conversation where only the owner and the admins post and everybody else subscribes. The history,
+unread counters, `sync`, media, reactions and websocket events are those of the conversations; a channel has
+`kind: "channel"`, `channel: true`, `slug`, `public`, and for the publishers `inviteCode`. `{ref}` is the id or the slug.
+Full guide: `docs/im-channels.md`.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `POST /api/im/channels` `{name, slug?, description?, public?}` | user | `public` defaults to true. `409` slug taken, `400` invalid slug or more than `IM_CHANNELS_PER_USER` channels. |
+| `GET /api/im/channels?q=&owner=&sort=popular&limit=&offset=` | user | The public channels: `{items:[{id, slug, name, description, owner, ownerName, subscribers, subscribed, lastAt, lastPost}]}`. |
+| `GET /api/im/channels/{ref}` | user | A public channel, or a private one you belong to (otherwise `404`). |
+| `PATCH /api/im/channels/{ref}` `{name?, description?, slug?, public?}` | publisher (slug, public: owner) | Returns the conversation. |
+| `DELETE /api/im/channels/{ref}` | owner | `204`. The subscribers get `{"type":"conversation","action":"deleted"}`. |
+| `POST /api/im/channels/{ref}/subscribe` `{code?}` | user | Idempotent, returns the conversation. A private channel needs `code` (otherwise `404`). |
+| `DELETE /api/im/channels/{ref}/subscribe` | subscriber | `204`. The owner can't unsubscribe (`400`). |
+| `POST /api/im/channels/{ref}/publish` `{body, metadata?, replyTo?, clientId?}` | publisher | Returns the message. `403` for a subscriber. A retry with the same `clientId` returns the same post. |
+| `GET /api/im/channels/{ref}/subscribers?limit=&offset=` | publisher | `{items:[{user, name, role, online, joined}], total}`. |
+| `POST /api/im/channels/{ref}/invite` | publisher | `{code}`: a new invite code, the old one stops working. |
+| `DELETE /api/im/channels/{ref}/invite` | publisher | `204`: nobody can join the private channel until a new code is made. |
+| `GET /api/im/feed` | user | Your feed: a public channel made on first use (`feed` = your user id). |
+| `POST /api/im/users/{user}/follow` | user | Subscribes to the feed of a user (id or e-mail), returns the conversation. |
+| `DELETE /api/im/users/{user}/follow` | user | `204`. |
+| `GET /api/im/conversations?kind=channel` | user | Your channels. `kind=chat` returns the chats without the channels. |
+
 ## End to end encrypted chats
 
 The server is a blind key directory and a ciphertext relay: it stores **public** keys and relays ciphertext, it never

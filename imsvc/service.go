@@ -31,6 +31,8 @@ const (
 	// KindDirect is a conversation between two users, KindGroup a room with many members (like an XMPP MUC).
 	KindDirect = "direct"
 	KindGroup  = "group"
+	// KindChannel is how a channel is shown to the clients (stored as a group with the channel flag).
+	KindChannel = "channel"
 
 	// Kinds of messages: users write texts, the server writes system messages (member added, group renamed...).
 	MessageText   = "text"
@@ -266,6 +268,14 @@ type Conversation struct {
 	Archived     bool     `json:"archived"`
 	Blocked      bool     `json:"blocked"`
 	Created      string   `json:"created"`
+	// Channel conversations (kind "channel"): only the publishers (owner, admins) post, the members are subscribers.
+	Channel bool   `json:"channel"`
+	Slug    string `json:"slug,omitempty"`
+	Public  bool   `json:"public"`
+	// Feed is the user whose personal feed this channel is.
+	Feed string `json:"feed,omitempty"`
+	// InviteCode is shown to the publishers of a channel only.
+	InviteCode string `json:"inviteCode,omitempty"`
 }
 
 type msgRow struct {
@@ -415,6 +425,7 @@ type convInfo struct {
 	Encrypted    bool   `db:"encrypted"`
 	CreatedBy    string `db:"createdBy"`
 	LastSeq      int64  `db:"lastSeq"`
+	Channel      bool   `db:"channel"`
 }
 
 // access is a conversation seen by one of its members.
@@ -498,7 +509,8 @@ func (s *Service) marks(conversation string) (delivered, read int64) {
 		Delivered int64 `db:"delivered"`
 		Read      int64 `db:"read"`
 	}
-	_ = s.db().NewQuery(`SELECT COALESCE(MIN([[delivered]]), 0) AS [[delivered]], COALESCE(MIN([[read]]), 0) AS [[read]] FROM {{_im_members}} WHERE [[conversation]] = {:c}`).
+	_ = s.db().NewQuery(`SELECT COALESCE(MIN([[delivered]]), 0) AS [[delivered]], COALESCE(MIN([[read]]), 0) AS [[read]] FROM {{_im_members}} WHERE [[conversation]] = {:c}
+		AND NOT (SELECT [[channel]] FROM {{_im_conversations}} WHERE [[id]] = {:c})`).
 		Bind(dbx.Params{"c": conversation}).One(&r)
 	return r.Delivered, r.Read
 }
@@ -522,8 +534,13 @@ type convRow struct {
 	DeliveredSq int64  `db:"deliveredSeq"`
 	ReadSq      int64  `db:"readSeq"`
 	Unread      int64  `db:"unread"`
+	Channel     bool   `db:"channel"`
+	Slug        string `db:"slug"`
+	Public      bool   `db:"public"`
+	Feed        string `db:"feed"`
 
 	LmId        string `db:"lmId"`
+	LmSeq       int64  `db:"lmSeq"`
 	LmSender    string `db:"lmSender"`
 	LmKind      string `db:"lmKind"`
 	LmBody      string `db:"lmBody"`
@@ -539,17 +556,18 @@ const convSelect = `
 		mm.[[role]], mm.[[muted]], mm.[[archived]], mm.[[read]] AS [[myRead]],
 		COALESCE((SELECT p.[[user]] FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]] AND p.[[user]] <> {:me} AND c.[[kind]] = 'direct' LIMIT 1), '') AS [[peer]],
 		(SELECT COUNT(*) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]) AS [[memberCount]],
-		COALESCE((SELECT MIN(p.[[delivered]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) AS [[deliveredSeq]],
-		COALESCE((SELECT MIN(p.[[read]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) AS [[readSeq]],
+		CASE WHEN c.[[channel]] THEN 0 ELSE COALESCE((SELECT MIN(p.[[delivered]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) END AS [[deliveredSeq]],
+		CASE WHEN c.[[channel]] THEN 0 ELSE COALESCE((SELECT MIN(p.[[read]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) END AS [[readSeq]],
+		c.[[channel]], COALESCE(c.[[slug]], '') AS [[slug]], c.[[public]], COALESCE(c.[[feedOwner]], '') AS [[feed]],
 		(SELECT COUNT(*) FROM {{_im_messages}} x WHERE x.[[conversation]] = c.[[id]] AND x.[[seq]] > mm.[[read]]
 			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL) AS [[unread]],
-		COALESCE(lm.[[id]], '') AS [[lmId]], COALESCE(lm.[[sender]], '') AS [[lmSender]], COALESCE(lm.[[kind]], '') AS [[lmKind]], COALESCE(lm.[[body]], '') AS [[lmBody]],
+		COALESCE(lm.[[id]], '') AS [[lmId]], COALESCE(lm.[[seq]], 0) AS [[lmSeq]], COALESCE(lm.[[sender]], '') AS [[lmSender]], COALESCE(lm.[[kind]], '') AS [[lmKind]], COALESCE(lm.[[body]], '') AS [[lmBody]],
 		COALESCE(lm.[[metadata]]->'attachments'->0->>'type', CASE WHEN lm.[[metadata]] ? 'sticker' THEN 'sticker' END, '') AS [[lmMedia]],
 		` + `COALESCE(to_char(lm.[[retractedAt]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[lmRetracted]],
 		` + `COALESCE(to_char(lm.[[created]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[lmCreated]]
 	FROM {{_im_conversations}} c
 	JOIN {{_im_members}} mm ON mm.[[conversation]] = c.[[id]] AND mm.[[user]] = {:me}
-	LEFT JOIN {{_im_messages}} lm ON lm.[[conversation]] = c.[[id]] AND lm.[[seq]] = c.[[lastSeq]]`
+	LEFT JOIN LATERAL (SELECT * FROM {{_im_messages}} x WHERE x.[[conversation]] = c.[[id]] AND x.[[seq]] > mm.[[since]] ORDER BY x.[[seq]] DESC LIMIT 1) lm ON TRUE`
 
 func previewOf(body string) string {
 	body = strings.TrimSpace(body)
@@ -579,8 +597,11 @@ func (s *Service) conversationFromRow(me string, r *convRow, blocked map[string]
 	} else {
 		c.Title = r.Name
 	}
+	if r.Channel {
+		c.Kind, c.Channel, c.Slug, c.Public, c.Feed = KindChannel, true, r.Slug, r.Public, r.Feed
+	}
 	if r.LmId != "" {
-		p := &Preview{Id: r.LmId, Seq: r.LastSeq, Sender: r.LmSender, Kind: r.LmKind, Retracted: r.LmRetracted != "", Created: r.LmCreated}
+		p := &Preview{Id: r.LmId, Seq: r.LmSeq, Sender: r.LmSender, Kind: r.LmKind, Retracted: r.LmRetracted != "", Created: r.LmCreated}
 		if !p.Retracted && r.LmKind == MessageText && !r.Encrypted {
 			p.Body = previewOf(r.LmBody)
 			p.Media = r.LmMedia
@@ -643,7 +664,14 @@ func (s *Service) Conversation(user, id string) (*Conversation, error) {
 		return nil, newErr(ErrNotFound, "Conversation not found.")
 	}
 	c := s.conversationFromRow(user, &r, s.blockedSet(user))
-	if c.Kind == KindGroup {
+	switch {
+	case c.Channel:
+		// subscribers are not listed to each other: everybody sees the publishers, the publishers can page the rest
+		c.Members = s.Publishers(r.Id)
+		if isAdmin(r.Role) {
+			_ = s.db().NewQuery(`SELECT [[inviteCode]] FROM {{_im_conversations}} WHERE [[id]] = {:c} AND [[inviteCode]] IS NOT NULL`).Bind(dbx.Params{"c": r.Id}).Row(&c.InviteCode)
+		}
+	case c.Kind == KindGroup:
 		c.Members = s.Members(r.Id)
 	}
 	return c, nil
@@ -651,6 +679,8 @@ func (s *Service) Conversation(user, id string) (*Conversation, error) {
 
 // ListOptions of Conversations.
 type ListOptions struct {
+	// Kind limits the list: "channel" for the subscribed channels, "chat" for the chats without the channels.
+	Kind     string
 	Archived bool
 	Limit    int
 	Offset   int
@@ -669,7 +699,14 @@ func (s *Service) Conversations(user string, o ListOptions) ([]*Conversation, er
 		o.Offset = 0
 	}
 	var rows []convRow
-	err := s.db().NewQuery(convSelect + ` WHERE mm.[[archived]] = {:archived} ORDER BY c.[[lastAt]] DESC, c.[[id]] LIMIT {:limit} OFFSET {:offset}`).
+	kind := ""
+	switch o.Kind {
+	case "channel":
+		kind = ` AND c.[[channel]]`
+	case "chat":
+		kind = ` AND NOT c.[[channel]]`
+	}
+	err := s.db().NewQuery(convSelect + ` WHERE mm.[[archived]] = {:archived}` + kind + ` ORDER BY c.[[lastAt]] DESC, c.[[id]] LIMIT {:limit} OFFSET {:offset}`).
 		Bind(dbx.Params{"me": user, "archived": o.Archived, "limit": limit, "offset": o.Offset}).All(&rows)
 	if err != nil {
 		return nil, err
@@ -883,6 +920,9 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	}
 	if err := s.checkDirect(a, user); err != nil {
 		return nil, err
+	}
+	if a.Conv.Channel && !isAdmin(a.Me.Role) {
+		return nil, newErr(ErrForbidden, "Only the publishers of this channel can post.")
 	}
 	if a.Conv.Encrypted {
 		// the server can't read the message, it only refuses what is not a ciphertext envelope
@@ -1265,7 +1305,7 @@ func (s *Service) Typing(user, conversation, state string) error {
 	if err != nil {
 		return err
 	}
-	if s.checkDirect(a, user) != nil {
+	if s.checkDirect(a, user) != nil || a.Conv.Channel {
 		return nil
 	}
 	if err := s.limit(user, "typing", TypingPer10s, 10*time.Second); err != nil {
@@ -1375,6 +1415,16 @@ func (s *Service) Presence(viewer, user string) map[string]any {
 // PurgeUser removes everything that belongs to a deleted user: the direct conversations with all their messages,
 // the membership of the groups (ownership moves to another member) and the blocks.
 func (s *Service) PurgeUser(user string) error {
+	// the channels of the user go with them (their subscribers are told)
+	var owned []string
+	_ = s.db().NewQuery(`SELECT [[id]] FROM {{_im_conversations}} WHERE [[channel]] AND [[createdBy]] = {:u}`).Bind(dbx.Params{"u": user}).Column(&owned)
+	for _, id := range owned {
+		if a, err := s.openFresh(user, id); err == nil {
+			if err := s.deleteGroup(a); err != nil {
+				return err
+			}
+		}
+	}
 	var groups []string
 	_ = s.db().NewQuery(`SELECT m.[[conversation]] FROM {{_im_members}} m JOIN {{_im_conversations}} c ON c.[[id]] = m.[[conversation]]
 		WHERE m.[[user]] = {:u} AND c.[[kind]] = 'group'`).Bind(dbx.Params{"u": user}).Column(&groups)

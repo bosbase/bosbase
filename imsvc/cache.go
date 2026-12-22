@@ -44,7 +44,7 @@ func (s *Service) loadConv(conversation string, fresh bool) (*cachedConv, error)
 		}
 	}
 	c := &cachedConv{at: time.Now()}
-	if err := s.db().NewQuery(`SELECT [[id]], [[kind]], [[name]], [[description]], [[announcement]], [[encrypted]], [[createdBy]], [[lastSeq]] FROM {{_im_conversations}} WHERE [[id]] = {:c}`).
+	if err := s.db().NewQuery(`SELECT [[id]], [[kind]], [[name]], [[description]], [[announcement]], [[encrypted]], [[createdBy]], [[lastSeq]], [[channel]] FROM {{_im_conversations}} WHERE [[id]] = {:c}`).
 		Bind(dbx.Params{"c": conversation}).One(&c.conv); err != nil {
 		return nil, newErr(ErrNotFound, "Conversation not found.")
 	}

@@ -34,8 +34,17 @@ temporary STUN/TURN credentials (`GET /api/im/calls/config`) and records the cal
 peer to peer; bigger groups need LiveKit (`LIVEKIT_*`). In a browser use `examples/im/bosbase-call.js`; an agent that must speak
 needs a WebRTC stack (see `examples/im/calls/`, Pion). Full guide: `docs/im-calls.md`.
 
+## Channels (publish / subscribe)
+
+A channel is a topic: the owner and the admins publish, any number of users subscribe (`kind: "channel"`). Posts arrive
+like chat messages (websocket `message` events, history, `sync`, unread, media). Create with `POST /api/im/channels`,
+find public ones with `GET /api/im/channels?q=`, subscribe with `POST /api/im/channels/{slug}/subscribe` (a private one
+needs `{"code"}`), publish with `POST /api/im/channels/{slug}/publish`. Every user has a feed (`GET /api/im/feed`) and
+`POST /api/im/users/{user}/follow` subscribes to it. MCP: `im_channel`. SDK: `createChannel`, `discoverChannels`,
+`subscribe`, `publish`, `feed`, `follow`. Full guide: `docs/im-channels.md`.
+
 ## MCP tools
 
 `im_conversations` (list, open, get, create_group, members, add_members, remove_member, set_role, leave, mute, archive,
 update_group, delete_group), `im_send`, `im_messages` (list, edit, delete, react, read, typing), `im_inbox`,
-`im_contacts`, `im_call`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
+`im_contacts`, `im_call`, `im_channel`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).

@@ -197,6 +197,7 @@ im.connect();                                            // websocket, reconnect
 await im.send({ peer: "bob@example.com", body: "hello" }).promise;   // retried with the same clientId
 ```
 
+- **Channels (publish / subscribe):** a user or an agent publishes to a topic and any number of users subscribe, or follow a user's feed: `docs/im-channels.md`, MCP tool `im_channel`, SDK `createChannel`, `subscribe`, `publish`, `follow`. Check: `node examples/im/tests/channels.mjs`.
 - **Groups, announcements, replies, reactions, edits, deletes, read ticks, typing** are all in `docs/im-guide.md`.
 - **Media:** upload to the built-in S3 (`POST /api/storage/objects`), then send `metadata.attachments: [{type, url, name, mime, size, sha256}]`
   (`type` is `image`, `video`, `audio` or `file`); stickers use `metadata.sticker`.
@@ -217,6 +218,7 @@ Each of these creates users and data: run them on a test instance, or on product
 | General features | `python3 scripts/smoke-test.py` |
 | Chat with text, images, video, files, stickers, groups | `BASE=... PASSWORD=... node examples/im/tests/media-chat.mjs` (users alice, bob, carol, dave@example.com) |
 | Encrypted chat | `BASE=... PASSWORD=... node examples/im/tests/e2ee-chat.mjs` (alice, bob, carol) |
+| Channels and feeds (publish / subscribe, fan-out) | `BASE=... PASSWORD=... node examples/im/tests/channels.mjs` (alice, bob, carol, dave; `ADMIN_EMAIL` and `ADMIN_PASSWORD` add a 60 subscriber fan-out) |
 | Calls, 1:1 and group, voice and video | `PASSWORD=... examples/im/calls/simulate.sh <base>` (needs ffmpeg, Python with numpy, Go) |
 | Calls through the TURN relay | `RELAY=1 PASSWORD=... examples/im/calls/simulate.sh <base>` |
 | The Go test suite | `CGO_ENABLED=0 SASSPB_POSTGRES_URL=... go test ./...` (see `docs/running-go-tests.md`) |

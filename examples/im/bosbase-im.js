@@ -186,6 +186,44 @@ export class BosBaseIM {
   announcements() { return this.api("GET", "/api/im/announcements"); }
   ackAnnouncement(id) { return this.api("POST", `/api/im/announcements/${id}/read`, {}); }
 
+  // ---- channels (publish / subscribe) ---------------------------------------------------------------------------
+  // A channel is a conversation where only the owner and the admins post. Subscribers receive the posts as normal
+  // "message" events, read the history with messages(channel.id), see them in sync() after a disconnection, and
+  // mute / archive / unread like any conversation. A channel is addressed by its id or its slug.
+
+  /** Creates a channel: {name, slug?, description?, public? (default true)}. */
+  createChannel(opts) { return this.api("POST", "/api/im/channels", opts); }
+  /** Finds public channels: {q, owner, sort: "popular", limit, offset}. Returns channel cards with `subscribed`. */
+  async discoverChannels(opts = {}) {
+    const q = new URLSearchParams(Object.entries(opts).filter(([, v]) => v !== undefined && v !== "")).toString();
+    return (await this.api("GET", "/api/im/channels" + (q ? "?" + q : ""))).items;
+  }
+  channelInfo(ref) { return this.api("GET", `/api/im/channels/${encodeURIComponent(ref)}`); }
+  /** Subscribes (a private channel needs its invite code). Returns the conversation. */
+  subscribe(ref, code) { return this.api("POST", `/api/im/channels/${encodeURIComponent(ref)}/subscribe`, code ? { code } : {}); }
+  unsubscribe(ref) { return this.api("DELETE", `/api/im/channels/${encodeURIComponent(ref)}/subscribe`); }
+  /** The channels you subscribe to (and your own), as conversations with kind "channel". */
+  async subscriptions() { return (await this.api("GET", "/api/im/conversations?kind=channel")).items; }
+  /** Posts to a channel you publish to: {body, metadata?, clientId?}. The same clientId makes a retry safe. */
+  publish(ref, { body, metadata, clientId = (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`) }) {
+    return this.api("POST", `/api/im/channels/${encodeURIComponent(ref)}/publish`, { body, metadata, clientId });
+  }
+  /** The subscribers (publishers only): {items, total}. */
+  subscribers(ref, { limit, offset } = {}) {
+    const q = new URLSearchParams(Object.entries({ limit, offset }).filter(([, v]) => v !== undefined)).toString();
+    return this.api("GET", `/api/im/channels/${encodeURIComponent(ref)}/subscribers${q ? "?" + q : ""}`);
+  }
+  updateChannel(ref, patch) { return this.api("PATCH", `/api/im/channels/${encodeURIComponent(ref)}`, patch); }
+  /** A new invite code for the channel (the old one stops working). */
+  async inviteCode(ref) { return (await this.api("POST", `/api/im/channels/${encodeURIComponent(ref)}/invite`, {})).code; }
+  revokeInvite(ref) { return this.api("DELETE", `/api/im/channels/${encodeURIComponent(ref)}/invite`); }
+  deleteChannel(ref) { return this.api("DELETE", `/api/im/channels/${encodeURIComponent(ref)}`); }
+  /** Your own feed (a public channel made on first use): what you post there is received by your followers. */
+  feed() { return this.api("GET", "/api/im/feed"); }
+  /** Follows a user: subscribes to their feed. */
+  follow(user) { return this.api("POST", `/api/im/users/${encodeURIComponent(user)}/follow`, {}); }
+  unfollow(user) { return this.api("DELETE", `/api/im/users/${encodeURIComponent(user)}/follow`); }
+
   // ---- connection ------------------------------------------------------------------------------------------
 
   connect() {

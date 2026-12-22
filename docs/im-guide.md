@@ -223,6 +223,10 @@ that were offline when they connect, until each user acknowledges them (`POST ..
 *Group* announcements are the notice that the admins pin to a group (`PATCH /api/im/conversations/{id}` with
 `announcement`): it is part of the conversation and the members get a system message when it changes.
 
+## Channels
+
+Publish / subscribe topics and user feeds ("follow a user") are built on the conversations: see [im-channels.md](im-channels.md).
+
 ## For agents (MCP)
 
 An agent needs a user account (a superuser creates one with `user_create`). Then:
@@ -235,6 +239,7 @@ im_messages      {"action":"read","conversation":"<id>"}   # mark as read so it 
 im_conversations {"action":"create_group","name":"release","members":["bob@example.com"]}
 im_send          {"conversation":"<group id>","body":"Deploying"}
 im_announce      {"action":"list"}
+im_channel       {"action":"publish","id":"release-news","body":"v1.2 is out"}   # channels: docs/im-channels.md
 ```
 
 For the end to end encrypted chats see the section above: the tools only carry the public keys and the ciphertext.
