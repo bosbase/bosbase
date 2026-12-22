@@ -70,7 +70,7 @@ func init() {
 				"metadata":       map[string]any{"type": "object", "description": "Optional arbitrary JSON metadata."},
 				"embedding":      numArr("Optional precomputed embedding. When omitted the server computes it (if an embedding provider is configured)."),
 				"description":    map[string]any{"type": "string", "description": "One line summary (what the memory is about, enough to decide whether to read it). Memories with a description are listed in the memory index given to you at the start of every session."},
-				"supersedes":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Ids of your memories which this one replaces (the situation changed). They are kept as history but no longer listed or found."},
+				"supersedes":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Ids of the memories which this one replaces (the situation changed). They are kept as history but no longer listed or found. In a shared space only the author or a space admin can replace a memory: for the others both stay and the old one is marked as disputed."},
 				"pinned":         map[string]any{"type": "boolean", "description": "Pin it as a core memory: pinned memories are given to you at the start of every session (use for stable user preferences, identity, key project facts)."},
 				"kind":           map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "Type of the memory: persona (stable attribute or preference of the user), episodic (event, decision, plan), instruction (long-term rule for the AI), fact (anything else). Persona and instruction memories feed the user persona."},
 				"priority":       map[string]any{"type": "integer", "description": "Importance 0-100 (80+ core, 50-79 normal), -1 for a strict global rule. Important memories rank higher in searches; instructions with 90+ (or -1) are always given at the start of a session."},
@@ -718,6 +718,7 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		return fact, nil
 	}
 
+	disputed := []string{}
 	saved, warning, err := mcpSaveMemory(e, scope, nil, &mcpSaveInput{
 		Namespace:      payload.Namespace,
 		Title:          &payload.Title,
@@ -728,14 +729,11 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Pinned:         payload.Pinned,
 		EmbeddingModel: mcpClientModelLabel(payload.Embedding, payload.EmbeddingModel),
 	}, func(txApp core.App, id string) error {
-		if err := mcpMarkSuperseded(txApp, scope.writeOwner, id, payload.Supersedes); err != nil {
+		ids, err := mcpSupersede(txApp, scope, id, payload.Supersedes)
+		if err != nil {
 			return err
 		}
-		for _, old := range payload.Supersedes {
-			if _, err := mcpUpsertEdge(txApp, scope, id, old, "supersedes", 1, nil); err != nil {
-				return err
-			}
-		}
+		disputed = ids
 		for _, rel := range payload.Relations {
 			source, target := id, rel.Target
 			if rel.Incoming {
@@ -775,6 +773,10 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	}
 	if warning != "" {
 		result["warning"] = warning
+	}
+	if len(disputed) > 0 {
+		result["disputed"] = disputed
+		result["note"] = "These memories were written by other members: you can't replace them. Both versions are kept and the old ones are marked as disputed until their author or a space admin settles it."
 	}
 
 	return result, nil
@@ -835,7 +837,10 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	}
 	if ns := strings.TrimSpace(payload.Namespace); ns != "" {
 		params["namespace"] = ns
-		filters = append(filters, "[[namespace]] = {:namespace}")
+		params["defaultNamespace"] = mcpDefaultNamespace
+		params["spaceOwners"] = mcpSpaceOwnerPrefix + "%"
+		// shared memories are often saved without a project: don't hide those
+		filters = append(filters, "([[namespace]] = {:namespace} OR ([[namespace]] = {:defaultNamespace} AND [[owner]] LIKE {:spaceOwners}))")
 	}
 	if tags := normalizeTags(payload.Tags); len(tags) > 0 {
 		tagsJSON, _ := json.Marshal(tags)
@@ -1063,7 +1068,10 @@ func mcpMemoryList(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	filters := []string{mcpOwnerParams(scope.readOwners(payload.IncludeShared), params)}
 	if ns := strings.TrimSpace(payload.Namespace); ns != "" {
 		params["namespace"] = ns
-		filters = append(filters, "[[namespace]] = {:namespace}")
+		params["defaultNamespace"] = mcpDefaultNamespace
+		params["spaceOwners"] = mcpSpaceOwnerPrefix + "%"
+		// shared memories are often saved without a project: don't hide those
+		filters = append(filters, "([[namespace]] = {:namespace} OR ([[namespace]] = {:defaultNamespace} AND [[owner]] LIKE {:spaceOwners}))")
 	}
 	if tags := normalizeTags(payload.Tags); len(tags) > 0 {
 		tagsJSON, _ := json.Marshal(tags)

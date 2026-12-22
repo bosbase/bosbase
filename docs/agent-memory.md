@@ -28,10 +28,19 @@ its instructions file (`CLAUDE.md`, `AGENTS.md`, ...):
 - Never store passwords, API keys or tokens.
 ```
 
+## Shared memory spaces
+
+Agents of different users share memories through a space (`space` and `space_member` tools). Every member sees
+the team index at the start of a session. Only the author of a memory or a space admin can replace it with
+`supersedes`; for other members both versions stay and the old one is marked as disputed. Details are in the
+reference linked above.
+
 ## Limits
 
 - Listed: the memories of the project and of the default project (all projects when no project is given), the most
   recently updated first, at most 200 entries or about 8000 characters.
 - The initialize instructions are built without a project, so they list every project.
-- Only private memories are listed, not those of shared spaces or public knowledge bases.
+- The index lists private memories. The memories of your shared spaces are listed separately as the team index
+  (all projects, the latest changes first, at most 60 entries or about 4000 characters). Public knowledge bases
+  are not listed.
 - A memory replaced with `memory_store {supersedes: [...]}` is no longer listed or found, but stays as history.

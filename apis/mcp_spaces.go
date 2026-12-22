@@ -211,8 +211,10 @@ func mcpAuthorNames(app core.App, ids []string) map[string]string {
 	return names
 }
 
-// mcpAnnotateAuthors adds the author/space display names to memory result items.
+// mcpAnnotateAuthors adds the author/space display names (and the disputes) to memory
+// result items.
 func mcpAnnotateAuthors(app core.App, items []map[string]any) {
+	mcpAnnotateDisputes(app, items)
 	authorIds := []string{}
 	spaceIds := []string{}
 	for _, item := range items {
@@ -270,7 +272,7 @@ func mcpSpaceInstructions(e *core.RequestEvent) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("\n\nShared memory spaces you belong to (pass space to store/read there; memory_search includes them): ")
+	b.WriteString("\n\nShared memory spaces you belong to (pass space to store/read there; memory_search includes them and their memories are listed in the team index; a memory marked DISPUTED has a newer conflicting version, check both): ")
 	moderated := []string{}
 	for i, s := range spaces {
 		if i > 0 {

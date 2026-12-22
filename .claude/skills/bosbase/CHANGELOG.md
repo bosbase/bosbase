@@ -3,6 +3,12 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.5.0
+
+- Team memory: the memories of your shared spaces are listed at the start of every session (`teamIndex`) with author and last change.
+- In a space only the author or an admin can replace a memory; `supersedes` by another member marks it as disputed (`disputedBy`) and keeps both.
+- A project search also finds the shared memories saved without a project.
+
 ## 1.4.0
 
 - The memory index method (`reference/agent-memory.md`): `description` on `memory_store`, `memory_update` and the facts; `memory_context` returns the `index`, read the entries with `memory_get`. No embeddings needed.

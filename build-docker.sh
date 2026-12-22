@@ -137,3 +137,10 @@ docker tag bosbase:0.0.30 bosbase/bosbase:0.0.30
 docker tag bosbase:0.0.30 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.30
 docker push bosbase/bosbase:latest
+
+# 0.0.31: team memory in every session, disputes instead of members replacing each other's memories
+docker build -t bosbase:0.0.31 -f docker/Dockerfile .
+docker tag bosbase:0.0.31 bosbase/bosbase:0.0.31
+docker tag bosbase:0.0.31 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.31
+docker push bosbase/bosbase:latest
