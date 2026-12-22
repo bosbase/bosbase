@@ -78,3 +78,9 @@ docker tag bosbase:0.0.21 bosbase/bosbase:0.0.21
 docker tag bosbase:0.0.21 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.21
 docker push bosbase/bosbase:latest
+
+docker build -t bosbase:0.0.22 -f docker/Dockerfile .
+docker tag bosbase:0.0.22 bosbase/bosbase:0.0.22
+docker tag bosbase:0.0.22 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.22
+docker push bosbase/bosbase:latest
