@@ -41,10 +41,12 @@ to 64KB.
 | `presence` | `user`, `status` (`online`/`offline`), `lastSeen` | Only for the users you have a direct chat with. |
 | `presence_list` | `online: [user ids]` | Sent after `ready`. |
 | `conversation` | `conversation`, `action`, `actor`, `users` | A group changed: `created`, `updated`, `member_added`, `member_removed`, `member_left`, `role`, `deleted`. Reload the conversation. |
+| `chat_request` | `request` | Someone asks you for a chat (you ask for approval, see [im-chat-requests.md](im-chat-requests.md)). |
+| `chat_request_accepted` | `request`, `conversation` | The user accepted your request: the chat is ready. |
 | `announcement` | `announcement` | A server wide announcement (the unread ones are sent after you connect). |
 | `announcement_removed` | `id` | |
 | `ack` | `ref`, `message` / `unread` | The answer to a request of yours. |
-| `error` | `ref`, `code`, `message` | `code`: `bad_request`, `forbidden`, `not_found`, `blocked`, `rate_limited`, `busy`. |
+| `error` | `ref`, `code`, `message` | `code`: `bad_request`, `forbidden`, `not_found`, `blocked`, `approval_required`, `rate_limited`, `busy`. |
 | `pong` | `ref` | The answer to `ping`. |
 
 ### Client to server

@@ -158,6 +158,7 @@ Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
 | `IM_SEND_PER_MINUTE` | `60` | Messages a user can send per minute. |
 | `IM_CONVERSATION_PER_SECOND` | `100` | Messages a conversation takes per second. |
 | `IM_REACT_PER_MINUTE` | `120` | Reactions a user can send per minute. |
+| `IM_CHAT_APPROVAL_DEFAULT` | `false` | `true`: users who never chose a setting ask strangers for a chat request first (see [im-chat-requests.md](im-chat-requests.md)). The choice of a user wins. |
 | `IM_PUSH` | `on` | `off` turns the offline push notifications of the chat off. |
 | `IM_PUSH_PREVIEW` | `true` | `false`: the notifications never show the text of a message. |
 | `IM_PUSH_DEVICES_PER_USER` | `10` | Push destinations per user. |

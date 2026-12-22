@@ -55,11 +55,15 @@ A user with no connected client gets a notification at the destinations they reg
 (not muted), channel posts and incoming calls are pushed; encrypted chats carry no content. MCP: `im_push`. SDK: `enableWebPush`,
 `registerPush`, `testPush`. Browser service worker: `examples/im/web/sw.js`. Full guide: `docs/im-push.md`.
 
+## Chat requests (approval before a stranger can chat)
+
+A user can ask for approval (`PUT /api/im/settings {"chatApproval": true}`; default off, server default `IM_CHAT_APPROVAL_DEFAULT`, the user's choice wins). Opening a chat with such a user answers `403` `approval_required`: send `POST /api/im/chat-requests {"user": id-or-email, "note"}` (status `open` = no approval needed, `pending`, `accepted`), the user accepts with `POST /api/im/chat-requests/{id}/accept` and the chat opens. Events `chat_request`, `chat_request_accepted`. MCP: `im_requests`. SDK: `requestChat`, `acceptChatRequest`, `setChatApproval`. Guide: `docs/im-chat-requests.md`.
+
 ## MCP tools
 
 `im_conversations` (list, open, get, create_group, members, add_members, remove_member, set_role, leave, mute, archive,
 update_group, delete_group), `im_send`, `im_messages` (list, edit, delete, react, read, typing), `im_inbox`,
-`im_contacts`, `im_call`, `im_channel`, `im_push`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
+`im_contacts`, `im_requests` (chat requests), `im_call`, `im_channel`, `im_push`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
 
 ## Users of other systems and personal API keys
 

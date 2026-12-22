@@ -69,7 +69,7 @@ export class BosBaseIM {
 
   // ---- events -----------------------------------------------------------------------------------------------
   // Events: status, ready, message, receipt, mark, typing, presence, reaction, conversation, announcement,
-  //   announcement_removed, e2ee_*, auth_expired, "*" (every frame). `message` fires for a new, edited or deleted
+  //   announcement_removed, chat_request, chat_request_accepted, e2ee_*, auth_expired, "*" (every frame). `message` fires for a new, edited or deleted
   //   message and also for the changes found by a sync: treat it as an upsert by `message.id`.
 
   on(type, fn) {
@@ -252,6 +252,29 @@ export class BosBaseIM {
     const j = sub.toJSON();
     return this.registerPush({ kind: "webpush", endpoint: j.endpoint, keys: j.keys, label: label || navigator.userAgent.slice(0, 60), preview });
   }
+
+  // ---- chat settings and chat requests ---------------------------------------------------------------------
+  // A user can ask for approval: strangers must then send a chat request (and wait until it is accepted) before they
+  // can start a chat. Opening a chat with such a user answers 403 with code "approval_required". The setting of the
+  // user wins over the server default (IM_CHAT_APPROVAL_DEFAULT, off unless set).
+
+  /** {chatApproval, default}: the effective setting; default is true when the server default applies. */
+  chatSettings() { return this.api("GET", "/api/im/settings"); }
+  /** true: strangers must send a request; false: anybody may chat; null: back to the server default. */
+  setChatApproval(on) { return this.api("PUT", "/api/im/settings", { chatApproval: on }); }
+  /** Asks a user (id or e-mail) for a chat. {status: "open" | "pending" | "accepted", request?, conversation?}:
+   *  "open" means no approval is needed and the chat is ready. */
+  requestChat(user, note = "") { return this.api("POST", "/api/im/chat-requests", { user, note }); }
+  /** direction: "incoming" | "outgoing" | undefined; status: "pending" | "accepted" | "declined". */
+  chatRequests({ direction, status } = {}) {
+    const q = new URLSearchParams(); if (direction) q.set("direction", direction); if (status) q.set("status", status);
+    return this.api("GET", "/api/im/chat-requests" + (q.size ? "?" + q : "")).then((r) => r.items);
+  }
+  /** Accepts a request sent to you: the chat is opened for both. Returns {status, request, conversation}. */
+  acceptChatRequest(id) { return this.api("POST", `/api/im/chat-requests/${id}/accept`, {}); }
+  declineChatRequest(id) { return this.api("POST", `/api/im/chat-requests/${id}/decline`, {}); }
+  /** Withdraws a request you sent. */
+  cancelChatRequest(id) { return this.api("DELETE", `/api/im/chat-requests/${id}`); }
 
   // ---- connection ------------------------------------------------------------------------------------------
 

@@ -229,6 +229,24 @@ func init() {
 			NoScopeArgs: true,
 			Handler:     mcpImContacts,
 		},
+		{
+			Name: "im_requests",
+			Description: "Chat requests. A user can ask for approval (the setting chatApproval): strangers then have to send a chat request and wait until it is accepted before they can start a chat; opening a chat with such a user fails with approval_required. " +
+				"Actions: send (user: id or e-mail, optional note up to 200 characters; answers status open when no approval is needed and the chat is ready, pending, or accepted when the other user had asked you first), " +
+				"list (direction incoming|outgoing, status pending|accepted|declined), accept / decline (id; requests sent to you; accepting opens the chat), cancel (id; a request you sent), " +
+				"settings (without chatApproval: read your setting; chatApproval true or false: ask for approval or let anybody chat; null: back to the server default). A declined request still shows as pending to its sender.",
+			InputSchema: obj(map[string]any{
+				"action":       actions("send", "list", "accept", "decline", "cancel", "settings"),
+				"user":         str("send: the user to chat with (id or e-mail)."),
+				"note":         str("send: a short note for the user (max 200 characters)."),
+				"id":           str("accept / decline / cancel: the request id."),
+				"direction":    actions("incoming", "outgoing"),
+				"status":       actions("pending", "accepted", "declined"),
+				"chatApproval": map[string]any{"type": []string{"boolean", "null"}, "description": "settings: true = strangers must send a request, false = anybody may chat, null = server default."},
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImRequests,
+		},
 	}
 }
 
@@ -466,6 +484,39 @@ func mcpImContacts(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		return map[string]any{"blocked": false, "user": user}, nil
 	default:
 		return nil, mcpToolErr("action must be one of presence, block, unblock, blocked.")
+	}
+}
+
+func mcpImRequests(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "send":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/chat-requests", nil, mcpPick(body, "user", "note"))
+	case "list":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/chat-requests", mcpQueryFromBody(body, "direction", "status"), nil)
+	case "settings":
+		if _, ok := body["chatApproval"]; !ok {
+			return mcpDispatchJSON(e, http.MethodGet, "/api/im/settings", nil, nil)
+		}
+		return mcpDispatchJSON(e, http.MethodPut, "/api/im/settings", nil, mcpPick(body, "chatApproval"))
+	}
+	if id == "" {
+		return nil, mcpToolErr("id is required for action " + action + ".")
+	}
+	path := "/api/im/chat-requests/" + url.PathEscape(id)
+	switch action {
+	case "accept", "decline":
+		return mcpDispatchJSON(e, http.MethodPost, path+"/"+action, nil, map[string]any{})
+	case "cancel":
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, path, nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"cancelled": true, "id": id}, nil
+	default:
+		return nil, mcpToolErr("action must be one of send, list, accept, decline, cancel, settings.")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"io"
 	"log/slog"
 	"net"
@@ -156,6 +157,15 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.DELETE("/e2ee/devices/{device}", imE2EERemoveDevice)
 	sub.GET("/e2ee/bundles/{user}", imE2EEBundles)
 
+	// chat settings and chat requests (approval before a stranger can start a chat)
+	sub.GET("/settings", imSettingsGet)
+	sub.PUT("/settings", imSettingsPut)
+	sub.GET("/chat-requests", imRequestList)
+	sub.POST("/chat-requests", imRequestSend)
+	sub.POST("/chat-requests/{id}/accept", imRequestAnswer(true))
+	sub.POST("/chat-requests/{id}/decline", imRequestAnswer(false))
+	sub.DELETE("/chat-requests/{id}", imRequestCancel)
+
 	sub.GET("/blocks", imBlockList)
 	sub.PUT("/blocks/{user}", imBlock)
 	sub.DELETE("/blocks/{user}", imUnblock)
@@ -189,6 +199,8 @@ func imError(e *core.RequestEvent, err error) error {
 			return e.NotFoundError(ie.Msg, nil)
 		case imsvc.ErrConflict:
 			return router.NewApiError(http.StatusConflict, ie.Msg, nil)
+		case imsvc.ErrApproval:
+			return e.ForbiddenError(ie.Msg, validation.Errors{"approval": validation.NewError(imsvc.ErrApproval, ie.Msg)})
 		case imsvc.ErrForbidden, imsvc.ErrBlocked:
 			return e.ForbiddenError(ie.Msg, nil)
 		case imsvc.ErrRateLimited:
@@ -762,8 +774,8 @@ type imSession struct {
 	user string
 	// guest: a support chat visitor (limited to its conversation)
 	guest bool
-	conn net.Conn
-	in   io.Reader
+	conn  net.Conn
+	in    io.Reader
 
 	wmu  sync.Mutex
 	out  chan []byte
@@ -1046,4 +1058,66 @@ func (s *imSession) handle(app core.App, payload []byte) {
 		return
 	}
 	s.reply(f.Ref, imsvc.Event{"type": "ack", "message": m})
+}
+
+// ---- chat settings and chat requests -------------------------------------------------------------------------
+
+func imSettingsGet(e *core.RequestEvent) error {
+	return e.JSON(http.StatusOK, imsvc.For(e.App).ChatSettings(e.Auth.Id))
+}
+
+func imSettingsPut(e *core.RequestEvent) error {
+	body := struct {
+		// ChatApproval true: strangers must send a chat request first; false: anybody may chat; null: the server default.
+		ChatApproval *bool `json:"chatApproval"`
+	}{}
+	if err := e.BindBody(&body); err != nil {
+		return e.BadRequestError("Invalid request body.", err)
+	}
+	st, err := imsvc.For(e.App).SetChatApproval(e.Auth.Id, body.ChatApproval)
+	if err != nil {
+		return imError(e, err)
+	}
+	return e.JSON(http.StatusOK, st)
+}
+
+func imRequestList(e *core.RequestEvent) error {
+	q := e.Request.URL.Query()
+	items, err := imsvc.For(e.App).ChatRequests(e.Auth.Id, q.Get("direction"), q.Get("status"))
+	if err != nil {
+		return imError(e, err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"items": items})
+}
+
+func imRequestSend(e *core.RequestEvent) error {
+	body := struct {
+		User string `json:"user"`
+		Note string `json:"note"`
+	}{}
+	if err := e.BindBody(&body); err != nil {
+		return e.BadRequestError("Invalid request body.", err)
+	}
+	res, err := imsvc.For(e.App).SendChatRequest(e.Auth.Id, body.User, body.Note)
+	if err != nil {
+		return imError(e, err)
+	}
+	return e.JSON(http.StatusOK, res)
+}
+
+func imRequestAnswer(accept bool) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		res, err := imsvc.For(e.App).AnswerChatRequest(e.Auth.Id, e.Request.PathValue("id"), accept)
+		if err != nil {
+			return imError(e, err)
+		}
+		return e.JSON(http.StatusOK, res)
+	}
+}
+
+func imRequestCancel(e *core.RequestEvent) error {
+	if err := imsvc.For(e.App).CancelChatRequest(e.Auth.Id, e.Request.PathValue("id")); err != nil {
+		return imError(e, err)
+	}
+	return e.NoContent(http.StatusNoContent)
 }

@@ -302,6 +302,7 @@ Suggested system prompt for the AI (the server instructions already contain the 
 | `im_messages` | `list` the history, `edit`, `delete` (for everybody), `react`, `read` (mark as read), `typing` |
 | `im_inbox` | Unread messages by conversation; `wait` (max 55s) listens for the next message |
 | `im_contacts` | `presence` of a user, `block` / `unblock`, `blocked` |
+| `im_requests` | Chat requests (approval before a stranger can chat): `send`, `list`, `accept`, `decline`, `cancel`, `settings`. See [im-chat-requests.md](im-chat-requests.md) |
 | `im_e2ee` | Public key directory of the end to end encrypted chats: `devices`, `put_device`, `add_prekeys`, `remove_device`, `bundles` (the encryption runs in the client; the server never sees private keys or plaintext) |
 | `im_call` | Voice and video call control: `config`, `start`, `accept`, `reject`, `end`, `invite`, `status`, `active`, `sfu` (the media needs a WebRTC client, see [im-calls.md](im-calls.md)) |
 | `im_announce` | Server wide announcements: `list`, `read`; superusers `publish` and `delete` |

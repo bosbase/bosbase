@@ -627,6 +627,10 @@ func (s *Service) presenceVisible(me, peer string, blockedByMe map[string]bool) 
 // Open returns the direct conversation with the peer, creating it when needed. With encrypted it is the end to end
 // encrypted conversation of the two users (a different conversation than the normal one).
 func (s *Service) Open(user, peer string, encrypted bool) (*Conversation, error) {
+	return s.open2(user, peer, encrypted, true)
+}
+
+func (s *Service) open2(user, peer string, encrypted, checkApproval bool) (*Conversation, error) {
 	if peer == "" || peer == user {
 		return nil, newErr(ErrBadRequest, "Choose another user to chat with.")
 	}
@@ -635,6 +639,9 @@ func (s *Service) Open(user, peer string, encrypted bool) (*Conversation, error)
 	}
 	if s.isBlocked(peer, user) {
 		return nil, newErr(ErrBlocked, "You can't message this user.")
+	}
+	if checkApproval && !s.mayChat(user, peer) {
+		return nil, approvalErr(s.UserName(peer))
 	}
 
 	key := directKey(user, peer, encrypted)

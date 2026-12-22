@@ -111,6 +111,9 @@ func (s *Service) CreateGroup(user string, in GroupInput) (*Conversation, error)
 		if s.isBlocked(m, user) {
 			return nil, newErr(ErrBlocked, "You can't add "+s.UserName(m)+" to a group.")
 		}
+		if !s.mayChat(user, m) {
+			return nil, approvalErr(s.UserName(m))
+		}
 		members = append(members, m)
 	}
 	if len(members)+1 > MaxMembers {
@@ -245,6 +248,9 @@ func (s *Service) AddMembers(user, conversation string, users []string) (*Conver
 		}
 		if s.isBlocked(u, user) {
 			return nil, newErr(ErrBlocked, "You can't add "+s.UserName(u)+" to a group.")
+		}
+		if !s.mayChat(user, u) {
+			return nil, approvalErr(s.UserName(u))
 		}
 		add = append(add, u)
 	}

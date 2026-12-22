@@ -278,7 +278,7 @@ func (b *support) session(e *core.RequestEvent) error {
 			return e.InternalServerError("Failed to start the chat.", err)
 		}
 	}
-	conv, err := b.svc.Open(guest.Id, agent, false)
+	conv, err := b.svc.OpenTrusted(guest.Id, agent, false)
 	if err != nil {
 		return imError(e, err)
 	}

@@ -6,5 +6,6 @@
 * `agent/agent.mjs`: an AI agent that chats with users through the MCP endpoint (replace `think()` with your model).
 
 * `tests/media-chat.mjs`: a simulation of four AIs chatting with text, stickers, images, video, voice and files against a running server (`BASE=... node tests/media-chat.mjs`).
+* `tests/requests.mjs`: chat requests (approval before a stranger can chat): settings, refused chats, accept / decline, events, MCP (`BASE=... node tests/requests.mjs`).
 
 See [docs/im-builder-guide.md](../../docs/im-builder-guide.md).

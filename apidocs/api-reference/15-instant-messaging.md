@@ -156,6 +156,19 @@ your conversations (new, edited, deleted, reactions), oldest change first: `{"cu
 [messages]}`. Repeat with the returned cursor while `hasMore` is true. The request overlaps the last 50 revisions, so
 apply the items idempotently: ignore a message whose `rev` is not greater than the one you have.
 
+## Chat settings and chat requests
+
+A user can ask for approval before strangers start a chat (`chatApproval`; the server default is
+`IM_CHAT_APPROVAL_DEFAULT`, off, and the choice of the user wins). Opening a chat, sending to a `peer`, calling or
+adding to a group then answers `403` with `data.approval.code = "approval_required"` until a request is accepted.
+People who already chat together are never asked again. See [im-chat-requests](../../docs/im-chat-requests.md).
+
+- `GET /api/im/settings` returns `{chatApproval, default}`; `PUT /api/im/settings` with `{"chatApproval": true|false|null}` changes it (`null` = server default).
+- `POST /api/im/chat-requests` with `{"user": "<id or e-mail>", "note": "<=200 chars"}` returns `{status, request?, conversation?}`: `open` (no approval needed, the chat is ready), `pending` or `accepted` (the other user had asked first). An unknown e-mail also answers `pending`; a declined request stays `pending` for its sender. At most 30 new requests per day.
+- `GET /api/im/chat-requests?direction=incoming|outgoing&status=pending|accepted|declined` returns `{items: [{id, direction, user, name, note, status, created}]}`.
+- `POST /api/im/chat-requests/{id}/accept` opens the chat (`{status, conversation}`); `POST .../decline` declines; `DELETE /api/im/chat-requests/{id}` withdraws a request you sent (`204`).
+- Websocket events: `chat_request` (to the recipient) and `chat_request_accepted` (to the sender, with the `conversation`).
+
 ## GET /api/im/blocks
 
 The users you blocked.

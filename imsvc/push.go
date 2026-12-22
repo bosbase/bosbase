@@ -86,7 +86,7 @@ type PushDeviceInput struct {
 
 // PushPayload is what the device receives (JSON for a Web Push and a json webhook).
 type PushPayload struct {
-	Type         string `json:"type"` // message | call | test
+	Type         string `json:"type"` // message | call | request | test
 	Title        string `json:"title"`
 	Body         string `json:"body"`
 	Conversation string `json:"conversation,omitempty"`
@@ -125,6 +125,9 @@ type pushJob struct {
 	members []string
 	call    *CallInfo
 	callees []string
+	// request is a chat request for requestTo
+	request   *ChatRequest
+	requestTo string
 }
 
 type pusher struct {
@@ -542,7 +545,9 @@ func (p *pusher) work() {
 		case j := <-p.q:
 			func() {
 				defer func() { _ = recover() }() // a bad job never kills a worker
-				if j.call != nil {
+				if j.request != nil {
+					p.handleRequest(j)
+				} else if j.call != nil {
 					p.handleCall(j)
 				} else {
 					p.handleMessage(j)
@@ -685,6 +690,25 @@ func (p *pusher) handleCall(j pushJob) {
 	}
 }
 
+func (p *pusher) handleRequest(j pushJob) {
+	s := p.s
+	var rows []pushDeviceRow
+	if err := s.db().NewQuery(`SELECT ` + pushColumns + ` FROM {{_im_push_devices}} WHERE [[user]] = {:u}`).Bind(dbx.Params{"u": j.requestTo}).All(&rows); err != nil {
+		return
+	}
+	for i := range rows {
+		d := &rows[i]
+		if s.Hub.Online(d.User) {
+			continue
+		}
+		body := "Someone wants to chat with you"
+		if d.Preview {
+			body = j.request.Name + " wants to chat with you"
+		}
+		p.deliver(d, PushPayload{Type: "request", Title: "New chat request", Body: body, Sender: j.request.User, Tag: "request-" + j.request.Id}, false, 86400)
+	}
+}
+
 // pgArray formats a list of ids as a PostgreSQL array literal.
 func pgArray(ids []string) string {
 	q := make([]string, len(ids))
@@ -700,6 +724,13 @@ func pgArray(ids []string) string {
 func (s *Service) pushMessage(conv string, m *Message, members []string) {
 	if s.pushOn() {
 		s.push.enqueue(pushJob{conv: conv, msg: m, members: members})
+	}
+}
+
+// pushRequest notifies the recipient of a chat request when no client is connected.
+func (s *Service) pushRequest(r *ChatRequest, to string) {
+	if s.pushOn() {
+		s.push.enqueue(pushJob{request: r, requestTo: to})
 	}
 }
 
