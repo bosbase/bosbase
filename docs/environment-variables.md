@@ -25,13 +25,15 @@ credentials. The switch does not change external storage policies or stop inboun
 Return the variable to `false` and recreate the containers to restore the original rules.
 Accounts, public rules and keys are preserved. Existing tokens work again if still valid.
 
-## Support chat (AI customer service for a website)
+## Support chat (customer service for a website)
 
-`IM_SUPPORT` defaults to `false`. Set it to `true`, together with `IM_SUPPORT_LLM_CHANNEL` (or
-`IM_SUPPORT_LLM_URL`, `IM_SUPPORT_LLM_KEY`, `IM_SUPPORT_LLM_TYPE`) and `IM_SUPPORT_MODEL`, to let website visitors
-chat with an AI support agent. More settings (`IM_SUPPORT_KNOWLEDGE_FILE`, `IM_SUPPORT_PROMPT_FILE`,
-`IM_SUPPORT_AGENT_NAME`, `IM_SUPPORT_GREETING`, `IM_SUPPORT_GUEST_DAYS`, `IM_SUPPORT_REPLIES_PER_HOUR`,
-`IM_SUPPORT_SESSIONS_PER_HOUR`) and the routes: [im-support.md](im-support.md).
+`IM_SUPPORT` defaults to `false`. Set it to `true` and put
+`<script src="https://your-server/api/im/support/widget.js" async></script>` on your website: visitors chat with an AI
+that you connect either as an ordinary BosBase user (any AI that logs in as `IM_SUPPORT_AGENT_EMAIL` and answers,
+see `examples/im/support-agent.mjs`) or with the built-in LLM (`IM_SUPPORT_LLM_CHANNEL`, or `IM_SUPPORT_LLM_URL` +
+`IM_SUPPORT_LLM_KEY` + `IM_SUPPORT_LLM_TYPE`, and `IM_SUPPORT_MODEL`). All the settings (`IM_SUPPORT_AGENT_PASSWORD`,
+`IM_SUPPORT_KNOWLEDGE_FILE`, `IM_SUPPORT_PROMPT_FILE`, `IM_SUPPORT_AGENT_NAME`, `IM_SUPPORT_GREETING`,
+`IM_SUPPORT_GUEST_DAYS`, `IM_SUPPORT_REPLIES_PER_HOUR`, `IM_SUPPORT_SESSIONS_PER_HOUR`) and the routes: [im-support.md](im-support.md).
 
 ## Closed registration
 

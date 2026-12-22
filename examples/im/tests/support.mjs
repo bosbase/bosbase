@@ -36,7 +36,7 @@ try {
   check(s.status === 200 && s.data.token && s.data.conversation && s.data.agent?.id, "a visitor starts a chat without an account", JSON.stringify(s));
   const { token, conversation: conv, agent } = s.data;
   const first = await texts(token, conv);
-  check(first.length === 1 && first[0].sender === agent.id && /BosBase/.test(first[0].body), "the agent greets first", JSON.stringify(first));
+  check(first.length === 1 && first[0].sender === agent.id && /Hi!/.test(first[0].body), "the agent greets first", JSON.stringify(first));
 
   const again = await api("POST", "/api/im/support/session", token);
   check(again.status === 200 && again.data.conversation === conv && again.data.user.id === s.data.user.id, "the same token resumes the same chat");
@@ -46,7 +46,7 @@ try {
   const a1 = await waitFor(async () => (await texts(token, conv)).find((m) => m.sender === agent.id && m.body.startsWith("echo: How")));
   check(!!a1, "the AI answers a question", JSON.stringify(await texts(token, conv)));
   const c1 = calls[calls.length - 1];
-  check(c1 && c1.url === "/chat/completions" && c1.body.model === "fake-1" && c1.body.messages[0].role === "system" && /BosBase/.test(c1.body.messages[0].content), "the LLM gets the system prompt and the model");
+  check(c1 && c1.url === "/chat/completions" && c1.body.model === "fake-1" && c1.body.messages[0].role === "system" && c1.body.messages[0].content.length > 50, "the LLM gets the system prompt and the model");
   check(c1 && c1.body.messages.at(-1).role === "user" && c1.body.messages.at(-1).content === "How do I install it?", "the LLM gets the visitor question");
 
   const before = calls.length;

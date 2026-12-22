@@ -229,7 +229,7 @@ A user without a connected client is notified at the destinations they registere
 
 ## Support chat for a website
 
-A visitor without an account chats with an AI support agent: see [im-support.md](im-support.md).
+A website gets a customer support chat with one script tag; any AI that logs in as the agent user (or the built-in LLM) answers: see [im-support.md](im-support.md).
 
 ## Channels
 

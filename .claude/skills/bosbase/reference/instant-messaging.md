@@ -45,7 +45,7 @@ needs `{"code"}`), publish with `POST /api/im/channels/{slug}/publish`. Every us
 
 ## Support chat for a website
 
-`IM_SUPPORT=true` plus an LLM relay channel (`IM_SUPPORT_LLM_CHANNEL`) or `IM_SUPPORT_LLM_URL`/`IM_SUPPORT_LLM_KEY`, and `IM_SUPPORT_MODEL`. `POST /api/im/support/session` (no auth) gives a visitor a guest token and a conversation with the AI agent; the guest is limited to that conversation. Guide: `docs/im-support.md`.
+`IM_SUPPORT=true`, then `<script src="https://SERVER/api/im/support/widget.js" async></script>` on the site. Visitors get a guest token locked to one conversation (`POST /api/im/support/session`). Answer them either as the agent user (`IM_SUPPORT_AGENT_EMAIL`, password `IM_SUPPORT_AGENT_PASSWORD`) with `examples/im/support-agent.mjs` / the `im_*` MCP tools, or let the server call an LLM (`IM_SUPPORT_LLM_CHANNEL` or `IM_SUPPORT_LLM_URL` + `IM_SUPPORT_LLM_KEY`, `IM_SUPPORT_MODEL`). Guide: `docs/im-support.md`.
 
 ## Offline push
 
