@@ -69,6 +69,8 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	bindMailApi(app, apiGroup)
 	bindChatApi(app, apiGroup)
 	bindImApi(app, apiGroup)
+	bindSSOApi(app, apiGroup)
+	bindUserAPIKeys(app, apiGroup)
 	bindDiagnosticsApi(app, apiGroup)
 	bindPubSubApi(app, apiGroup)
 	bindCacheApi(app, apiGroup)

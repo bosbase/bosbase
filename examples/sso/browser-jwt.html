@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BosBase SSO with the JWT of your system</title>
+<!-- The browser already has a JWT from YOUR identity provider (Auth0, Clerk, Firebase, Keycloak or your own backend).
+     BosBase verifies it with the JWKS URL or the shared secret of the application: no secret in the browser. -->
+<script type="module">
+  const BASE = "https://your-bosbase.example.com", APP = "my-app";
+  const jwt = localStorage.getItem("my_system_jwt"); // from your login
+  const r = await fetch(`${BASE}/api/sso/token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ app: APP, jwt }) });
+  const { token, record } = await r.json();
+  // the token is a BosBase token of the user: use it as the Authorization header of every BosBase call
+  const me = await fetch(`${BASE}/api/im/conversations`, { headers: { Authorization: token } });
+  document.body.textContent = `Signed in to BosBase as ${record.id}, ${(await me.json()).items.length} chats`;
+</script>

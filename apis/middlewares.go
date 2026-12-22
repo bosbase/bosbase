@@ -195,6 +195,14 @@ func loadAuthToken() *hook.Handler[*core.RequestEvent] {
 				return e.Next()
 			}
 
+			if strings.HasPrefix(token, userAPIKeyPrefix) {
+				if record := findUserByAPIKey(e.App, token); record != nil {
+					e.Auth = record
+					e.Set(apiKeyAuthStoreKey, true)
+				}
+				return e.Next()
+			}
+
 			record, err := e.App.FindAuthRecordByToken(token, core.TokenTypeAuth)
 			if err != nil {
 				e.App.Logger().Debug("loadAuthToken failure", "error", err)

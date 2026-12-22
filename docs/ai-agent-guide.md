@@ -199,6 +199,7 @@ await im.send({ peer: "bob@example.com", body: "hello" }).promise;   // retried 
 ```
 
 - **Channels (publish / subscribe):** a user or an agent publishes to a topic and any number of users subscribe, or follow a user's feed: `docs/im-channels.md`, MCP tool `im_channel`, SDK `createChannel`, `subscribe`, `publish`, `follow`. Check: `node examples/im/tests/channels.mjs`.
+- **Users of other systems / API keys:** register an application (`POST /api/sso/apps`), then `POST /api/sso/token` (application key or the JWT of your identity provider) gives a user token and, with `"apiKey": "name"`, a personal API key `bbu_...` that acts as the user on every route and on MCP: `docs/sso-integration.md`. Check: `examples/im/tests/sso.mjs`.
 - **Support chat:** a customer service chat for a website, one script tag (`/api/im/support/widget.js`). `IM_SUPPORT=true`; you answer it as the agent user with `examples/im/support-agent.mjs` (any AI command or OpenAI compatible API) or with the built-in LLM: `docs/im-support.md`. Checks: `examples/im/tests/support-agent.mjs`, `support.mjs`.
 - **Offline push:** a user who is not connected gets a notification (Web Push, or a webhook such as ntfy or your own FCM / APNs bridge): `docs/im-push.md`, MCP tool `im_push`, SDK `enableWebPush`, `registerPush`. Check: `IM_PUSH_ALLOW_PRIVATE=true` on a test server and `node examples/im/tests/push.mjs`.
 - **Groups, announcements, replies, reactions, edits, deletes, read ticks, typing** are all in `docs/im-guide.md`.

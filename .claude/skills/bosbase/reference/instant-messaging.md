@@ -60,3 +60,7 @@ A user with no connected client gets a notification at the destinations they reg
 `im_conversations` (list, open, get, create_group, members, add_members, remove_member, set_role, leave, mute, archive,
 update_group, delete_group), `im_send`, `im_messages` (list, edit, delete, react, read, typing), `im_inbox`,
 `im_contacts`, `im_call`, `im_channel`, `im_push`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
+
+## Users of other systems and personal API keys
+
+A superuser registers an application (`POST /api/sso/apps`); its backend calls `POST /api/sso/token` with the application key (`Bearer bbsso_...`, body `{externalId, email, name, apiKey?}`) or the browser sends `{app, jwt}` (verified with the JWKS URL or the shared secret) and gets a BosBase user token. `POST /api/api-keys` (or `"apiKey"` in the exchange, or the superuser route `POST /api/admin/users/{id}/api-keys`) gives a personal key `bbu_...` that acts as the user on every route and on `/api/mcp`. Guide: `docs/sso-integration.md`.
