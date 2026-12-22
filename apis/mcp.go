@@ -44,7 +44,7 @@ The memory index (your main way to recall, no embeddings needed):
 - Give every memory worth finding again a "description": one line saying what it is about. Such memories are listed as "id | title: description" at the start of every session and in memory_context.
 - Read the index, decide yourself which memories matter for the task (by meaning, whatever the words or language) and read them with memory_get. Use memory_search only for what the index doesn't cover.
 - One memory = one fact. Before storing, look for it in the index: fix it with memory_update (and its description) instead of adding a duplicate; when the situation changed, store the new one with supersedes: [old id] so the history is kept; delete what was never true. Link related memories with memory_link.
-- In a shared space, when the memory of another member is wrong or outdated, store the correct one in that space with supersedes: [old id]. You can't replace it: it is marked as disputed until its author or a space admin settles it, so tell the user.
+- In a shared space, when the memory of another member is wrong or outdated, store the correct one in that space with supersedes: [old id]. You can't replace it: it is marked as disputed until its author or a space admin settles it, so tell the user. To settle a dispute in favour of an existing memory use memory_update {id, supersedes}.
 
 Remembering context across conversations:
 1. At the start of a conversation (and when the task or project changes) call memory_context with the user's request as query to recall what you know.

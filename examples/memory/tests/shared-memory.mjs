@@ -64,6 +64,15 @@ await mcp(member.token, "memory_delete", { ids: [c2.id] });
 check(!((await mcp(owner.token, "memory_get", { ids: [plain.id] })).items || [])[0]?.disputedBy, "a withdrawn memory no longer disputes");
 check((await mcp(outsider.token, "memory_store", { space, content: "x", supersedes: [plain.id] })).isError, "an outsider can't dispute");
 
+const keep = await mcp(owner.token, "memory_store", { space, title: "Port", content: "The API port is 80." });
+const newer = await mcp(member.token, "memory_store", { space, title: "Port changed", content: "The API port is 8090.", supersedes: [keep.id] });
+const byId = await mcp(member.token, "memory_get", { id: newer.id });
+check((byId.items || [])[0]?.id === newer.id, "memory_get accepts a single id", JSON.stringify(byId));
+const accepted = await mcp(owner.token, "memory_update", { space, id: newer.id, supersedes: [keep.id] });
+const portSearch = await found(member, { space, query: "API port" });
+check(!accepted.isError && portSearch.length === 1 && portSearch[0].id === newer.id, "a dispute is settled in favour of an existing memory", JSON.stringify([accepted, portSearch]));
+check(!((await mcp(owner.token, "memory_get", { ids: [keep.id] })).items || [])[0]?.disputedBy, "the replaced memory is no longer disputed");
+
 await mcp(owner.token, "space", { action: "delete", space });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

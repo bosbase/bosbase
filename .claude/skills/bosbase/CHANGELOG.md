@@ -7,6 +7,7 @@ The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosba
 
 - Team memory: the memories of your shared spaces are listed at the start of every session (`teamIndex`) with author and last change.
 - In a space only the author or an admin can replace a memory; `supersedes` by another member marks it as disputed (`disputedBy`) and keeps both.
+- `memory_update {supersedes}` settles a dispute in favour of an existing memory; `memory_get` also accepts `id`.
 - A project search also finds the shared memories saved without a project.
 
 ## 1.4.0

@@ -147,6 +147,7 @@ func init() {
 				"embeddingModel": str("Name of the model that computed \"embedding\" (default \"client\")."),
 				"description":    map[string]any{"type": "string", "description": "One line summary shown in the memory index; an empty string removes the memory from the index."},
 				"pinned":         map[string]any{"type": "boolean", "description": "Pin/unpin it as a core memory given to you at the start of every session."},
+				"supersedes":     strArr("Ids of memories which this existing one replaces, eg. to settle a dispute in favour of this memory (same rules as memory_store)."),
 			}, "id"),
 			Handler: mcpMemoryUpdate,
 		},
@@ -991,9 +992,14 @@ func mcpMemoryGet(e *core.RequestEvent, args json.RawMessage) (any, error) {
 
 	payload := struct {
 		Ids []string `json:"ids"`
+		// Id is accepted too: agents often pass it like to memory_update.
+		Id string `json:"id"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
+	}
+	if len(payload.Ids) == 0 && payload.Id != "" {
+		payload.Ids = []string{payload.Id}
 	}
 	if len(payload.Ids) == 0 {
 		return nil, mcpToolErr("ids is required.")
@@ -1121,6 +1127,8 @@ func mcpMemoryUpdate(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		// EmbeddingModel names the model that computed "embedding" (empty = "client")
 		EmbeddingModel string  `json:"embeddingModel"`
 		Description    *string `json:"description"`
+		// Supersedes are the ids of the memories which this existing one replaces.
+		Supersedes []string `json:"supersedes"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -1155,12 +1163,20 @@ func mcpMemoryUpdate(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		in.Metadata = &metadata
 	}
 
-	saved, warning, err := mcpSaveMemory(e, scope, current, in, nil)
+	disputed := []string{}
+	saved, warning, err := mcpSaveMemory(e, scope, current, in, func(txApp core.App, id string) error {
+		ids, err := mcpSupersede(txApp, scope, id, payload.Supersedes)
+		disputed = ids
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	result := saved.toMap()
+	if len(disputed) > 0 {
+		result["disputed"] = disputed
+	}
 	if warning != "" {
 		result["warning"] = warning
 	}

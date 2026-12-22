@@ -144,3 +144,10 @@ docker tag bosbase:0.0.31 bosbase/bosbase:0.0.31
 docker tag bosbase:0.0.31 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.31
 docker push bosbase/bosbase:latest
+
+# 0.0.32: settle a dispute with memory_update {supersedes}, memory_get accepts id
+docker build -t bosbase:0.0.32 -f docker/Dockerfile .
+docker tag bosbase:0.0.32 bosbase/bosbase:0.0.32
+docker tag bosbase:0.0.32 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.32
+docker push bosbase/bosbase:latest

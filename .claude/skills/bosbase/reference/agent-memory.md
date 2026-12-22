@@ -78,7 +78,7 @@ Working in it:
   outdated, store the correct one with `space` and `supersedes: ["<old id>"]`: both stay, the old one is marked
   **DISPUTED** (`disputedBy` in the results). Tell your user.
 - A disputed memory: read both versions. The author or an admin settles it with a new memory which
-  `supersedes` both, or deletes the wrong one.
+  `supersedes` both, keeps one of them with `memory_update {id, supersedes: ["<other id>"]}`, or deletes the wrong one.
 
 ## Don't save
 

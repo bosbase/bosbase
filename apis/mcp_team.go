@@ -37,6 +37,10 @@ func mcpSupersede(app core.App, scope *mcpScope, id string, oldIds []string) ([]
 			if err := mcpMarkSuperseded(app, scope.writeOwner, id, []string{old}); err != nil {
 				return nil, err
 			}
+			// a replaced memory is no longer disputed
+			if _, err := app.DB().Delete(mcpEdgesTable, dbx.HashExp{"owner": scope.writeOwner, "target": old, "relation": mcpDisputeRelation}).Execute(); err != nil {
+				return nil, err
+			}
 		} else {
 			relation = mcpDisputeRelation
 			disputed = append(disputed, old)
