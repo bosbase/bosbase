@@ -58,6 +58,7 @@ services:
       MAIL_HOSTNAME: ${MAIL_HOSTNAME}
       MAIL_PUBLIC_IP: ${MAIL_PUBLIC_IP:-}
       MAIL_USER_ACCESS: ${MAIL_USER_ACCESS:-false}
+      MAIL_MAX_ADDRESSES: ${MAIL_MAX_ADDRESSES:-10}
     ports:
       - "${MAIL_PORT:-25}:25"
     volumes:

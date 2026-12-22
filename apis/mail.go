@@ -102,15 +102,17 @@ func mailStatus(e *core.RequestEvent) error {
 		}
 	}
 	return e.JSON(http.StatusOK, map[string]any{
-		"enabled":     true,
-		"userAccess":  s.Config().AllowUsers || e.HasSuperuserAuth(),
-		"hostname":    s.Hostname(),
-		"smtp":        s.ListenAddr(),
-		"receiving":   s.ListenAddr() != "",
-		"domains":     names,
-		"maxMessage":  s.Config().MaxMessageBytes,
-		"sendPerHour": s.Config().SendPerHour,
-		"folders":     mailsvc.Folders,
+		"enabled":      true,
+		"userAccess":   s.Config().AllowUsers || e.HasSuperuserAuth(),
+		"hostname":     s.Hostname(),
+		"smtp":         s.ListenAddr(),
+		"receiving":    s.ListenAddr() != "",
+		"domains":      names,
+		"maxMessage":   s.Config().MaxMessageBytes,
+		"sendPerHour":  s.Config().SendPerHour,
+		"maxAddresses": s.Config().MaxAddresses,
+		"addresses":    s.Store.CountAddresses(e.Auth.Id),
+		"folders":      mailsvc.Folders,
 	})
 }
 
@@ -243,6 +245,8 @@ func mailAddressCreate(e *core.RequestEvent) error {
 	max := s.Config().MaxAddresses
 	if e.HasSuperuserAuth() {
 		max = 0
+	} else if mailsvc.IsReservedAddress(payload.Address) {
+		return e.BadRequestError("This address name is reserved. Choose another one.", nil)
 	}
 	a, err := s.Store.CreateAddress(owner, coll, payload.Address, payload.Name, max)
 	if err != nil {

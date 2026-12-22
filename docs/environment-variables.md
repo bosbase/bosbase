@@ -118,6 +118,7 @@ records and the API.
 | `MAIL_CERT`, `MAIL_KEY` | self-signed | TLS certificate files of the SMTP server. |
 | `MAIL_DIR` | `/pb/pb_data/mail` | Directory of the raw messages. |
 | `MAIL_SEND_PER_HOUR` | `100` | Messages a user can send per hour (negative: unlimited). |
+| `MAIL_MAX_ADDRESSES` | `10` | Addresses (mailboxes) a regular user can create (`1` = one mailbox per user, negative: unlimited). Superusers have no limit. Addresses are unique on the server, case-insensitive, and names such as `postmaster`, `admin` or `support` are reserved for superusers. |
 
 ## Memory tuning (new)
 

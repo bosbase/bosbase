@@ -361,7 +361,24 @@ func NormalizeAddress(a string) (local, domain, full string, err error) {
 	return local, domain, local + "@" + domain, nil
 }
 
-// CreateAddress creates a mailbox address for an owner. maxPerOwner <= 0 disables the limit.
+// reservedLocalParts are the names only a superuser can give to an address: they look official or are expected by
+// the other mail servers (RFC 2142, abuse reports) and would let a user pose as the operator.
+var reservedLocalParts = map[string]bool{
+	"postmaster": true, "abuse": true, "hostmaster": true, "webmaster": true, "root": true, "admin": true, "administrator": true,
+	"mailer-daemon": true, "mailerdaemon": true, "noreply": true, "no-reply": true, "donotreply": true, "do-not-reply": true,
+	"security": true, "support": true, "help": true, "info": true, "contact": true, "billing": true, "sales": true, "service": true,
+	"system": true, "bosbase": true, "staff": true, "team": true, "official": true, "ssl-admin": true, "www": true, "ftp": true,
+	"mail": true, "news": true, "usenet": true, "uucp": true, "nobody": true, "daemon": true, "bin": true, "sys": true,
+}
+
+// IsReservedAddress reports whether the local part of the address is reserved for the operator.
+func IsReservedAddress(address string) bool {
+	local, _, _, err := NormalizeAddress(address)
+	return err == nil && reservedLocalParts[local]
+}
+
+// CreateAddress creates a mailbox address for an owner. maxPerOwner <= 0 disables the limit. The address is unique
+// on the server (case-insensitive) and the limit holds under concurrent requests.
 func (s *Store) CreateAddress(owner, ownerCollection, address, name string, maxPerOwner int) (*Address, error) {
 	_, domain, full, err := NormalizeAddress(address)
 	if err != nil {
@@ -371,22 +388,31 @@ func (s *Store) CreateAddress(owner, ownerCollection, address, name string, maxP
 	if err != nil || !d.Enabled {
 		return nil, errors.New("the domain " + domain + " is not served by this server")
 	}
-	if maxPerOwner > 0 {
-		var n int
-		if err := s.db().NewQuery(fmt.Sprintf("SELECT COUNT(*) FROM {{%s}} WHERE [[owner]] = {:o}", addressesTable)).
-			Bind(dbx.Params{"o": owner}).Row(&n); err != nil {
-			return nil, err
-		}
-		if n >= maxPerOwner {
-			return nil, fmt.Errorf("you can have at most %d addresses", maxPerOwner)
-		}
-	}
 	a := &Address{}
-	err = s.db().NewQuery(fmt.Sprintf(`
-		INSERT INTO {{%s}} ([[owner]], [[ownerCollection]], [[address]], [[name]])
-		VALUES ({:owner}, {:coll}, {:address}, {:name})
-		RETURNING [[id]], [[owner]], [[ownerCollection]], [[address]], [[name]], [[created]]::text AS [[created]]`, addressesTable)).
-		Bind(dbx.Params{"owner": owner, "coll": ownerCollection, "address": full, "name": strings.TrimSpace(name)}).One(a)
+	err = s.app.RunInTransaction(func(tx core.App) error {
+		if maxPerOwner > 0 {
+			// one creation at a time per owner: two parallel requests can't both pass the limit
+			if _, err := tx.DB().NewQuery(`SELECT pg_advisory_xact_lock(hashtext({:k}))`).Bind(dbx.Params{"k": "mailaddr:" + owner}).Execute(); err != nil {
+				return err
+			}
+			var n int
+			if err := tx.DB().NewQuery(fmt.Sprintf("SELECT COUNT(*) FROM {{%s}} WHERE [[owner]] = {:o}", addressesTable)).
+				Bind(dbx.Params{"o": owner}).Row(&n); err != nil {
+				return err
+			}
+			if n >= maxPerOwner {
+				if maxPerOwner == 1 {
+					return errors.New("you can have only one address")
+				}
+				return fmt.Errorf("you can have at most %d addresses", maxPerOwner)
+			}
+		}
+		return tx.DB().NewQuery(fmt.Sprintf(`
+			INSERT INTO {{%s}} ([[owner]], [[ownerCollection]], [[address]], [[name]])
+			VALUES ({:owner}, {:coll}, {:address}, {:name})
+			RETURNING [[id]], [[owner]], [[ownerCollection]], [[address]], [[name]], [[created]]::text AS [[created]]`, addressesTable)).
+			Bind(dbx.Params{"owner": owner, "coll": ownerCollection, "address": full, "name": strings.TrimSpace(name)}).One(a)
+	})
 	if err != nil {
 		if strings.Contains(err.Error(), "idx__mail_addresses_address") || strings.Contains(err.Error(), "duplicate key") {
 			return nil, errors.New("the address is already taken")
@@ -394,6 +420,13 @@ func (s *Store) CreateAddress(owner, ownerCollection, address, name string, maxP
 		return nil, err
 	}
 	return a, nil
+}
+
+// CountAddresses returns the number of addresses of an owner.
+func (s *Store) CountAddresses(owner string) int {
+	var n int
+	_ = s.db().NewQuery(fmt.Sprintf("SELECT COUNT(*) FROM {{%s}} WHERE [[owner]] = {:o}", addressesTable)).Bind(dbx.Params{"o": owner}).Row(&n)
+	return n
 }
 
 const addressColumns = `[[id]], [[owner]], [[ownerCollection]], [[address]], [[name]], [[created]]::text AS [[created]]`

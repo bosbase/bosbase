@@ -65,6 +65,7 @@ services:
       MAIL_PUBLIC_IP: ${MAIL_PUBLIC_IP:-}
       # true: regular users get private mailboxes too (by default only superusers use the mail API)
       MAIL_USER_ACCESS: ${MAIL_USER_ACCESS:-false}
+      MAIL_MAX_ADDRESSES: ${MAIL_MAX_ADDRESSES:-10}
     ports:
       - "8090:8090"
       - "2678:2678"

@@ -76,6 +76,11 @@ func NewServeCommand(app core.App, showStartBanner bool) *cobra.Command {
 						mail.SendPerHour = n
 					}
 				}
+				if mail.MaxAddresses == 0 {
+					if n, err := strconv.Atoi(os.Getenv("MAIL_MAX_ADDRESSES")); err == nil && n != 0 {
+						mail.MaxAddresses = n
+					}
+				}
 				mailsvc.Register(app, mail)
 			}
 

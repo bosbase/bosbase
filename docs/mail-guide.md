@@ -52,8 +52,9 @@ environment:
 | `MAIL_CERT`, `MAIL_KEY` | `--mail-cert`, `--mail-key` | self-signed | TLS certificate of the SMTP server (STARTTLS). Other servers accept a self-signed certificate, use a real one if you can. |
 | `MAIL_DIR` | `--mail-dir` | `<data dir>/mail` | Directory of the raw messages (`.eml` files). Keep it on the persistent volume. |
 | `MAIL_SEND_PER_HOUR` | `--mail-send-per-hour` | `100` | Messages a user can send per hour (negative: unlimited). |
+| `MAIL_MAX_ADDRESSES` | | `10` | Addresses a regular user can create. `1` gives every user one mailbox (`name@your-domain`); negative: unlimited. Superusers have no limit. |
 
-Limits: 50 recipients per message, 25MB per message, 10 addresses per regular user (superusers: unlimited).
+Limits: 50 recipients per message, 25MB per message, 10 addresses per regular user by default, set `MAIL_MAX_ADDRESSES` to change it (superusers: unlimited). An address is unique on the server (case-insensitive: `Bob@` and `bob@` are the same address, a taken name is refused), and names such as `postmaster`, `abuse`, `admin`, `support` or `noreply` are reserved: only a superuser can create them.
 In a cluster enable the SMTP server on one node only (set `MAIL_SMTP_ADDR=off` on the others): the queue is safe to
 run on every node, the raw messages must be on a shared volume.
 
