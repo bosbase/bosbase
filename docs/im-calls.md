@@ -120,9 +120,15 @@ About one call in five needs a relay (symmetric NATs, corporate firewalls), so r
   a user can not use it to reach your internal network, and one credential has at most 8 allocations.
   `CALLS_TURN_SECRET` pins the shared secret (otherwise a random one is used, valid for this process: set it when you
   run several nodes).
+  **In Docker use the host network** (`network_mode: host`) for the embedded server: with published ports (and the
+  Docker proxy, one process per port of the relay range) the media between two relayed users loops back with a rewritten
+  source address, the permission check drops it and a call that needs the relay has no media. Otherwise use coturn.
 * **External coturn**: `CALLS_TURN_URLS=turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349` and
   `CALLS_TURN_SECRET=<static-auth-secret>` with `use-auth-secret` in `turnserver.conf`. Use `turns:` (TLS on 443) to
-  pass restrictive firewalls.
+  pass restrictive firewalls. In Docker run coturn on the host network, with `--use-auth-secret`,
+  `--static-auth-secret=<CALLS_TURN_SECRET>`, `--min-port`/`--max-port` (a small range, open it in the firewall),
+  `--no-tcp-relay` and `--denied-peer-ip` for the loopback, private and link-local ranges. Check it with
+  `examples/im/calls/simulate.sh <base>` and `RELAY=1`, which forces all the media through the relay.
 * **STUN**: `CALLS_STUN_URLS` (default `stun:stun.l.google.com:19302`; `off` to use none, eg. on a private network).
 
 ## Environment variables

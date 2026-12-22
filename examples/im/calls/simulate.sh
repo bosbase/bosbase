@@ -31,6 +31,6 @@ else
     ffmpeg -loglevel error -y -f lavfi -i "color=c=$c:s=320x240:r=30:d=2" -c:v libvpx -b:v 400k -g 10 -f ivf "$D/$n.ivf"
   done
 fi
-(cd "$HERE" && go run . -base "$BASE" ${PASSWORD:+-password "$PASSWORD"} -sim "$D") || echo "(some live checks failed)"
+(cd "$HERE" && go run . -base "$BASE" ${PASSWORD:+-password "$PASSWORD"} ${RELAY:+-relay} -sim "$D") || echo "(some live checks failed)"
 python3 "$HERE/analyze.py" "$D/rec" "$MODE" "$D"
 if [ -n "$KEEP" ]; then echo "recordings kept in $D"; else rm -rf "$D"; fi
