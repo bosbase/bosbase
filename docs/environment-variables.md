@@ -35,6 +35,18 @@ see `examples/im/support-agent.mjs`) or with the built-in LLM (`IM_SUPPORT_LLM_C
 `IM_SUPPORT_KNOWLEDGE_FILE`, `IM_SUPPORT_PROMPT_FILE`, `IM_SUPPORT_AGENT_NAME`, `IM_SUPPORT_GREETING`,
 `IM_SUPPORT_GUEST_DAYS`, `IM_SUPPORT_REPLIES_PER_HOUR`, `IM_SUPPORT_SESSIONS_PER_HOUR`) and the routes: [im-support.md](im-support.md).
 
+## Admin dashboard
+
+The dashboard (`/_/`) only lets **superusers** sign in: its sign-in form authenticates against the `_superusers`
+collection, and every API that the dashboard uses (collections, settings, logs, backups, users, ...) answers `403` to a
+regular user, even with a valid token or API key.
+
+`PB_DASHBOARD_ENABLED` defaults to `true`. Set it to `false` (and recreate the container) to stop serving the
+dashboard: `/_/` answers `404`. The HTTP API, MCP, the `bosbase superuser` command and `GET /api/health` are not
+affected, so a superuser still manages the server through the API and the CLI. Turn it back on to use the dashboard,
+or to open the first-run installer link (it needs the dashboard). The links of the superuser emails (password reset,
+verification) also point to the dashboard.
+
 ## Closed registration
 
 `PB_ADMIN_ONLY_REGISTRATION` defaults to `false`. Set it to `true` and recreate the container to close every

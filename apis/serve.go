@@ -82,6 +82,11 @@ func Serve(app core.App, config ServeConfig) error {
 
 	pbRouter.GET("/_/{path...}", Static(ui.DistDirFS, false)).
 		BindFunc(func(e *core.RequestEvent) error {
+			// PB_DASHBOARD_ENABLED=false: the admin dashboard is not served (the API and the CLI keep working)
+			if !core.DashboardEnabled() {
+				return e.NotFoundError("", nil)
+			}
+
 			// ignore root path
 			if e.Request.PathValue(StaticWildcardParam) != "" {
 				e.Response.Header().Set("Cache-Control", "max-age=1209600, stale-while-revalidate=86400")
