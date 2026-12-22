@@ -73,6 +73,7 @@ func init() {
 				obj(map[string]any{
 					"title":          str("Short title."),
 					"content":        str("The fact."),
+					"description":    str("One line summary for the memory index (only for memories you want listed at the start of every session)."),
 					"tags":           strArr("Tags."),
 					"pinned":         boolean("Pin it as a core memory (stable user preferences/identity, key project facts)."),
 					"kind":           map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "persona = stable attribute or preference of the user, episodic = event/decision/plan, instruction = long-term rule for the AI, fact = anything else."},
@@ -116,6 +117,9 @@ func init() {
 				"todos":     strArr("Open follow-ups (stored as memories tagged \"todo\"; mark them done with memory_update adding the \"done\" tag or delete them)."),
 				"tags":      strArr("Tags added to all the saved memories."),
 				"dedupe":    boolean("Update similar existing memories instead of creating duplicates (default true)."),
+				"summaryEmbedding": map[string]any{"type": "array", "items": map[string]any{"type": "number"},
+					"description": "Embedding of the summary computed by you (the facts take their own \"embedding\")."},
+				"embeddingModel": str("Name of the model that computed summaryEmbedding (default \"client\")."),
 			}),
 			Handler: mcpMemoryRemember,
 		},
@@ -147,14 +151,15 @@ func init() {
 				"project": str("Project of the memories."),
 				"facts":   factItems,
 				"decisions": map[string]any{"type": "array", "description": "Your decisions, one per fact (a fact without a decision is stored).", "items": obj(map[string]any{
-					"index":           integer("Index of the fact (0-based)."),
-					"action":          map[string]any{"type": "string", "enum": []string{"store", "skip", "update", "merge"}},
-					"targetIds":       strArr("update/merge/skip: ids of the existing memories concerned (update/merge replace the first one and delete the others)."),
-					"mergedContent":   str("update/merge: the final text of the memory (self-contained)."),
-					"mergedKind":      str("persona, episodic, instruction or fact."),
-					"mergedPriority":  integer("0-100, -1 = strict rule."),
-					"mergedEmbedding": map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of mergedContent computed by you."},
-					"embeddingModel":  str("Model of mergedEmbedding."),
+					"index":             integer("Index of the fact (0-based)."),
+					"action":            map[string]any{"type": "string", "enum": []string{"store", "skip", "update", "merge"}},
+					"targetIds":         strArr("update/merge/skip: ids of the existing memories concerned (update/merge replace the first one and delete the others)."),
+					"mergedContent":     str("update/merge: the final text of the memory (self-contained)."),
+					"mergedKind":        str("persona, episodic, instruction or fact."),
+					"mergedDescription": str("update/merge: the new index line of the memory."),
+					"mergedPriority":    integer("0-100, -1 = strict rule."),
+					"mergedEmbedding":   map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of mergedContent computed by you."},
+					"embeddingModel":    str("Model of mergedEmbedding."),
 				}, "index", "action")},
 				"tags": strArr("Tags added to all the saved memories."),
 			}, "facts"),
@@ -221,8 +226,8 @@ func mcpLoadContextRows(app core.App, owner string, where string, params dbx.Par
 	params["ctxLimit"] = limit
 	rows := []*mcpMemoryRow{}
 	err := app.DB().NewQuery(fmt.Sprintf(
-		"SELECT %s FROM {{%s}} WHERE [[owner]] = {:ctxOwner} AND %s ORDER BY %s LIMIT {:ctxLimit}",
-		mcpMemoryColumns, mcpMemoriesTable, where, order,
+		"SELECT %s FROM {{%s}} WHERE [[owner]] = {:ctxOwner} AND %s AND (%s) ORDER BY %s LIMIT {:ctxLimit}",
+		mcpMemoryColumns, mcpMemoriesTable, mcpNotSuperseded, where, order,
 	)).Bind(params).All(&rows)
 	return rows, err
 }
@@ -368,7 +373,7 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		})
 		if err == nil {
 			for _, n := range nodes {
-				if seen[n.row.Id] || len(associated) >= 4 {
+				if seen[n.row.Id] || n.row.metadata()["supersededBy"] != nil || len(associated) >= 4 {
 					continue
 				}
 				seen[n.row.Id] = true
@@ -413,8 +418,14 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		activity, _ = mcpLoadActivity(e.App, owner, []string{"[[readOnly]] = FALSE"}, dbx.Params{}, mcpContextActivityLimit)
 	}
 
+	// the memory index has its own budget on top of the briefing
+	index, indexOmitted, err := mcpMemoryIndex(e.App, owner, ns)
+	if err != nil {
+		return nil, err
+	}
+
 	// briefing
-	b := &mcpBriefing{max: maxChars}
+	b := &mcpBriefing{max: maxChars + mcpIndexMaxChars}
 	toItems := func(rows []*mcpMemoryRow, maxItemChars int) []map[string]any {
 		items := make([]map[string]any, len(rows))
 		for i, r := range rows {
@@ -432,6 +443,20 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 		for _, r := range instructionRows {
 			b.line(mcpBriefingLine(r.Title, r.Content, r.Namespace, mcpContextItemMaxChars))
 		}
+	}
+	if len(index) > 0 {
+		before := b.b.Len()
+		b.section("Memory index (id | title: description; read the relevant ones with memory_get)")
+		for _, line := range index {
+			b.line(line)
+		}
+		if indexOmitted > 0 {
+			b.line("- (more memories are not listed: find them with memory_search)")
+		}
+		// the other sections keep their budget
+		b.max = maxChars + b.b.Len() - before
+	} else {
+		b.max = maxChars
 	}
 	if len(pinnedRows) > 0 {
 		b.section("Core memories (pinned)")
@@ -552,6 +577,12 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 	result["capabilities"] = mcpMemoryCapabilities(e)
 	if searchMode != "" {
 		result["searchMode"] = searchMode
+	}
+	if len(index) > 0 {
+		result["index"] = index
+		if indexOmitted > 0 {
+			result["indexTruncated"] = true
+		}
 	}
 	if b.empty() {
 		result["briefing"] = "No memories yet. Store what matters with memory_store (pin stable preferences with pinned: true) and save each conversation with memory_remember."
@@ -712,18 +743,18 @@ func mcpContextInstructions(e *core.RequestEvent) string {
 	sessions, _ := ctx["sessions"].([]map[string]any)
 	todos, _ := ctx["todos"].([]map[string]any)
 	summaries, _ := ctx["projectSummaries"].([]map[string]any)
+	index, _ := ctx["index"].([]string)
 	caps := mcpMemoryCapabilities(e)
 	hint := ""
 	if embedding, _ := caps["serverEmbedding"].(bool); !embedding {
-		hint += "\n\nThis server has no embedding model for the memories: you embed the texts yourself, with one embedding model you always use (pass its name as embeddingModel). " +
-			"memory_store, the facts of memory_remember / memory_resolve and the messages of conversation_save take \"embedding\"; memory_search, memory_context and conversation_recall take the embedding of the query. " +
-			"Without an embedding the search is by keywords only."
+		hint += "\n\nThis server has no embedding model for the memories: recall through the memory index (give the memories a \"description\"), memory_search matches shared words only, so try a few wordings. " +
+			"Only if you have an embedding model at hand, pass its vectors as \"embedding\" and its name as embeddingModel (always the same model) when storing and searching."
 	}
 	if llm, _ := caps["serverLLM"].(bool); !llm {
 		hint += "\n\nThis server has no LLM to extract memories: extract them yourself (atomic, self-contained facts with kind and priority), save them with memory_resolve " +
 			"(you decide store, skip, update or merge against the similar memories) and keep the persona with memory_persona review then set."
 	}
-	if len(pinned)+len(sessions)+len(todos)+len(summaries) == 0 {
+	if len(pinned)+len(sessions)+len(todos)+len(summaries)+len(index) == 0 {
 		return "\n\nYour memory is empty for now: store durable facts with memory_store and save each conversation with memory_remember." + hint
 	}
 	return "\n\nWhat you remember about this user (call memory_context with the user's request for the relevant details):\n" + briefing + hint
@@ -748,6 +779,8 @@ type mcpFactInput struct {
 	// EmbeddingModel names the model that computed it (vectors of different models don't mix).
 	Embedding      []float64 `json:"embedding"`
 	EmbeddingModel string    `json:"embeddingModel"`
+	// Description is the one line summary of the memory index (stored in the metadata).
+	Description string `json:"description"`
 }
 
 func (f *mcpFactInput) UnmarshalJSON(b []byte) error {
@@ -757,7 +790,13 @@ func (f *mcpFactInput) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	type alias mcpFactInput
-	return json.Unmarshal(b, (*alias)(f))
+	if err := json.Unmarshal(b, (*alias)(f)); err != nil {
+		return err
+	}
+	if f.Description != "" {
+		f.Metadata = mcpSetDescription(f.Metadata, f.Description)
+	}
+	return nil
 }
 
 func mcpNormalizeFactText(s string) string {
@@ -771,7 +810,7 @@ func mcpNormalizeFactText(s string) string {
 func mcpFindDuplicate(e *core.RequestEvent, scope *mcpScope, namespace, text string, threshold float64, provided []float64, providedModel string) (*mcpMemoryRow, float64, []float64, string, error) {
 	sessionTag, _ := json.Marshal([]string{mcpSessionTag})
 	personaTag, _ := json.Marshal([]string{mcpPersonaTag})
-	base := "[[owner]] = {:owner} AND [[namespace]] = {:namespace} AND [[path]] = '' AND NOT [[tags]] @> {:sessionTag}::jsonb AND NOT [[tags]] @> {:personaTag}::jsonb"
+	base := mcpNotSuperseded + " AND [[owner]] = {:owner} AND [[namespace]] = {:namespace} AND [[path]] = '' AND NOT [[tags]] @> {:sessionTag}::jsonb AND NOT [[tags]] @> {:personaTag}::jsonb"
 	params := dbx.Params{"owner": scope.writeOwner, "namespace": namespace, "sessionTag": string(sessionTag), "personaTag": string(personaTag), "text": mcpNormalizeFactText(text)}
 
 	// exact match
@@ -835,7 +874,7 @@ func mcpRememberFact(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 	if err != nil {
 		return nil, err
 	}
-	hasMeta := fact.Kind != "" || fact.Priority != nil || strings.TrimSpace(fact.EventTime) != ""
+	hasMeta := fact.Kind != "" || fact.Priority != nil || strings.TrimSpace(fact.EventTime) != "" || fact.Description != ""
 	fact.Metadata = factMeta
 
 	var dup *mcpMemoryRow
@@ -881,6 +920,9 @@ func mcpRememberFact(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 				}
 			}
 			dupMeta, _ = mcpApplyFactMeta(dup.metadata(), fact.Kind, priority, fact.EventTime)
+			if fact.Description != "" {
+				dupMeta = mcpSetDescription(dupMeta, fact.Description)
+			}
 			before, _ := json.Marshal(dup.metadata())
 			after, _ := json.Marshal(dupMeta)
 			metaChanged = string(before) != string(after)
@@ -955,6 +997,10 @@ type mcpSessionInput struct {
 	Todos     []string       `json:"todos"`
 	Tags      []string       `json:"tags"`
 	Dedupe    *bool          `json:"dedupe"`
+
+	// SummaryEmbedding is the embedding of the session memory computed by the calling AI.
+	SummaryEmbedding []float64 `json:"summaryEmbedding"`
+	EmbeddingModel   string    `json:"embeddingModel"`
 
 	// SessionMemoryId updates this session memory instead of creating a new one
 	// (eg. the rolling summary of a conversation).
@@ -1108,6 +1154,9 @@ func mcpRememberSession(e *core.RequestEvent, scope *mcpScope, in *mcpSessionInp
 			Content:   &body,
 			Tags:      &tags,
 			Metadata:  &metadata,
+
+			Embedding:      in.SummaryEmbedding,
+			EmbeddingModel: strings.TrimSpace(in.EmbeddingModel),
 		}, func(txApp core.App, id string) error {
 			for _, factId := range factIds {
 				if _, err := mcpUpsertEdge(txApp, scope, factId, id, "noted_in", 1, nil); err != nil {

@@ -123,3 +123,17 @@ docker tag bosbase:0.0.28 bosbase/bosbase:0.0.28
 docker tag bosbase:0.0.28 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.28
 docker push bosbase/bosbase:latest
+
+# 0.0.29: keyword search for whole sentences and Chinese, more tools take client embeddings, the AI data of deleted users is removed
+docker build -t bosbase:0.0.29 -f docker/Dockerfile .
+docker tag bosbase:0.0.29 bosbase/bosbase:0.0.29
+docker tag bosbase:0.0.29 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.29
+docker push bosbase/bosbase:latest
+
+# 0.0.30: the memory index (descriptions listed at every session, no embeddings needed)
+docker build -t bosbase:0.0.30 -f docker/Dockerfile .
+docker tag bosbase:0.0.30 bosbase/bosbase:0.0.30
+docker tag bosbase:0.0.30 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.30
+docker push bosbase/bosbase:latest

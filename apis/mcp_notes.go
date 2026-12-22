@@ -64,6 +64,9 @@ func init() {
 				"title":    str("Optional title (defaults to the frontmatter title, the first # heading or the file name)."),
 				"tags":     strArr("Extra tags (inline #tags and frontmatter tags are detected automatically)."),
 				"metadata": map[string]any{"type": "object", "description": "Optional hidden JSON metadata."},
+				"embedding": map[string]any{"type": "array", "items": map[string]any{"type": "number"},
+					"description": "Embedding of the complete note (title and content) computed by you (no embedding provider needed on the server)."},
+				"embeddingModel": str("Name of the model that computed \"embedding\" (default \"client\")."),
 			}, "path", "content"),
 			Handler: mcpNoteWrite,
 		},
@@ -710,6 +713,9 @@ func mcpNoteWrite(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Title     *string         `json:"title"`
 		Tags      *[]string       `json:"tags"`
 		Metadata  *map[string]any `json:"metadata"`
+
+		Embedding      []float64 `json:"embedding"`
+		EmbeddingModel string    `json:"embeddingModel"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -768,6 +774,9 @@ func mcpNoteWrite(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Content:   &content,
 		Tags:      payload.Tags,
 		Metadata:  payload.Metadata,
+
+		Embedding:      payload.Embedding,
+		EmbeddingModel: strings.TrimSpace(payload.EmbeddingModel),
 	}
 	if current == nil && in.Tags == nil {
 		in.Tags = &[]string{}

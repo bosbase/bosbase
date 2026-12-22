@@ -116,6 +116,63 @@ check(/About the user/.test(ctx2.briefing) && /allergic/.test(ctx2.briefing), "t
 check(!JSON.stringify(await mcp(other.token, "memory_search", { query: "peanuts car", embedding: embed("peanuts car"), embeddingModel: M, includeShared: false })).includes("blue car"), "other users don't see the memories");
 check((await mcp(other.token, "memory_persona", {})).exists === false, "other users don't see the persona");
 
+// keyword search (no embedding): whole sentences and Chinese
+const K = "k" + run;
+await mcp(u.token, "memory_store", { project: K, title: "Coffee", content: "The user prefers espresso coffee with milk" });
+await mcp(u.token, "memory_store", { project: K, title: "过敏", content: "用户对花生严重过敏，吃饭时要避开" });
+const kw = async (query) => (await mcp(u.token, "memory_search", { project: K, query, includeShared: false })).results.map((x) => x.title);
+check((await kw("what coffee does the user like"))[0] === "Coffee", "a whole English question is found by its words");
+check((await kw("他会对花生过敏吗"))[0] === "过敏", "a whole Chinese question is found");
+check((await kw("quantum physics")).length === 0, "unrelated queries find nothing");
+const kr = await mcp(u.token, "memory_resolve", { project: K, facts: [{ content: "The user prefers espresso coffee without milk" }] });
+check(kr.facts?.[0]?.candidates?.length >= 1, "memory_resolve finds a slightly different memory without embeddings", JSON.stringify(kr).slice(0, 300));
+await mcp(u.token, "conversation_save", { project: K, messages: [{ role: "user", content: "我下个月想买一辆车" }], autoSummarize: false });
+check((await mcp(u.token, "conversation_recall", { query: "买车", project: K })).count >= 1, "conversation_recall finds a two character Chinese word");
+
+// the other tools take the embeddings of the AI too
+const nt = await mcp(u.token, "note_write", { project: K, path: "garage.md", content: "My red car", embedding: embed("red car"), embeddingModel: M });
+check(!nt.isError && (await mcp(u.token, "memory_search", { project: K, query: "automobile", embedding: embed("red automobile"), embeddingModel: M, includeShared: false })).results.some((x) => x.id === nt.id), "note_write stores the embedding of the AI", JSON.stringify(nt));
+const rm = await mcp(u.token, "memory_remember", { project: K, title: "trip", summary: "Planned the trip", summaryEmbedding: embed("holiday journey"), embeddingModel: M });
+check(rm.session?.id && (await mcp(u.token, "memory_search", { project: K, query: "zzz", embedding: embed("holiday journey"), embeddingModel: M, includeShared: false })).results.some((x) => x.id === rm.session.id), "memory_remember stores the embedding of the summary", JSON.stringify(rm));
+const ka = await mcp(u.token, "knowledge_associate", { project: K, query: "zzz", embedding: embed("red car"), embeddingModel: M });
+check(!ka.isError && ka.seeds.length >= 1, "knowledge_associate takes the embedding of the query", JSON.stringify(ka).slice(0, 300));
+
+// the memory index: descriptions listed at every session, matched by the AI, read by id
+const X = "x" + run;
+const d1 = await mcp(u.token, "memory_store", { project: X, title: "Nuts", content: "The user is allergic to peanuts and cashews.", description: "food allergy: what the user must not eat" });
+await mcp(u.token, "memory_store", { project: X, title: "Plain", content: "no description here" });
+let cx = await mcp(u.token, "memory_context", { project: X });
+check(cx.index?.length === 1 && cx.index[0].includes(d1.id) && /food allergy/.test(cx.briefing), "memory_context lists the memories which have a description", JSON.stringify(cx.index));
+const got = await mcp(u.token, "memory_get", { ids: [d1.id] });
+check(JSON.stringify(got).includes("cashews"), "the listed id gives the full memory");
+const ini = await api("POST", "/api/mcp", u.token, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+check(ini.data.result.instructions.includes(d1.id) && /memory index/.test(ini.data.result.instructions), "the initialize instructions carry the index and the method");
+await mcp(u.token, "memory_update", { id: d1.id, description: "nut allergy" });
+cx = await mcp(u.token, "memory_context", { project: X });
+check(/nut allergy/.test(cx.index?.[0]) && !/food allergy/.test(cx.index[0]), "memory_update changes the index line", JSON.stringify(cx.index));
+await mcp(u.token, "memory_update", { id: d1.id, description: "" });
+check(!(await mcp(u.token, "memory_context", { project: X })).index, "an empty description removes the memory from the index");
+await mcp(u.token, "memory_remember", { project: X, facts: [{ content: "The deploy key lives in the vault", description: "where the deploy key is" }] });
+await mcp(u.token, "memory_resolve", { project: X, facts: [{ content: "The team meets on Fridays", description: "weekly meeting day" }], decisions: [{ index: 0, action: "store" }] });
+cx = await mcp(u.token, "memory_context", { project: X });
+check(cx.index?.length === 2, "facts of memory_remember and memory_resolve can be listed", JSON.stringify(cx.index));
+check(!((await mcp(other.token, "memory_context", { project: X })).index), "the index is private to the user");
+// superseding keeps the history but recalls only the new memory
+const Y = "y" + run;
+const o1 = await mcp(u.token, "memory_store", { project: Y, title: "Office", content: "The office is in Berlin", description: "where the office is" });
+const n1 = await mcp(u.token, "memory_store", { project: Y, title: "Office", content: "The office moved to Munich", description: "where the office is now", supersedes: [o1.id], dedupe: true });
+let cy = await mcp(u.token, "memory_context", { project: Y, query: "office" });
+check(n1.id && cy.index.length === 1 && cy.index[0].includes(n1.id) && !/Berlin/.test(cy.briefing), "a superseded memory leaves the index and the briefing", JSON.stringify(cy.index) + cy.briefing);
+let sy = (await mcp(u.token, "memory_search", { project: Y, query: "office", includeShared: false })).results.map((x) => x.id);
+check(sy.length === 1 && sy[0] === n1.id, "and the search", JSON.stringify(sy));
+sy = (await mcp(u.token, "memory_search", { project: Y, query: "office", includeShared: false, includeSuperseded: true })).results.map((x) => x.id);
+check(sy.includes(o1.id), "but stays available as history");
+const hist = await mcp(u.token, "memory_get", { ids: [o1.id] });
+check(JSON.stringify(hist).includes(n1.id), "the old memory points to the new one");
+check((await mcp(other.token, "memory_store", { project: Y, content: "hijack", supersedes: [n1.id] })).isError, "another user can't supersede it");
+check(/\(fact, \d{4}-\d\d-\d\d\)/.test(cy.index[0]), "the index lines show the kind and date", cy.index[0]);
+console.log("TEST_USERS", u.id, other.id);
+
 for (const x of [u, other]) await api("DELETE", `/api/collections/users/records/${x.id}`, su);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

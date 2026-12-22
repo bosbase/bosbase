@@ -213,6 +213,12 @@ Claude Desktop / Cursor 等（`mcp.json`）：
 | 画像 | `memory_persona` 的 `review` 返回当前画像、之后变化的记忆和写作指引；`set` 保存 AI 写好的画像（画像为空时只标记已复核） |
 | 自动发现 | `initialize` 说明和 `memory_context`（`capabilities`）会告诉 AI 服务端没有向量模型或 LLM，以及该怎么做 |
 
+`note_write`（整篇笔记的 `embedding`）、`memory_remember`（`summaryEmbedding`）和 `knowledge_associate`（查询的 `embedding`）同样接收你的向量。
+
+**关键词检索**（没有向量时使用，也是混合检索的关键词部分）：文本包含查询中任一有意义的词即可命中，命中的词越多排名越靠前。中文、日文和韩文按相邻两字匹配。它只能匹配相同的词，不能按含义匹配；按含义匹配需要向量。
+
+**删除用户**：同时删除该用户的私有记忆、对话、活动记录、空间成员身份和 LLM 通道。共享空间里的记忆保留。
+
 ## 4. 向量模型供应商（超级用户）
 
 记忆和笔记由存在数据库里的供应商生成向量，支持所有 OpenAI 兼容的 `/embeddings` 接口（OpenAI、OpenRouter、Azure 网关、Ollama、vLLM、Jina、Voyage 等）。修改后立即生效，不需要重启服务。

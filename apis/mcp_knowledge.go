@@ -68,15 +68,17 @@ func init() {
 				"by spreading from the best hits along wikilinks, typed relations, backlinks, semantic neighbours and shared tags. Each result explains its association path. " +
 				"Use it to explore a topic, gather background before answering, or find connected ideas.",
 			InputSchema: obj(map[string]any{
-				"query":         str("Question or topic (seeds are the best search hits)."),
-				"ids":           strArr("Seed note/memory ids (instead of or in addition to query)."),
-				"project":       str("Restrict to a project (knowledge base)."),
-				"depth":         integer("Association hops (default 2, max 3)."),
-				"limit":         integer("Max associated results (default 15, max 50)."),
-				"includeShared": boolean("Include the public knowledge bases (default true)."),
-				"semantic":      boolean("Follow implicit semantic neighbours (default true)."),
-				"tags":          boolean("Follow shared tags (default true)."),
-				"relations":     strArr("Only follow these explicit relation types (default all)."),
+				"query":          str("Question or topic (seeds are the best search hits)."),
+				"embedding":      map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of the query computed by you."},
+				"embeddingModel": str("Name of the model that computed \"embedding\"."),
+				"ids":            strArr("Seed note/memory ids (instead of or in addition to query)."),
+				"project":        str("Restrict to a project (knowledge base)."),
+				"depth":          integer("Association hops (default 2, max 3)."),
+				"limit":          integer("Max associated results (default 15, max 50)."),
+				"includeShared":  boolean("Include the public knowledge bases (default true)."),
+				"semantic":       boolean("Follow implicit semantic neighbours (default true)."),
+				"tags":           boolean("Follow shared tags (default true)."),
+				"relations":      strArr("Only follow these explicit relation types (default all)."),
 			}),
 			ReadOnly: true,
 			Handler:  mcpKnowledgeAssociate,
@@ -476,7 +478,7 @@ func mcpKnowledgeAssociate(e *core.RequestEvent, args json.RawMessage) (any, err
 	seedArgs := map[string]any{"includeShared": includeShared}
 	raw := map[string]any{}
 	_ = json.Unmarshal(args, &raw)
-	for _, k := range []string{"ownerId", "shared"} {
+	for _, k := range []string{"ownerId", "shared", "embedding", "embeddingModel"} {
 		if v, ok := raw[k]; ok {
 			seedArgs[k] = v
 		}

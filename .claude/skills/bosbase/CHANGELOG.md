@@ -3,6 +3,17 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.4.0
+
+- The memory index method (`reference/agent-memory.md`): `description` on `memory_store`, `memory_update` and the facts; `memory_context` returns the `index`, read the entries with `memory_get`. No embeddings needed.
+- `memory_store {supersedes}`: replace an outdated memory and keep it as history (`memory_search {includeSuperseded}`).
+- Keyword search keeps the words of scripts with combining marks (Hindi, Thai) whole.
+
+## 1.3.1
+
+- `note_write`, `memory_remember` (`summaryEmbedding`) and `knowledge_associate` accept your own embeddings.
+- Keyword search (without embeddings) matches any meaningful word of the query, Chinese by character pairs.
+
 ## 1.3.0
 
 - Memories without a server embedding model or LLM: pass your own `embedding` and `embeddingModel` to `memory_store`, `memory_update`, `memory_resolve`, `conversation_save`, `memory_search`, `memory_context` and `conversation_recall`.

@@ -213,6 +213,8 @@ type mcpResolveDecision struct {
 	MergedContent  string   `json:"merged_content"`
 	MergedKind     string   `json:"merged_kind"`
 	MergedPriority *int     `json:"merged_priority"`
+	// MergedDescription is the index line of the merged memory.
+	MergedDescription string `json:"merged_description"`
 	// MergedEmbedding is the embedding of the merged content computed by the calling AI.
 	MergedEmbedding []float64 `json:"merged_embedding"`
 	EmbeddingModel  string    `json:"embedding_model"`
@@ -443,6 +445,11 @@ func mcpApplyMerge(e *core.RequestEvent, scope *mcpScope, fact mcpFactInput, tar
 	metadata, err := mcpApplyFactMeta(metadata, kind, priority, eventTime)
 	if err != nil {
 		return nil, err
+	}
+	if description := d.MergedDescription; description != "" {
+		metadata = mcpSetDescription(metadata, description)
+	} else if fact.Description != "" {
+		metadata = mcpSetDescription(metadata, fact.Description)
 	}
 	metadata["mergedAt"] = time.Now().UTC().Format(time.RFC3339)
 
@@ -719,14 +726,15 @@ func mcpClientModelLabel(vector []float64, label string) string {
 // -------------------------------------------------------------------
 
 type mcpResolveDecisionArg struct {
-	Index           int       `json:"index"`
-	Action          string    `json:"action"`
-	TargetIds       []string  `json:"targetIds"`
-	MergedContent   string    `json:"mergedContent"`
-	MergedKind      string    `json:"mergedKind"`
-	MergedPriority  *int      `json:"mergedPriority"`
-	MergedEmbedding []float64 `json:"mergedEmbedding"`
-	EmbeddingModel  string    `json:"embeddingModel"`
+	Index             int       `json:"index"`
+	Action            string    `json:"action"`
+	TargetIds         []string  `json:"targetIds"`
+	MergedContent     string    `json:"mergedContent"`
+	MergedKind        string    `json:"mergedKind"`
+	MergedPriority    *int      `json:"mergedPriority"`
+	MergedDescription string    `json:"mergedDescription"`
+	MergedEmbedding   []float64 `json:"mergedEmbedding"`
+	EmbeddingModel    string    `json:"embeddingModel"`
 }
 
 // mcpMemoryResolve saves facts without duplicates, the AI decides: without decisions it
@@ -826,6 +834,7 @@ func mcpMemoryResolve(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		decisions[d.Index] = mcpResolveDecision{
 			Index: d.Index, Action: action, TargetIds: d.TargetIds, MergedContent: d.MergedContent, MergedKind: d.MergedKind,
 			MergedPriority: d.MergedPriority, MergedEmbedding: d.MergedEmbedding, EmbeddingModel: d.EmbeddingModel,
+			MergedDescription: d.MergedDescription,
 		}
 	}
 	items := make([]mcpPendingFact, len(facts))
@@ -955,9 +964,9 @@ func mcpMemoryCapabilities(e *core.RequestEvent) map[string]any {
 	result := map[string]any{"serverEmbedding": embedding, "serverLLM": llm}
 	switch {
 	case !embedding && !llm:
-		result["note"] = "No embedding provider and no LLM channel: pass \"embedding\" (computed by you) to memory_store/memory_search and use memory_resolve and memory_persona review/set."
+		result["note"] = "No embedding provider and no LLM channel: recall through the memory index (\"description\" on memory_store), use memory_resolve and memory_persona review/set. Pass \"embedding\" only if you have an embedding model."
 	case !embedding:
-		result["note"] = "No embedding provider: pass \"embedding\" (computed by you) to memory_store and memory_search, otherwise the search is by keywords."
+		result["note"] = "No embedding provider: recall through the memory index; memory_search matches words unless you pass \"embedding\" of your own embedding model."
 	case !llm:
 		result["note"] = "No LLM channel: use memory_resolve and memory_persona review/set instead of memory_extract and refresh."
 	}

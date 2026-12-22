@@ -69,6 +69,8 @@ func init() {
 				"tags":           strArr("Optional tags used for filtering."),
 				"metadata":       map[string]any{"type": "object", "description": "Optional arbitrary JSON metadata."},
 				"embedding":      numArr("Optional precomputed embedding. When omitted the server computes it (if an embedding provider is configured)."),
+				"description":    map[string]any{"type": "string", "description": "One line summary (what the memory is about, enough to decide whether to read it). Memories with a description are listed in the memory index given to you at the start of every session."},
+				"supersedes":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Ids of your memories which this one replaces (the situation changed). They are kept as history but no longer listed or found."},
 				"pinned":         map[string]any{"type": "boolean", "description": "Pin it as a core memory: pinned memories are given to you at the start of every session (use for stable user preferences, identity, key project facts)."},
 				"kind":           map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "Type of the memory: persona (stable attribute or preference of the user), episodic (event, decision, plan), instruction (long-term rule for the AI), fact (anything else). Persona and instruction memories feed the user persona."},
 				"priority":       map[string]any{"type": "integer", "description": "Importance 0-100 (80+ core, 50-79 normal), -1 for a strict global rule. Important memories rank higher in searches; instructions with 90+ (or -1) are always given at the start of a session."},
@@ -92,18 +94,19 @@ func init() {
 			Name:        "memory_search",
 			Description: "Search memories with a hybrid of meaning (vector similarity) and keywords: both rankings are fused (reciprocal rank fusion) and important memories rank a little higher. Optionally expand each hit with its graph neighbours.",
 			InputSchema: obj(map[string]any{
-				"query":          str("Natural language query."),
-				"project":        str("Restrict to a project (all projects when omitted)."),
-				"tags":           strArr("Only return memories having all of these tags."),
-				"limit":          integer("Max results (default 10, max 100)."),
-				"minScore":       map[string]any{"type": "number", "description": "Minimum cosine similarity (0..1) for semantic hits."},
-				"mode":           map[string]any{"type": "string", "enum": []string{"auto", "hybrid", "semantic", "keyword"}, "description": "Search mode. Defaults to \"auto\" (hybrid when an embedding provider is configured, else keyword)."},
-				"kind":           map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "Only memories of this type."},
-				"embedding":      numArr("Optional precomputed query embedding. Without an embedding provider on the server, compute it yourself (with the model you used for the memories) for a search by meaning."),
-				"embeddingModel": str("Name of the model that computed \"embedding\" (as given when the memories were stored). Only the memories embedded with it are searched."),
-				"includeShared":  map[string]any{"type": "boolean", "description": "Also search the public knowledge bases (shared notes). Defaults to true."},
-				"expandDepth":    integer("If > 0, also return graph neighbours of the hits up to this depth (max 2)."),
-				"folder":         str("Only notes inside this vault folder."),
+				"query":             str("Natural language query."),
+				"project":           str("Restrict to a project (all projects when omitted)."),
+				"tags":              strArr("Only return memories having all of these tags."),
+				"limit":             integer("Max results (default 10, max 100)."),
+				"minScore":          map[string]any{"type": "number", "description": "Minimum cosine similarity (0..1) for semantic hits."},
+				"mode":              map[string]any{"type": "string", "enum": []string{"auto", "hybrid", "semantic", "keyword"}, "description": "Search mode. Defaults to \"auto\" (hybrid when an embedding provider is configured, else keyword)."},
+				"kind":              map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "Only memories of this type."},
+				"embedding":         numArr("Optional precomputed query embedding. Without an embedding provider on the server, compute it yourself (with the model you used for the memories) for a search by meaning."),
+				"embeddingModel":    str("Name of the model that computed \"embedding\" (as given when the memories were stored). Only the memories embedded with it are searched."),
+				"includeSuperseded": map[string]any{"type": "boolean", "description": "Also search the memories replaced by newer ones (history)."},
+				"includeShared":     map[string]any{"type": "boolean", "description": "Also search the public knowledge bases (shared notes). Defaults to true."},
+				"expandDepth":       integer("If > 0, also return graph neighbours of the hits up to this depth (max 2)."),
+				"folder":            str("Only notes inside this vault folder."),
 			}, "query"),
 			ReadOnly: true,
 			Handler:  mcpMemorySearch,
@@ -142,6 +145,7 @@ func init() {
 				"metadata":       map[string]any{"type": "object", "description": "Replace metadata."},
 				"embedding":      numArr("Optional precomputed embedding for the new content."),
 				"embeddingModel": str("Name of the model that computed \"embedding\" (default \"client\")."),
+				"description":    map[string]any{"type": "string", "description": "One line summary shown in the memory index; an empty string removes the memory from the index."},
 				"pinned":         map[string]any{"type": "boolean", "description": "Pin/unpin it as a core memory given to you at the start of every session."},
 			}, "id"),
 			Handler: mcpMemoryUpdate,
@@ -676,6 +680,9 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		EventTime string           `json:"eventTime"`
 		// EmbeddingModel names the model that computed "embedding" (empty = "client")
 		EmbeddingModel string `json:"embeddingModel"`
+		Description    string `json:"description"`
+		// Supersedes are the ids of the memories which this one replaces.
+		Supersedes []string `json:"supersedes"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -688,12 +695,15 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if payload.Description != "" {
+		payload.Metadata = mcpSetDescription(payload.Metadata, payload.Description)
+	}
 	tags := payload.Tags
 	if tags == nil {
 		tags = []string{}
 	}
 
-	if payload.Dedupe && len(payload.Relations) == 0 {
+	if payload.Dedupe && len(payload.Relations) == 0 && len(payload.Supersedes) == 0 {
 		fact, err := mcpRememberFact(e, scope, payload.Namespace, mcpFactInput{
 			Title:     payload.Title,
 			Content:   payload.Content,
@@ -718,6 +728,14 @@ func mcpMemoryStore(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Pinned:         payload.Pinned,
 		EmbeddingModel: mcpClientModelLabel(payload.Embedding, payload.EmbeddingModel),
 	}, func(txApp core.App, id string) error {
+		if err := mcpMarkSuperseded(txApp, scope.writeOwner, id, payload.Supersedes); err != nil {
+			return err
+		}
+		for _, old := range payload.Supersedes {
+			if _, err := mcpUpsertEdge(txApp, scope, id, old, "supersedes", 1, nil); err != nil {
+				return err
+			}
+		}
 		for _, rel := range payload.Relations {
 			source, target := id, rel.Target
 			if rel.Incoming {
@@ -781,6 +799,8 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Folder        string    `json:"folder"`
 		Kind          string    `json:"kind"`
 		NoTouch       bool      `json:"noTouch"`
+		// IncludeSuperseded also searches the memories replaced by newer ones (history).
+		IncludeSuperseded bool `json:"includeSuperseded"`
 		// EmbeddingModel names the model of a client provided embedding (only the memories embedded with it are searched).
 		EmbeddingModel string `json:"embeddingModel"`
 	}{}
@@ -806,6 +826,9 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 
 	params := dbx.Params{"limit": candidates}
 	filters := []string{mcpOwnerParams(owners, params)}
+	if !payload.IncludeSuperseded {
+		filters = append(filters, mcpNotSuperseded)
+	}
 	if kind := strings.ToLower(strings.TrimSpace(payload.Kind)); kind != "" {
 		params["kind"] = kind
 		filters = append(filters, "[[metadata]]->>'kind' = {:kind}")
@@ -879,12 +902,8 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		if payload.Query == "" {
 			return nil, mcpToolErr("query is required for keyword search.")
 		}
-		params["q"] = payload.Query
-		params["like"] = "%" + escapeLike(payload.Query) + "%"
-		keywordFilters := append([]string{
-			`(to_tsvector('simple', [[title]] || ' ' || [[content]]) @@ plainto_tsquery('simple', {:q})
-				OR [[content]] ILIKE {:like} OR [[title]] ILIKE {:like})`,
-		}, filters...)
+		match, score := mcpKeywordMatch("[[title]] || ' ' || [[content]]", payload.Query, params)
+		keywordFilters := append([]string{match}, filters...)
 		if usedMode == "semantic" && !fuse {
 			// complete with the memories not covered by the semantic search
 			// (no embedding or embedded with another model)
@@ -893,13 +912,11 @@ func mcpMemorySearch(e *core.RequestEvent, args json.RawMessage) (any, error) {
 
 		keywordRows := []*mcpMemoryRow{}
 		err = e.App.DB().NewQuery(fmt.Sprintf(
-			`SELECT %s, ts_rank(to_tsvector('simple', [[title]] || ' ' || [[content]]), plainto_tsquery('simple', {:q}))
-				+ (CASE WHEN [[title]] ILIKE {:like} THEN 0.2 ELSE 0 END)
-				+ (CASE WHEN [[content]] ILIKE {:like} THEN 0.1 ELSE 0 END) AS [[score]]
+			`SELECT %s, %s AS [[score]]
 			FROM {{%s}} WHERE %s
 			ORDER BY [[score]] DESC, [[updated]] DESC
 			LIMIT {:limit}`,
-			mcpMemoryColumns, mcpMemoriesTable, strings.Join(keywordFilters, " AND "),
+			mcpMemoryColumns, score, mcpMemoriesTable, strings.Join(keywordFilters, " AND "),
 		)).Bind(params).All(&keywordRows)
 		if err != nil {
 			return nil, err
@@ -1094,7 +1111,8 @@ func mcpMemoryUpdate(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Embedding []float64       `json:"embedding"`
 		Pinned    *bool           `json:"pinned"`
 		// EmbeddingModel names the model that computed "embedding" (empty = "client")
-		EmbeddingModel string `json:"embeddingModel"`
+		EmbeddingModel string  `json:"embeddingModel"`
+		Description    *string `json:"description"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -1119,6 +1137,14 @@ func mcpMemoryUpdate(e *core.RequestEvent, args json.RawMessage) (any, error) {
 	}
 	if payload.Namespace != nil {
 		in.Namespace = *payload.Namespace
+	}
+	if payload.Description != nil {
+		base := current.metadata()
+		if payload.Metadata != nil {
+			base = *payload.Metadata
+		}
+		metadata := mcpSetDescription(base, *payload.Description)
+		in.Metadata = &metadata
 	}
 
 	saved, warning, err := mcpSaveMemory(e, scope, current, in, nil)

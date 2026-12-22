@@ -175,7 +175,7 @@ func mcpSanitizeActivityValue(key string, v any) any {
 		}
 		return result
 	case []any:
-		if lowerKey == "embedding" || lowerKey == "vector" || lowerKey == "queryvector" {
+		if strings.HasSuffix(lowerKey, "embedding") || lowerKey == "vector" || lowerKey == "queryvector" {
 			return fmt.Sprintf("<vector %d>", len(vv))
 		}
 		limit := min(len(vv), 20)

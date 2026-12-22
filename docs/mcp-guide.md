@@ -219,6 +219,12 @@ The server doesn't need an embedding provider or an LLM channel: the AI of the u
 | Persona | `memory_persona` `review` returns the current persona, the memories that changed since and the guidelines; `set` saves the persona the AI wrote (an empty persona only marks the memories as reviewed) |
 | Discovery | `initialize` instructions and `memory_context` (`capabilities`) tell the AI that the server has no embedding model / LLM and what to do |
 
+`note_write` (`embedding` of the complete note), `memory_remember` (`summaryEmbedding`) and `knowledge_associate` (`embedding` of the query) accept your vectors too.
+
+**Keyword search** (used without an embedding, and as the keyword half of the hybrid search): a text matches when it contains any meaningful word of the query, and texts containing more of them rank higher. Chinese, Japanese and Korean are matched by character pairs. It finds shared words, not shared meaning; use embeddings for that.
+
+**Deleted users**: deleting a user also deletes their private memories, conversations, activity, space memberships and LLM channels. Memories in shared spaces stay.
+
 ```json
 {"name":"memory_store","arguments":{"content":"The user is allergic to peanuts","kind":"persona","priority":100,"embedding":[0.01,-0.2],"embeddingModel":"my-model"}}
 {"name":"memory_search","arguments":{"query":"food to avoid","embedding":[0.02,-0.1],"embeddingModel":"my-model"}}

@@ -40,6 +40,11 @@ var mcpSupportedProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11
 const mcpServerInstructions = `BosBase memory server: your persistent long-term memory, backed by PostgreSQL + pgvector.
 Use it proactively: whatever you learn that may matter later (user preferences, facts, decisions, conventions, solutions, todos) should be stored here, and you should search it before answering questions that may depend on earlier knowledge.
 
+The memory index (your main way to recall, no embeddings needed):
+- Give every memory worth finding again a "description": one line saying what it is about. Such memories are listed as "id | title: description" at the start of every session and in memory_context.
+- Read the index, decide yourself which memories matter for the task (by meaning, whatever the words or language) and read them with memory_get. Use memory_search only for what the index doesn't cover.
+- One memory = one fact. Before storing, look for it in the index: fix it with memory_update (and its description) instead of adding a duplicate; when the situation changed, store the new one with supersedes: [old id] so the history is kept; delete what was never true. Link related memories with memory_link.
+
 Remembering context across conversations:
 1. At the start of a conversation (and when the task or project changes) call memory_context with the user's request as query to recall what you know.
 2. During the conversation store durable facts with memory_store (dedupe: true avoids duplicates); pin stable user preferences/identity and key project facts with pinned: true so they are always given to you.
@@ -76,6 +81,8 @@ BosBase backend API: the whole BosBase HTTP API is available with the same token
 - collections_list / collection_get (superusers) describe the collections schema.`
 
 func bindMcpApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
+	mcpBindUserCleanup(app)
+
 	sub := rg.Group("/mcp").Bind(RequireAuth())
 	sub.POST("", mcpHandle)
 	sub.GET("", mcpMethodNotAllowed)

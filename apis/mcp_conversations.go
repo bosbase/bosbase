@@ -568,8 +568,7 @@ func mcpRecallConversations(e *core.RequestEvent, owner string, opts mcpRecallOp
 	}
 
 	if len(hits) < limit {
-		params["q"] = query
-		params["like"] = "%" + escapeLike(query) + "%"
+		match, score := mcpKeywordMatch("m.[[content]]", query, params)
 		exclude := ""
 		if len(hits) > 0 {
 			ids := make([]string, len(hits))
@@ -582,11 +581,11 @@ func mcpRecallConversations(e *core.RequestEvent, owner string, opts mcpRecallOp
 		}
 		keywordHits := []*mcpMessageRow{}
 		if err := e.App.DB().NewQuery(fmt.Sprintf(`
-			SELECT %s, ts_rank(to_tsvector('simple', m.[[content]]), plainto_tsquery('simple', {:q})) * 0.5 AS [[score]]
+			SELECT %s, (%s) * 0.5 AS [[score]]
 			FROM {{%s}} m JOIN {{%s}} c ON c.[[id]] = m.[[conversation]]
-			WHERE %s%s AND (to_tsvector('simple', m.[[content]]) @@ plainto_tsquery('simple', {:q}) OR m.[[content]] ILIKE {:like})
+			WHERE %s%s AND %s
 			ORDER BY [[score]] DESC, m.[[created]] DESC LIMIT {:limit}`,
-			mcpMessageColumns, mcpMessagesTable, mcpConversationsTable, where, exclude,
+			mcpMessageColumns, score, mcpMessagesTable, mcpConversationsTable, where, exclude, match,
 		)).Bind(params).All(&keywordHits); err != nil {
 			return nil, "", "", err
 		}
