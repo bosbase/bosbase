@@ -109,3 +109,10 @@ docker tag bosbase:0.0.26 bosbase/bosbase:0.0.26
 docker tag bosbase:0.0.26 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.26
 docker push bosbase/bosbase:latest
+
+# 0.0.27: AI memory conflict resolution survives transient LLM errors
+docker build -t bosbase:0.0.27 -f docker/Dockerfile .
+docker tag bosbase:0.0.27 bosbase/bosbase:0.0.27
+docker tag bosbase:0.0.27 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.27
+docker push bosbase/bosbase:latest

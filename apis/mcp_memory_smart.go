@@ -185,6 +185,7 @@ Rules:
 - "update" and "merge" need merged_content: the final text of the memory, self-contained (names instead of pronouns), in the language of the candidates, without redundancy.
 - A candidate with a more recent "updated" time than the event time of the new memory must not be overwritten with "update": use "merge" for complementary information or "skip".
 - When two memories contradict each other, the more recent one wins.
+- A candidate can be the target of one decision only. When several new memories concern the same candidate, put the information of all of them into the merged_content of the first one and give "skip" (with that candidate as target) to the others.
 - merged_kind (persona|episodic|instruction|fact) and merged_priority (0-100, -1 for a strict global rule) are the best values for the final memory. A merged memory is more complete, so its priority can be a little higher.
 
 Return ONLY a JSON object: {"decisions":[{"index":0,"action":"store|skip|update|merge","target_ids":["id"],"merged_content":"...","merged_kind":"fact","merged_priority":70}]}
@@ -290,8 +291,15 @@ func mcpResolveFacts(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 		out := struct {
 			Decisions []mcpResolveDecision `json:"decisions"`
 		}{}
-		if _, err := mcpLLMJSON(e, channel, model, mcpResolveSystemPrompt+mcpLanguageHint(b.String()), b.String(), 4096, &out); err != nil {
-			return nil, err
+		var llmErr error
+		for attempt := 0; attempt < 2; attempt++ {
+			// room for the thinking of reasoning models
+			if _, llmErr = mcpLLMJSON(e, channel, model, mcpResolveSystemPrompt+mcpLanguageHint(b.String()), b.String(), 8192, &out); llmErr == nil {
+				break
+			}
+		}
+		if llmErr != nil {
+			return nil, llmErr
 		}
 		for _, d := range out.Decisions {
 			decisions[d.Index] = d
@@ -299,6 +307,7 @@ func mcpResolveFacts(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 	}
 
 	results := make([]map[string]any, 0, len(items))
+	gone := map[string]bool{} // memories deleted by an earlier merge
 	for i, it := range items {
 		d, ok := decisions[i]
 		action := strings.ToLower(strings.TrimSpace(d.Action))
@@ -308,7 +317,9 @@ func mcpResolveFacts(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 
 		valid := map[string]*mcpMemoryRow{}
 		for _, c := range it.candidates {
-			valid[c.Id] = c
+			if !gone[c.Id] {
+				valid[c.Id] = c
+			}
 		}
 		targets := []*mcpMemoryRow{}
 		seen := map[string]bool{}
@@ -331,9 +342,18 @@ func mcpResolveFacts(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 			mcpTouchMemories(e.App, scope.writeOwner, []string{targets[0].Id})
 			results = append(results, map[string]any{"id": targets[0].Id, "title": targets[0].Title, "action": "unchanged", "reason": "already known"})
 		case "update", "merge":
+			// an earlier decision may have rewritten the first target: work on its current state
+			if fresh, err := mcpLoadMemories(e.App, []string{targets[0].Id}, []string{scope.writeOwner}); err == nil && len(fresh) == 1 {
+				targets[0] = fresh[0]
+			}
 			r, err := mcpApplyMerge(e, scope, it.fact, targets, d)
 			if err != nil {
 				return nil, err
+			}
+			if removed, ok := r["mergedFrom"].([]string); ok {
+				for _, id := range removed {
+					gone[id] = true
+				}
 			}
 			r["action"] = map[string]string{"update": "updated", "merge": "merged"}[action]
 			results = append(results, r)
@@ -529,7 +549,7 @@ func mcpPersonaRefresh(e *core.RequestEvent, scope *mcpScope, channel, model str
 		Reason  string `json:"reason"`
 		Persona string `json:"persona"`
 	}{}
-	res, err := mcpLLMJSON(e, channel, model, mcpPersonaSystemPrompt+mcpLanguageHint(b.String()), b.String(), 2048, &out)
+	res, err := mcpLLMJSON(e, channel, model, mcpPersonaSystemPrompt+mcpLanguageHint(b.String()), b.String(), 6144, &out)
 	if err != nil {
 		return nil, err
 	}

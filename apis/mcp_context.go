@@ -1239,9 +1239,14 @@ func mcpLLMJSON(e *core.RequestEvent, channel, model, system, prompt string, max
 	jsonMode := c.Type == "openai"
 	res, answer, err := call(prompt, jsonMode)
 	if err != nil && jsonMode {
-		// the provider may not support response_format
-		jsonMode = false
-		res, answer, err = call(prompt, false)
+		lower := strings.ToLower(err.Error())
+		if strings.Contains(lower, "status 400") || strings.Contains(lower, "response_format") || strings.Contains(lower, "json") {
+			// the provider may not support response_format
+			jsonMode = false
+		}
+		// otherwise the failure is transient: try again in JSON mode (the plain mode of a
+		// reasoning model can spend all the tokens on thinking and return nothing)
+		res, answer, err = call(prompt, jsonMode)
 	}
 	if err != nil {
 		return nil, mcpToolErr("LLM call failed: " + err.Error())
