@@ -28,7 +28,7 @@ The button appears only when the server has `IM_SUPPORT=true`. The BosBase websi
 
 ## 1. Turn it on
 
-On the server (environment, then recreate the container):
+On the server: put the variables in `.env` (the compose files of the repository and the installer already pass them to the container), then `docker compose up -d --no-deps bosbase`. A knowledge or prompt file must be mounted into the container (add a `volumes:` entry) and given by its path in the container.
 
 | Variable | Default | |
 |---|---|---|
