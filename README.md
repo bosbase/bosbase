@@ -17,6 +17,7 @@ BosBase is open source and runs on your own server. Agents can manage knowledge,
 | Keep an Obsidian vault online | “Import these notes and attachments. Keep the folders and links, and skip any notes that already exist.” |
 | Give several AI agents a shared memory | “Save the agreed budget in our team space. Before comparing quotes, check the limit we set.” |
 | Work across time zones | “Post the draft in our shared notebook, link the footage and tell the editing team in our chat room what still needs work.” |
+| Add chat and calls to your own app | “Build a team chat with groups, photos, read receipts, voice and video calls and push notifications on BosBase. Create the test users and try it with two agents.” |
 | Listen to a book on the train | “Save the text of these chapters and my last reading position. Pick up from that paragraph on my phone.” |
 | Manage mail for several businesses | “Check the support inboxes I manage. Group unanswered requests by company and draft replies for my review.” |
 
