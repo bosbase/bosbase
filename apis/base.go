@@ -28,6 +28,7 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 
 	// register identity cache invalidation hooks
 	RegisterIdentityCacheHooks(app)
+	registerAdminOnlyRegistration(app)
 
 	// register default middlewares
 	pbRouter.Bind(activityLogger())

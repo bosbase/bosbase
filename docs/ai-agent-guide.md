@@ -138,6 +138,7 @@ More than 4 people in one call needs a LiveKit server (`LIVEKIT_URL`, `LIVEKIT_A
   outside break through the proxy), and set `S3_PUBLIC_ENDPOINT`. Mail hosts must be DNS only too.
 - Cloud providers have their own firewall panel: the installer only opens ufw/firewalld.
 - `./update.sh` pulls images only. A new compose file arrives with `install.sh`.
+- `PB_ADMIN_ONLY_REGISTRATION=true` closes self-service sign-up only (record create and OAuth2 sign-up give 403); superusers create users with `POST /api/admin/users`.
 - `PB_SUPERUSER_ONLY=true` makes the instance administrator-only (no user sign-up, no anonymous access). Confirm a
   superuser can sign in before turning it on.
 

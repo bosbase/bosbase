@@ -25,6 +25,15 @@ credentials. The switch does not change external storage policies or stop inboun
 Return the variable to `false` and recreate the containers to restore the original rules.
 Accounts, public rules and keys are preserved. Existing tokens work again if still valid.
 
+## Closed registration
+
+`PB_ADMIN_ONLY_REGISTRATION` defaults to `false`. Set it to `true` and recreate the container to close every
+self-service sign-up path: `POST /api/collections/{collection}/records` on auth collections (also through
+`/api/batch` and GraphQL) and OAuth2 sign-in that would create a new account both answer `403`. Only
+superusers can then create regular users, in the dashboard, through the records API with a superuser token,
+with `POST /api/admin/users` or the MCP tool `user_create`. Existing users keep signing in normally.
+Unlike `PB_SUPERUSER_ONLY`, nothing else changes: sign-in, data access and files stay as they are.
+
 ## Optional components (new)
 
 | Variable | Default | Description |

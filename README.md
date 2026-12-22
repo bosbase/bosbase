@@ -200,6 +200,7 @@ The installer keeps its configuration in `/opt/bosbase`. Open the profile menu i
 | Setting | What it changes |
 | --- | --- |
 | `PB_SUPERUSER_ONLY=false` | Normal access rules apply. Set it to `true` to restrict use to superusers and block self-registration, regular sessions and anonymous data access. Switch back to restore the previous rules. |
+| `PB_ADMIN_ONLY_REGISTRATION=false` | Anyone allowed by the collection rules can register. Set it to `true` to close the sign-up channels (record create and OAuth2 sign-up): only superusers can create regular users. Sign-in and data access do not change. |
 | `MAIL_USER_ACCESS=false` | Mailbox access starts with superusers. Set it to `true` to let regular users work with their own mailboxes. |
 | `MAIL_ENABLE=true` | Runs the built-in mail service in the server deployment. Public delivery needs port 25 and [mail DNS records](docs/mail-dns-setup.md). External SMTP is also available for application emails. |
 | `S3_PUBLIC_ENDPOINT` | The address clients use for built-in object storage. With Caddy this is your site URL. Files start private. Anyone with a temporary link can use it until it expires. |

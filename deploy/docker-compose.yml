@@ -29,6 +29,7 @@ services:
       PB_APP_URL: https://${DOMAIN:?Set DOMAIN to the public hostname}
       BS_ENCRYPTION_KEY: ${BS_ENCRYPTION_KEY}
       PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}
+      PB_ADMIN_ONLY_REGISTRATION: ${PB_ADMIN_ONLY_REGISTRATION:-false}
       # Optional components: they use memory, enable them only when you need them
       # (see docs/low-memory.md): Python functions and WASM plugins.
       FUNCTIONS_ENABLE: ${FUNCTIONS_ENABLE:-false}
