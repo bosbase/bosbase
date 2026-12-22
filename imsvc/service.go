@@ -127,6 +127,7 @@ type Service struct {
 	mq  *marks
 	cc  *convCache
 	cl  *calls
+	push *pusher
 }
 
 // For returns the (lazily created) service of the app.
@@ -136,6 +137,7 @@ func For(app core.App) *Service {
 		s.ing = newIngest(s)
 		s.mq = newMarks(s)
 		s.cl = newCalls(s)
+		s.push = newPusher(s)
 		return s
 	}).(*Service)
 }
@@ -143,6 +145,7 @@ func For(app core.App) *Service {
 // Shutdown stops the service: the accepted messages are stored, the receipts flushed and the clients are asked to
 // reconnect (they find the next instance, or this one after the restart, and catch up with Sync).
 func (s *Service) Shutdown() {
+	s.push.stop()
 	s.cl.close()
 	s.ing.close()
 	close(s.mq.stop)
@@ -1444,6 +1447,7 @@ func (s *Service) PurgeUser(user string) error {
 			`DELETE FROM {{_im_blocks}} WHERE [[user]] = {:u} OR [[blocked]] = {:u}`,
 			`DELETE FROM {{_im_presence}} WHERE [[user]] = {:u}`,
 			`DELETE FROM {{_im_announcement_reads}} WHERE [[user]] = {:u}`,
+			`DELETE FROM {{_im_push_devices}} WHERE [[user]] = {:u}`,
 		}
 		if err := s.purgeE2EE(tx, user); err != nil {
 			return err

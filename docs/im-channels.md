@@ -26,10 +26,9 @@ feeds of a social network, built on the conversations of the instant messaging s
 | Typing, presence | not sent in a channel | nobody types to a topic |
 | Scale | `IM_CHANNEL_MAX_SUBSCRIBERS` (default 10000) per channel; the membership of a hot channel is cached by the node, and a subscription of a big channel does not drop that cache (a new subscriber may get its first live post a few seconds late, the history has it) | the same design as the big groups, see im-guide.md |
 
-Not in this version: push notifications to the phone when the app is closed (use the websocket while connected and
-`sync` after), subscribers that comment (they can react), and subscribing a **webhook** (an HTTP URL) instead of a user.
-A bridge is easy to write with the websocket: an agent that is a subscriber and forwards the posts to a webhook, a
-mobile push service or a chat app.
+An offline subscriber gets a push notification (Web Push, or a webhook such as ntfy), see [im-push.md](im-push.md).
+Not in this version: subscribers that comment (they can react), and subscribing a **webhook** (an HTTP URL) as a
+subscriber without a user: register the webhook as a push destination of a user who subscribed.
 
 ## Roles
 

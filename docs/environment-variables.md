@@ -127,6 +127,11 @@ Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
 | `IM_SEND_PER_MINUTE` | `60` | Messages a user can send per minute. |
 | `IM_CONVERSATION_PER_SECOND` | `100` | Messages a conversation takes per second. |
 | `IM_REACT_PER_MINUTE` | `120` | Reactions a user can send per minute. |
+| `IM_PUSH` | `on` | `off` turns the offline push notifications of the chat off. |
+| `IM_PUSH_PREVIEW` | `true` | `false`: the notifications never show the text of a message. |
+| `IM_PUSH_DEVICES_PER_USER` | `10` | Push destinations per user. |
+| `IM_PUSH_ALLOW_PRIVATE` | `false` | Let the push webhooks reach private addresses (a webhook on your own network, tests). |
+| `IM_VAPID_SUBJECT`, `IM_VAPID_PUBLIC_KEY`, `IM_VAPID_PRIVATE_KEY` | | Web Push identity (the key pair is made and stored on first use). |
 | `IM_CHANNELS_PER_USER` | `20` | Channels a user can own (publish / subscribe topics). |
 | `IM_CHANNEL_MAX_SUBSCRIBERS` | `10000` | Subscribers of a channel. |
 | `IM_SUBSCRIPTIONS_PER_USER` | `1000` | Channels a user can subscribe to. |

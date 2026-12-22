@@ -61,6 +61,8 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	imEnvInt("IM_E2EE_BUNDLES_PER_HOUR", &imsvc.BundlesPerHour)
 	imEnvInt("IM_E2EE_BUNDLES_PER_TARGET_PER_HOUR", &imsvc.BundlesPerTargetPerHour)
 
+	imPushEnv()
+
 	svc := imsvc.For(app)
 
 	// forget the chats of the deleted users (once per app, bindImApi can run more than once)
@@ -127,6 +129,13 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.GET("/feed", imFeed)
 	sub.POST("/users/{user}/follow", imFollow)
 	sub.DELETE("/users/{user}/follow", imUnfollow)
+
+	// offline push: where to notify the user when no client is connected
+	sub.GET("/push/config", imPushConfig)
+	sub.GET("/push/devices", imPushDevices)
+	sub.PUT("/push/devices", imPushRegister)
+	sub.DELETE("/push/devices/{id}", imPushRemove)
+	sub.POST("/push/test", imPushTest)
 
 	sub.POST("/send", imMessageSend)
 	sub.GET("/unread", imUnread)

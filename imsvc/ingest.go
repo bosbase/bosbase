@@ -218,6 +218,7 @@ func (in *ingest) flush(batch []*sendReq) {
 			// the sender has obviously received and read what they sent (written behind, see marks.go)
 			s.noteMark(c, r.sender, seq, seq)
 			s.Hub.Publish(r.members, Event{"type": "message", "message": m})
+			s.pushMessage(c, m, r.members)
 			r.done <- sendRes{msg: m}
 		}
 	}

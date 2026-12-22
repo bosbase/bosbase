@@ -92,7 +92,7 @@
 
 <div id="app">
   <aside id="list">
-    <header><strong id="me"></strong><button class="ghost" id="newchat">New chat</button><button class="ghost" id="newgroup">Group</button></header>
+    <header><strong id="me"></strong><button class="ghost" id="newchat">New chat</button><button class="ghost" id="newgroup">Group</button><button class="ghost" id="notify" title="Notifications when the page is closed">🔔</button></header>
     <div id="anns"></div>
     <div id="convs"></div>
   </aside>
@@ -145,7 +145,21 @@ async function start() {
   await loadList();
   (await im.announcements()).items.filter((a) => !a.read).forEach(showAnn);
   setupCalls();
+  setupPush();
   im.connect();
+}
+
+// ---- offline push: notifications when the page is closed (sw.js) ----
+async function setupPush() {
+  const btn = $("notify");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) { btn.style.display = "none"; return; }
+  const reg = await navigator.serviceWorker.register("sw.js").catch(() => null);
+  if (!reg) { btn.style.display = "none"; return; }
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "open" && e.data.conversation) location.hash = e.data.conversation; });
+  btn.onclick = async () => {
+    try { await im.enableWebPush(reg); const r = await im.testPush(); alert(r.some((x) => x.ok) ? "Notifications are on for this browser." : "Registered, but the push service did not accept the test."); }
+    catch (e) { alert(e.message); }
+  };
 }
 
 // ---- voice and video calls (bosbase-call.js) ----

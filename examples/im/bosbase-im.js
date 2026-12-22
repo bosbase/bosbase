@@ -224,6 +224,35 @@ export class BosBaseIM {
   follow(user) { return this.api("POST", `/api/im/users/${encodeURIComponent(user)}/follow`, {}); }
   unfollow(user) { return this.api("DELETE", `/api/im/users/${encodeURIComponent(user)}/follow`); }
 
+  // ---- offline push -----------------------------------------------------------------------------------------
+  // When no client of the user is connected, a new message (not muted) or an incoming call is sent to the push
+  // destinations of the user: a browser / PWA Web Push subscription, or a webhook (ntfy, Gotify, Bark, a bridge).
+
+  /** {enabled, vapidPublicKey, preview, kinds}. */
+  pushConfig() { return this.api("GET", "/api/im/push/config"); }
+  pushDevices() { return this.api("GET", "/api/im/push/devices").then((r) => r.items); }
+  /** Registers a destination: {kind: "webhook", endpoint, format?: "json"|"text", secret?, label?, preview?} or
+   *  {kind: "webpush", endpoint, keys: {p256dh, auth}, label?, preview?} (what PushSubscription.toJSON() gives). */
+  registerPush(device) { return this.api("PUT", "/api/im/push/devices", device); }
+  removePush(id) { return this.api("DELETE", `/api/im/push/devices/${id}`); }
+  /** Sends a test notification to every destination: [{device, kind, ok, status, error}]. */
+  testPush() { return this.api("POST", "/api/im/push/test", {}).then((r) => r.items); }
+  /**
+   * Browser: asks for the permission, subscribes this browser with the PushManager and registers it. Needs a service
+   * worker that shows the notifications (see sw.js) and a secure context (https or localhost).
+   * @param {ServiceWorkerRegistration} registration  eg. await navigator.serviceWorker.register("sw.js")
+   */
+  async enableWebPush(registration, { label = "", preview } = {}) {
+    if (typeof Notification === "undefined" || !registration || !registration.pushManager) throw new Error("This browser has no Web Push.");
+    if ((await Notification.requestPermission()) !== "granted") throw new Error("The notifications are blocked.");
+    const cfg = await this.pushConfig();
+    if (!cfg.enabled) throw new Error("Offline push is off on this server.");
+    const key = Uint8Array.from(atob(cfg.vapidPublicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const sub = (await registration.pushManager.getSubscription()) || (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+    const j = sub.toJSON();
+    return this.registerPush({ kind: "webpush", endpoint: j.endpoint, keys: j.keys, label: label || navigator.userAgent.slice(0, 60), preview });
+  }
+
   // ---- connection ------------------------------------------------------------------------------------------
 
   connect() {

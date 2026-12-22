@@ -309,6 +309,7 @@ func (s *Service) StartCall(user string, in StartCallInput) (*CallInfo, error) {
 		return ci, nil
 	}
 	c.publish(invited, "incoming", ci, nil)
+	c.s.pushCall(ci, invited)
 	c.publish([]string{user}, "started", ci, nil) // the other devices of the caller
 	return ci, nil
 }
@@ -431,6 +432,7 @@ func (s *Service) InviteToCall(user, id string, users []string) (*CallInfo, erro
 	c.mu.Unlock()
 	if len(rung) > 0 {
 		c.publish(rung, "incoming", ci, map[string]any{"inviter": user})
+		c.s.pushCall(ci, rung)
 		c.publish(participantsOf(ci), "invited", ci, map[string]any{"users": rung})
 	}
 	return ci, nil

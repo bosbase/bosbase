@@ -223,6 +223,10 @@ that were offline when they connect, until each user acknowledges them (`POST ..
 *Group* announcements are the notice that the admins pin to a group (`PATCH /api/im/conversations/{id}` with
 `announcement`): it is part of the conversation and the members get a system message when it changes.
 
+## Offline push
+
+A user without a connected client is notified at the destinations they registered (Web Push, a webhook such as ntfy): see [im-push.md](im-push.md).
+
 ## Channels
 
 Publish / subscribe topics and user feeds ("follow a user") are built on the conversations: see [im-channels.md](im-channels.md).

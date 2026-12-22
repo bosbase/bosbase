@@ -183,6 +183,25 @@ func init() {
 			Handler:     mcpImChannel,
 		},
 		{
+			Name: "im_push",
+			Description: "Offline push notifications of the chat: when you are not connected, a new message (not muted) or an incoming call is sent to the destinations you registered. " +
+				"A webhook destination (ntfy, Gotify, Bark, your own bridge to FCM / APNs or a bot) can be registered from here; a browser or app Web Push subscription is made by the client (PushManager) and registered with its keys. " +
+				"Actions: config (is push on, the VAPID public key for the browsers), list (your destinations), register (kind webhook|webpush, endpoint, format json|text for a webhook, secret sent as a Bearer token, keys {p256dh, auth} for webpush, label, preview false hides the text), remove (id), test (sends a test notification to every destination and tells what each one answered).",
+			InputSchema: obj(map[string]any{
+				"action":   actions("config", "list", "register", "remove", "test"),
+				"id":       str("remove: the destination id."),
+				"kind":     actions("webhook", "webpush"),
+				"endpoint": str("register: the https URL (a webhook URL, or the endpoint of a Web Push subscription)."),
+				"format":   actions("json", "text"),
+				"secret":   str("register (webhook): sent as Authorization: Bearer <secret>."),
+				"keys":     map[string]any{"type": "object", "description": "register (webpush): {p256dh, auth} of the subscription, base64url."},
+				"label":    str("register: a name for the destination."),
+				"preview":  boolean("register: false shows no text in the notification (default true)."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImPush,
+		},
+		{
 			Name: "im_announce",
 			Description: "Server wide announcements (like the notices of a game server). Actions: list (the active announcements, newest first, with read: whether you acknowledged them), " +
 				"read (id: acknowledge an announcement), publish (title, body, level info|warning|critical, expiresIn seconds; superusers only: it is pushed in realtime to every connected user and handed to the others when they connect), " +
@@ -337,6 +356,33 @@ func mcpImChannel(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		return map[string]any{"deleted": true, "id": id}, nil
 	default:
 		return nil, mcpToolErr("action must be one of create, discover, list, get, subscribe, unsubscribe, publish, subscribers, update, invite, revoke_invite, delete, feed, follow, unfollow.")
+	}
+}
+
+func mcpImPush(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "config":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/push/config", nil, nil)
+	case "list":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/push/devices", nil, nil)
+	case "test":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/push/test", nil, map[string]any{})
+	case "register":
+		return mcpDispatchJSON(e, http.MethodPut, "/api/im/push/devices", nil, mcpPick(body, "kind", "endpoint", "format", "secret", "keys", "label", "preview"))
+	case "remove":
+		if err := mcpRequireId(id, action); err != nil {
+			return nil, err
+		}
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, "/api/im/push/devices/"+url.PathEscape(id), nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"removed": true, "id": id}, nil
+	default:
+		return nil, mcpToolErr("action must be one of config, list, register, remove, test.")
 	}
 }
 

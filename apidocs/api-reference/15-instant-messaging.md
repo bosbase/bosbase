@@ -199,6 +199,20 @@ Full guide: `docs/im-channels.md`.
 | `DELETE /api/im/users/{user}/follow` | user | `204`. |
 | `GET /api/im/conversations?kind=channel` | user | Your channels. `kind=chat` returns the chats without the channels. |
 
+## Offline push
+
+When no client of a user is connected, a new message (not muted) or an incoming call is sent to the destinations the user
+registered: a Web Push subscription or a webhook (ntfy, Gotify, Bark, a bridge to FCM / APNs). Full guide:
+`docs/im-push.md`.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/im/push/config` | `{enabled, vapidPublicKey, preview, kinds}`. |
+| `PUT /api/im/push/devices` `{kind, endpoint, keys?, format?, secret?, label?, preview?}` | `kind`: `webpush` (needs `keys: {p256dh, auth}`) or `webhook` (`format`: `json` or `text`, `secret` is sent as a Bearer token). Idempotent per endpoint. `400` for a bad endpoint or keys, or more than `IM_PUSH_DEVICES_PER_USER`. |
+| `GET /api/im/push/devices` | `{items:[{id, kind, endpoint, format, label, preview, failures, lastOk, created}]}` (the secrets are never returned). |
+| `DELETE /api/im/push/devices/{id}` | `204`, `404` for a device of another user. |
+| `POST /api/im/push/test` | `{items:[{device, kind, ok, status, error}]}`: a notification to every destination now. |
+
 ## End to end encrypted chats
 
 The server is a blind key directory and a ciphertext relay: it stores **public** keys and relays ciphertext, it never

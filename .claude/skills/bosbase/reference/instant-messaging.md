@@ -43,8 +43,16 @@ needs `{"code"}`), publish with `POST /api/im/channels/{slug}/publish`. Every us
 `POST /api/im/users/{user}/follow` subscribes to it. MCP: `im_channel`. SDK: `createChannel`, `discoverChannels`,
 `subscribe`, `publish`, `feed`, `follow`. Full guide: `docs/im-channels.md`.
 
+## Offline push
+
+A user with no connected client gets a notification at the destinations they registered: a Web Push subscription
+(browsers, PWAs) or a webhook (ntfy, Gotify, Bark, a bridge to FCM / APNs). `PUT /api/im/push/devices`
+`{kind, endpoint, keys?, format?, secret?, preview?}`, `GET /api/im/push/config` (VAPID key), `POST /api/im/push/test`. Messages
+(not muted), channel posts and incoming calls are pushed; encrypted chats carry no content. MCP: `im_push`. SDK: `enableWebPush`,
+`registerPush`, `testPush`. Browser service worker: `examples/im/web/sw.js`. Full guide: `docs/im-push.md`.
+
 ## MCP tools
 
 `im_conversations` (list, open, get, create_group, members, add_members, remove_member, set_role, leave, mute, archive,
 update_group, delete_group), `im_send`, `im_messages` (list, edit, delete, react, read, typing), `im_inbox`,
-`im_contacts`, `im_call`, `im_channel`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
+`im_contacts`, `im_call`, `im_channel`, `im_push`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
