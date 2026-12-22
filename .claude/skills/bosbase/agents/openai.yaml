@@ -1,3 +1,3 @@
 interface:
   display_name: "BosBase"
-  short_description: "安装与验证 BosBase，连接 HTTP API 和 MCP，管理集合与记录"
+  short_description: "Install and verify BosBase, connect the HTTP API and MCP, manage collections and records"

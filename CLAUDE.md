@@ -21,3 +21,9 @@ Not covered (non-English text is allowed):
 The rule is enforced by `make check-english` (run by `make lint`), which fails on non-English (CJK) characters in code comments and documentation outside the allowed paths.
 
 When you touch a file that still contains non-English comments, translate them.
+
+## Version of the BosBase skill
+
+The skill in `.claude/skills/bosbase/` has a version in `.claude/skills/bosbase/VERSION` (semver) and a `CHANGELOG.md`. When a change of the skill
+(`SKILL.md`, `reference/`, `assets/`) teaches an AI agent something new or removes something, bump the version and add a line to the changelog.
+Users upgrade with `https://www.bosbase.com/install-skill.sh`.

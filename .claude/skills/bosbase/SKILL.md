@@ -5,6 +5,8 @@ description: Install, configure, verify and use BosBase: local Docker, self-host
 
 # BosBase
 
+Skill version: see the `VERSION` file in this folder (changes: `CHANGELOG.md`). To upgrade run `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`; `sh -s -- --check` only compares the installed version with the latest one. If something this skill describes is missing on a server (a tool, a route), the server may be older than the skill: check `tools/list` and `api_endpoints` first.
+
 First decide whether the target is a new local environment, a given server or an existing instance, then pick an entry below for the task. For an existing instance only connect, do not install again. The examples use the project root as the working directory and resource paths are relative to this skill. Sending data out, publishing files, changing permissions, deleting or overwriting data all need the user's authorization for that action.
 
 - **Install and upgrade** — [local Compose, production deployment, administrator, AppURL, administrator-only mode and acceptance checks](reference/install.md).
