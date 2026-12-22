@@ -205,6 +205,26 @@ See [`apidocs/api-reference/12-chat-accounts.md`](../apidocs/api-reference/12-ch
 {"name":"memory_persona","arguments":{"action":"refresh"}}
 ```
 
+
+### 3.5 Memory without a server embedding model or LLM (your AI does the work)
+
+The server doesn't need an embedding provider or an LLM channel: the AI of the user computes the embeddings with its own embedding model and takes the decisions itself. A configured provider or channel is still used when there is one, and both ways can be mixed.
+
+| Step | How |
+| --- | --- |
+| Store text and vector | `memory_store`, the facts of `memory_remember` / `memory_resolve`, `memory_update` and the messages of `conversation_save` take `embedding` (the vector) and `embeddingModel` (the name of your model, default `client`). Use always the same model: vectors of different models are not compared |
+| Search | `memory_search`, `memory_context` and `conversation_recall` take the `embedding` of the query (and its `embeddingModel`): the search is hybrid (vector + keywords) as with a server provider. Without an embedding it is a keyword search and the result says so |
+| Extract | The AI extracts atomic, self-contained facts (with `kind`, `priority`, `eventTime`) from the conversation itself |
+| No duplicates | `memory_resolve`: first call with the facts returns the similar existing memories and saves nothing; second call with the same facts and `decisions` (`store`, `skip`, `update`, `merge` with `targetIds`, `mergedContent`, `mergedEmbedding`) applies them. Targets must be your own plain memories |
+| Persona | `memory_persona` `review` returns the current persona, the memories that changed since and the guidelines; `set` saves the persona the AI wrote (an empty persona only marks the memories as reviewed) |
+| Discovery | `initialize` instructions and `memory_context` (`capabilities`) tell the AI that the server has no embedding model / LLM and what to do |
+
+```json
+{"name":"memory_store","arguments":{"content":"The user is allergic to peanuts","kind":"persona","priority":100,"embedding":[0.01,-0.2],"embeddingModel":"my-model"}}
+{"name":"memory_search","arguments":{"query":"food to avoid","embedding":[0.02,-0.1],"embeddingModel":"my-model"}}
+{"name":"memory_resolve","arguments":{"facts":[{"content":"The user lives in Munich","kind":"persona","embedding":[0.1,0.3],"embeddingModel":"my-model"}]}}
+```
+
 ## 4. Embedding Providers (superusers)
 
 Memories and notes are embedded by providers stored in the database (any OpenAI compatible `/embeddings` API: OpenAI, OpenRouter, Azure gateways, Ollama, vLLM, Jina, Voyage...). Changes apply immediately, without restarting the server.

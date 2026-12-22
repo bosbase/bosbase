@@ -199,6 +199,20 @@ Claude Desktop / Cursor 等（`mcp.json`）：
 | 用户画像 | `memory_persona` 返回服务端维护的用户画像（身份、偏好、技能、长期指令），来源是人格、指令和重要记忆。`refresh` 只有在新记忆与画像冲突、改变了某条规则的适用范围或增加了新规则时才会用 LLM 重写，重复或无关的记忆不会改动它。`memory_extract` 在 `MCP_MEMORY_PERSONA_EVERY`（默认 5，0 为不自动）条相关记忆变化后自动刷新 |
 | 简报 | `memory_context` 和会话说明以画像和严格的长期指令（kind 为 `instruction`、优先级 90 以上或 -1）开头 |
 
+
+### 3.5 不依赖服务端向量模型和 LLM（由用户的 AI 自己处理）
+
+服务端不需要配置 embedding 提供商或 LLM 渠道：用户的 AI 用自己的向量模型计算向量，并自己做判断。已经配置的提供商和渠道仍然可用，两种方式可以混用。
+
+| 步骤 | 做法 |
+| --- | --- |
+| 存文本和向量 | `memory_store`、`memory_remember` / `memory_resolve` 的事实、`memory_update` 和 `conversation_save` 的消息都支持 `embedding`（向量）和 `embeddingModel`（你的模型名，默认 `client`）。请始终使用同一个模型：不同模型的向量不会互相比较 |
+| 检索 | `memory_search`、`memory_context` 和 `conversation_recall` 传入查询的 `embedding`（以及 `embeddingModel`），效果与服务端提供商一样是混合检索（向量加关键词）。不传向量则只做关键词检索，返回里会提示 |
+| 提取 | 由 AI 自己从对话中提取原子的、可独立理解的事实（带 `kind`、`priority`、`eventTime`） |
+| 去重 | `memory_resolve`：第一次只传事实，返回相似的已有记忆且不保存；第二次带上相同的事实和 `decisions`（`store`、`skip`、`update`、`merge`，配合 `targetIds`、`mergedContent`、`mergedEmbedding`）才会执行。目标只能是自己的普通记忆 |
+| 画像 | `memory_persona` 的 `review` 返回当前画像、之后变化的记忆和写作指引；`set` 保存 AI 写好的画像（画像为空时只标记已复核） |
+| 自动发现 | `initialize` 说明和 `memory_context`（`capabilities`）会告诉 AI 服务端没有向量模型或 LLM，以及该怎么做 |
+
 ## 4. 向量模型供应商（超级用户）
 
 记忆和笔记由存在数据库里的供应商生成向量，支持所有 OpenAI 兼容的 `/embeddings` 接口（OpenAI、OpenRouter、Azure 网关、Ollama、vLLM、Jina、Voyage 等）。修改后立即生效，不需要重启服务。

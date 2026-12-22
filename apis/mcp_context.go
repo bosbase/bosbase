@@ -71,13 +71,15 @@ func init() {
 			"anyOf": []any{
 				map[string]any{"type": "string"},
 				obj(map[string]any{
-					"title":     str("Short title."),
-					"content":   str("The fact."),
-					"tags":      strArr("Tags."),
-					"pinned":    boolean("Pin it as a core memory (stable user preferences/identity, key project facts)."),
-					"kind":      map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "persona = stable attribute or preference of the user, episodic = event/decision/plan, instruction = long-term rule for the AI, fact = anything else."},
-					"priority":  integer("Importance 0-100 (80+ core), -1 for a strict global rule."),
-					"eventTime": str("ISO 8601 time of the event (episodic)."),
+					"title":          str("Short title."),
+					"content":        str("The fact."),
+					"tags":           strArr("Tags."),
+					"pinned":         boolean("Pin it as a core memory (stable user preferences/identity, key project facts)."),
+					"kind":           map[string]any{"type": "string", "enum": []string{"persona", "episodic", "instruction", "fact"}, "description": "persona = stable attribute or preference of the user, episodic = event/decision/plan, instruction = long-term rule for the AI, fact = anything else."},
+					"priority":       integer("Importance 0-100 (80+ core), -1 for a strict global rule."),
+					"eventTime":      str("ISO 8601 time of the event (episodic)."),
+					"embedding":      map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of the fact computed by you (no embedding provider needed on the server)."},
+					"embeddingModel": str("Name of the model that computed the embedding (default \"client\"); use the same name for the memories and the searches."),
 				}, "content"),
 			},
 		},
@@ -103,7 +105,8 @@ func init() {
 			Name: "memory_remember",
 			Description: "Save the context of the current conversation for future sessions: a session summary plus the durable facts, decisions and todos. " +
 				"Facts similar to existing memories update them instead of creating duplicates. Call it at the end of a task or conversation " +
-				"(and before the context gets long). Never store secrets (passwords, API keys, tokens).",
+				"(and before the context gets long). Never store secrets (passwords, API keys, tokens). You can extract the facts yourself: atomic and self-contained, with kind " +
+				"(persona, episodic, instruction, fact) and priority, and an embedding when you can compute one. To resolve conflicts with existing memories use memory_resolve.",
 			InputSchema: obj(map[string]any{
 				"project":   str("Project of the conversation (default project when omitted)."),
 				"title":     str("Short title of the session."),
@@ -135,12 +138,39 @@ func init() {
 			Handler: mcpMemoryExtract,
 		},
 		{
-			Name: "memory_persona",
-			Description: "The persona of the user: a profile document (identity, preferences, skills, standing instructions) which the server maintains from the persona, instruction and important memories " +
-				"and gives you at the start of every session. get = read it and see how many memories changed since; refresh = update it now with an LLM (it is rewritten only when the new memories " +
-				"conflict with it, change the scope of one of its rules or add something new); clear = delete it.",
+			Name: "memory_resolve",
+			Description: "Save memories without duplicates and without a server LLM, YOU decide. Call it with the facts you extracted (atomic, self-contained, with kind, priority, eventTime and optionally embedding): " +
+				"nothing is saved and you get the similar existing memories of every fact. Then call it again with the same facts and decisions " +
+				"[{index, action: store|skip|update|merge, targetIds, mergedContent, mergedKind, mergedPriority, mergedEmbedding}]: skip = a candidate already says it, update = the fact replaces a candidate " +
+				"(more specific or more recent), merge = several memories complete each other, write one. The more recent information wins. Never store secrets.",
 			InputSchema: obj(map[string]any{
-				"action":  map[string]any{"type": "string", "enum": []string{"get", "refresh", "clear"}, "description": "Defaults to get."},
+				"project": str("Project of the memories."),
+				"facts":   factItems,
+				"decisions": map[string]any{"type": "array", "description": "Your decisions, one per fact (a fact without a decision is stored).", "items": obj(map[string]any{
+					"index":           integer("Index of the fact (0-based)."),
+					"action":          map[string]any{"type": "string", "enum": []string{"store", "skip", "update", "merge"}},
+					"targetIds":       strArr("update/merge/skip: ids of the existing memories concerned (update/merge replace the first one and delete the others)."),
+					"mergedContent":   str("update/merge: the final text of the memory (self-contained)."),
+					"mergedKind":      str("persona, episodic, instruction or fact."),
+					"mergedPriority":  integer("0-100, -1 = strict rule."),
+					"mergedEmbedding": map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of mergedContent computed by you."},
+					"embeddingModel":  str("Model of mergedEmbedding."),
+				}, "index", "action")},
+				"tags": strArr("Tags added to all the saved memories."),
+			}, "facts"),
+			Handler: mcpMemoryResolve,
+		},
+		{
+			Name: "memory_persona",
+			Description: "The persona of the user: a profile document (identity, preferences, skills, standing instructions) built from the persona, instruction and important memories " +
+				"and given to you at the start of every session. get = read it and see how many memories changed since. Without a server LLM channel you maintain it: review = " +
+				"the current persona, the memories that changed since and the guidelines, set = save the persona you wrote (an empty persona only marks the memories as reviewed). " +
+				"With an LLM channel refresh = the server updates it (rewritten only when the new memories conflict with it, change the scope of one of its rules or add something new). clear = delete it.",
+			InputSchema: obj(map[string]any{
+				"action":  map[string]any{"type": "string", "enum": []string{"get", "review", "set", "refresh", "clear"}, "description": "Defaults to get."},
+				"persona": str("set: the complete persona (Markdown, at most 2500 characters). Empty = keep the current one and mark the memories as reviewed."),
+				"change":  str("set: conflict, boundary_change, new_rule, reinforcement or none."),
+				"reason":  str("set: why."),
 				"force":   boolean("refresh: rebuild from all the important memories, not only the changed ones."),
 				"channel": str("LLM channel id or name (default channel when empty)."),
 				"model":   str("Model (the channel default model when empty)."),
@@ -519,6 +549,7 @@ func mcpBuildContext(e *core.RequestEvent, scope *mcpScope, args json.RawMessage
 	if personaRow != nil {
 		result["persona"] = personaRow.Content
 	}
+	result["capabilities"] = mcpMemoryCapabilities(e)
 	if searchMode != "" {
 		result["searchMode"] = searchMode
 	}
@@ -681,10 +712,21 @@ func mcpContextInstructions(e *core.RequestEvent) string {
 	sessions, _ := ctx["sessions"].([]map[string]any)
 	todos, _ := ctx["todos"].([]map[string]any)
 	summaries, _ := ctx["projectSummaries"].([]map[string]any)
-	if len(pinned)+len(sessions)+len(todos)+len(summaries) == 0 {
-		return "\n\nYour memory is empty for now: store durable facts with memory_store and save each conversation with memory_remember."
+	caps := mcpMemoryCapabilities(e)
+	hint := ""
+	if embedding, _ := caps["serverEmbedding"].(bool); !embedding {
+		hint += "\n\nThis server has no embedding model for the memories: you embed the texts yourself, with one embedding model you always use (pass its name as embeddingModel). " +
+			"memory_store, the facts of memory_remember / memory_resolve and the messages of conversation_save take \"embedding\"; memory_search, memory_context and conversation_recall take the embedding of the query. " +
+			"Without an embedding the search is by keywords only."
 	}
-	return "\n\nWhat you remember about this user (call memory_context with the user's request for the relevant details):\n" + briefing
+	if llm, _ := caps["serverLLM"].(bool); !llm {
+		hint += "\n\nThis server has no LLM to extract memories: extract them yourself (atomic, self-contained facts with kind and priority), save them with memory_resolve " +
+			"(you decide store, skip, update or merge against the similar memories) and keep the persona with memory_persona review then set."
+	}
+	if len(pinned)+len(sessions)+len(todos)+len(summaries) == 0 {
+		return "\n\nYour memory is empty for now: store durable facts with memory_store and save each conversation with memory_remember." + hint
+	}
+	return "\n\nWhat you remember about this user (call memory_context with the user's request for the relevant details):\n" + briefing + hint
 }
 
 // -------------------------------------------------------------------
@@ -702,6 +744,10 @@ type mcpFactInput struct {
 	Kind      string `json:"kind"`
 	Priority  *int   `json:"priority"`
 	EventTime string `json:"eventTime"`
+	// Embedding is computed by the calling AI (no embedding provider needed);
+	// EmbeddingModel names the model that computed it (vectors of different models don't mix).
+	Embedding      []float64 `json:"embedding"`
+	EmbeddingModel string    `json:"embeddingModel"`
 }
 
 func (f *mcpFactInput) UnmarshalJSON(b []byte) error {
@@ -722,7 +768,7 @@ func mcpNormalizeFactText(s string) string {
 // project that is equal or semantically very similar to the provided text.
 //
 // It also returns the computed embedding so that it can be reused when saving.
-func mcpFindDuplicate(e *core.RequestEvent, scope *mcpScope, namespace, text string, threshold float64) (*mcpMemoryRow, float64, []float64, string, error) {
+func mcpFindDuplicate(e *core.RequestEvent, scope *mcpScope, namespace, text string, threshold float64, provided []float64, providedModel string) (*mcpMemoryRow, float64, []float64, string, error) {
 	sessionTag, _ := json.Marshal([]string{mcpSessionTag})
 	personaTag, _ := json.Marshal([]string{mcpPersonaTag})
 	base := "[[owner]] = {:owner} AND [[namespace]] = {:namespace} AND [[path]] = '' AND NOT [[tags]] @> {:sessionTag}::jsonb AND NOT [[tags]] @> {:personaTag}::jsonb"
@@ -740,7 +786,10 @@ func mcpFindDuplicate(e *core.RequestEvent, scope *mcpScope, namespace, text str
 		return nil, 0, nil, "", err
 	}
 
-	vector, model, embedErr := mcpEmbed(e.Request.Context(), e.App, text, nil)
+	vector, model, embedErr := mcpEmbed(e.Request.Context(), e.App, text, provided)
+	if len(provided) > 0 && providedModel != "" {
+		model = providedModel
+	}
 	if embedErr != nil {
 		e.App.Logger().Warn("MCP embedding failure", "error", embedErr)
 	}
@@ -794,9 +843,16 @@ func mcpRememberFact(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 	var vector []float64
 	var model string
 	if threshold > 0 {
-		dup, score, vector, model, err = mcpFindDuplicate(e, scope, namespace, strings.TrimSpace(title+"\n"+content), threshold)
+		dup, score, vector, model, err = mcpFindDuplicate(e, scope, namespace, strings.TrimSpace(title+"\n"+content), threshold, fact.Embedding, fact.EmbeddingModel)
 		if err != nil {
 			return nil, err
+		}
+	}
+
+	if vector == nil && len(fact.Embedding) > 0 {
+		vector, model = fact.Embedding, fact.EmbeddingModel
+		if model == "" {
+			model = mcpClientEmbeddingLabel
 		}
 	}
 
@@ -1134,6 +1190,9 @@ func mcpMemoryExtract(e *core.RequestEvent, args json.RawMessage) (any, error) {
 
 	extracted, res, err := mcpRunExtraction(e, payload.Text, payload.Channel, payload.Model, payload.MaxFacts, payload.Instructions)
 	if err != nil {
+		if strings.Contains(err.Error(), "No LLM channel") {
+			return nil, mcpToolErr("The server has no LLM channel to extract the memories. Extract them yourself (atomic facts with kind and priority) and call memory_resolve to save them without duplicates, or memory_remember.")
+		}
 		return nil, err
 	}
 	extracted.Namespace = payload.Namespace

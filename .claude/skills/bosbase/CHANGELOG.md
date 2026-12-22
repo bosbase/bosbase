@@ -3,6 +3,13 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.3.0
+
+- Memories without a server embedding model or LLM: pass your own `embedding` and `embeddingModel` to `memory_store`, `memory_update`, `memory_resolve`, `conversation_save`, `memory_search`, `memory_context` and `conversation_recall`.
+- `memory_resolve`: you decide whether a fact is stored, skipped, replaces or merges existing memories (step 1 returns the similar memories, step 2 applies your decisions).
+- `memory_persona` `review` and `set`: you write and keep the persona of the user yourself.
+- `initialize` instructions and `memory_context` (`capabilities`) tell you what the server can't do.
+
 ## 1.2.0
 
 - Smarter memories: `kind` (persona, episodic, instruction, fact), `priority` and `eventTime` on `memory_store`, a `kind` filter and hybrid (vector + keyword, rank fusion) search in `memory_search`.

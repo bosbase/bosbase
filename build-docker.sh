@@ -116,3 +116,10 @@ docker tag bosbase:0.0.27 bosbase/bosbase:0.0.27
 docker tag bosbase:0.0.27 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.27
 docker push bosbase/bosbase:latest
+
+# 0.0.28: the AI of the user embeds and decides (memory_resolve, persona review/set, client embeddings)
+docker build -t bosbase:0.0.28 -f docker/Dockerfile .
+docker tag bosbase:0.0.28 bosbase/bosbase:0.0.28
+docker tag bosbase:0.0.28 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.28
+docker push bosbase/bosbase:latest

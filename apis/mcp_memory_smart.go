@@ -34,6 +34,9 @@ const (
 	mcpRRFK               = 60
 	mcpPriorityDrop       = 50
 	mcpInstructionMinPrio = 90
+
+	// mcpClientEmbeddingLabel names the embeddings computed by the calling AI
+	mcpClientEmbeddingLabel = "client"
 )
 
 // mcpMemoryKinds are the types of a memory (metadata.kind).
@@ -133,6 +136,18 @@ func mcpFuseRankings(semantic, keyword []*mcpMemoryRow, limit int) []*mcpMemoryR
 		return out
 	}
 
+	// the closest memories of a vector search are always returned, however far they are:
+	// keep only those about as close as the best one so that unrelated memories don't enter the fusion
+	if semantic[0].Score > 0 {
+		kept := semantic[:0:0]
+		for _, r := range semantic {
+			if r.Score >= 0.5*semantic[0].Score {
+				kept = append(kept, r)
+			}
+		}
+		semantic = kept
+	}
+
 	type entry struct {
 		row   *mcpMemoryRow
 		score float64
@@ -198,14 +213,29 @@ type mcpResolveDecision struct {
 	MergedContent  string   `json:"merged_content"`
 	MergedKind     string   `json:"merged_kind"`
 	MergedPriority *int     `json:"merged_priority"`
+	// MergedEmbedding is the embedding of the merged content computed by the calling AI.
+	MergedEmbedding []float64 `json:"merged_embedding"`
+	EmbeddingModel  string    `json:"embedding_model"`
 }
 
-// mcpResolveCandidatesFor finds the existing private memories similar to a fact.
-func mcpResolveCandidatesFor(e *core.RequestEvent, scope *mcpScope, namespace, text string) []*mcpMemoryRow {
-	raw, _ := json.Marshal(map[string]any{
-		"query": text, "namespace": namespace, "limit": mcpResolveCandidates + 3,
+// mcpPendingFact is a fact to save with the existing memories similar to it.
+type mcpPendingFact struct {
+	fact       mcpFactInput
+	candidates []*mcpMemoryRow
+}
+
+// mcpResolveCandidatesFor finds the existing private memories similar to a fact. A fact
+// which carries its own embedding is searched with it (no embedding provider needed).
+func mcpResolveCandidatesFor(e *core.RequestEvent, scope *mcpScope, namespace string, f mcpFactInput) []*mcpMemoryRow {
+	query := map[string]any{
+		"query": strings.TrimSpace(f.Title + "\n" + f.Content), "namespace": namespace, "limit": mcpResolveCandidates + 3,
 		"includeShared": false, "noTouch": true,
-	})
+	}
+	if len(f.Embedding) > 0 {
+		query["embedding"] = f.Embedding
+		query["embeddingModel"] = f.EmbeddingModel
+	}
+	raw, _ := json.Marshal(query)
 	out, err := mcpMemorySearch(e, raw)
 	if err != nil {
 		return nil
@@ -231,40 +261,48 @@ func mcpResolveCandidatesFor(e *core.RequestEvent, scope *mcpScope, namespace, t
 	}
 	candidates := []*mcpMemoryRow{}
 	for _, id := range ids {
-		r := byId[id]
-		if r == nil || r.Path != "" || !scope.canModify(r, false) {
-			continue
-		}
-		skip := false
-		for _, t := range r.tags() {
-			if t == mcpSessionTag || t == mcpProjectSummaryTag || t == mcpPersonaTag {
-				skip = true
+		if r := byId[id]; r != nil && mcpIsPlainMemory(scope, r) {
+			candidates = append(candidates, r)
+			if len(candidates) >= mcpResolveCandidates {
+				break
 			}
-		}
-		if skip {
-			continue
-		}
-		candidates = append(candidates, r)
-		if len(candidates) >= mcpResolveCandidates {
-			break
 		}
 	}
 	return candidates
 }
 
+// mcpIsPlainMemory tells the memories a conflict resolution may rewrite: not a note, a
+// session summary, a project summary or the persona.
+func mcpIsPlainMemory(scope *mcpScope, r *mcpMemoryRow) bool {
+	if r.Path != "" || !scope.canModify(r, false) {
+		return false
+	}
+	for _, t := range r.tags() {
+		if t == mcpSessionTag || t == mcpProjectSummaryTag || t == mcpPersonaTag {
+			return false
+		}
+	}
+	return true
+}
+
+func mcpGatherCandidates(e *core.RequestEvent, scope *mcpScope, namespace string, facts []mcpFactInput) []mcpPendingFact {
+	items := make([]mcpPendingFact, len(facts))
+	for i, f := range facts {
+		items[i].fact = f
+		items[i].candidates = mcpResolveCandidatesFor(e, scope, namespace, f)
+	}
+	return items
+}
+
 // mcpResolveFacts saves the facts after an LLM compared them with the similar existing
 // memories: a fact is stored, skipped, replaces a memory or is merged with several ones.
 func mcpResolveFacts(e *core.RequestEvent, scope *mcpScope, namespace string, facts []mcpFactInput, channel, model string) ([]map[string]any, error) {
-	type pending struct {
-		fact       mcpFactInput
-		candidates []*mcpMemoryRow
-	}
-	items := make([]pending, len(facts))
+	items := mcpGatherCandidates(e, scope, namespace, facts)
+	valid := map[string]*mcpMemoryRow{}
 	anyCandidate := false
-	for i, f := range facts {
-		items[i].fact = f
-		items[i].candidates = mcpResolveCandidatesFor(e, scope, namespace, strings.TrimSpace(f.Title+"\n"+f.Content))
-		if len(items[i].candidates) > 0 {
+	for _, it := range items {
+		for _, c := range it.candidates {
+			valid[c.Id] = c
 			anyCandidate = true
 		}
 	}
@@ -305,36 +343,35 @@ func mcpResolveFacts(e *core.RequestEvent, scope *mcpScope, namespace string, fa
 			decisions[d.Index] = d
 		}
 	}
+	return mcpApplyDecisions(e, scope, namespace, items, decisions, valid)
+}
 
+// mcpApplyDecisions saves the facts as decided (by the server LLM or by the calling AI).
+// valid holds the memories a decision may target.
+func mcpApplyDecisions(e *core.RequestEvent, scope *mcpScope, namespace string, items []mcpPendingFact, decisions map[int]mcpResolveDecision, valid map[string]*mcpMemoryRow) ([]map[string]any, error) {
 	results := make([]map[string]any, 0, len(items))
 	gone := map[string]bool{} // memories deleted by an earlier merge
 	for i, it := range items {
 		d, ok := decisions[i]
 		action := strings.ToLower(strings.TrimSpace(d.Action))
-		if !ok || len(it.candidates) == 0 || action == "" {
+		if !ok || action == "" {
 			action = "store"
 		}
 
-		valid := map[string]*mcpMemoryRow{}
-		for _, c := range it.candidates {
-			if !gone[c.Id] {
-				valid[c.Id] = c
-			}
-		}
 		targets := []*mcpMemoryRow{}
 		seen := map[string]bool{}
 		for _, id := range d.TargetIds {
-			if c := valid[id]; c != nil && !seen[id] {
+			if c := valid[id]; c != nil && !gone[id] && !seen[id] {
 				seen[id] = true
 				targets = append(targets, c)
 			}
 		}
 		if len(targets) == 0 && action != "store" {
-			if action == "skip" && len(it.candidates) > 0 {
-				targets = it.candidates[:1]
-			} else {
-				action = "store"
+			if action == "skip" {
+				results = append(results, map[string]any{"action": "unchanged", "reason": "skipped"})
+				continue
 			}
+			action = "store"
 		}
 
 		switch action {
@@ -410,6 +447,17 @@ func mcpApplyMerge(e *core.RequestEvent, scope *mcpScope, fact mcpFactInput, tar
 	metadata["mergedAt"] = time.Now().UTC().Format(time.RFC3339)
 
 	in := &mcpSaveInput{Content: &content, Tags: &tags, Metadata: &metadata, Pinned: &pinned}
+	vector, label := d.MergedEmbedding, d.EmbeddingModel
+	if len(vector) == 0 && strings.TrimSpace(d.MergedContent) == "" {
+		// the new text replaces the old one as it is: its embedding is the one of the fact
+		vector, label = fact.Embedding, fact.EmbeddingModel
+	}
+	if len(vector) > 0 {
+		if label == "" {
+			label = mcpClientEmbeddingLabel
+		}
+		in.Embedding, in.EmbeddingModel = vector, label
+	}
 	if t := strings.TrimSpace(fact.Title); t != "" {
 		in.Title = &t
 	}
@@ -560,39 +608,14 @@ func mcpPersonaRefresh(e *core.RequestEvent, scope *mcpScope, channel, model str
 	}
 	rewrite := persona != "" && change != "reinforcement" && change != "none"
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	metadata := map[string]any{}
-	if current != nil {
-		metadata = current.metadata()
+	if !rewrite {
+		persona = ""
 	}
-	metadata["checkedAt"] = now
-	metadata["lastChange"] = change
-	metadata["lastReason"] = out.Reason
-	metadata["sourceCount"] = len(changed)
-
-	result := map[string]any{"change": change, "reason": out.Reason, "changed": len(changed), "model": res["model"]}
-	title := mcpPersonaTitle
-	tags := []string{mcpPersonaTag}
-	switch {
-	case rewrite:
-		metadata["generatedAt"] = now
-		in := &mcpSaveInput{Namespace: mcpDefaultNamespace, Title: &title, Content: &persona, Tags: &tags, Metadata: &metadata}
-		if _, _, err := mcpSaveMemory(e, scope, current, in, nil); err != nil {
-			return nil, err
-		}
-		result["action"] = map[bool]string{true: "updated", false: "created"}[current != nil]
-		result["persona"] = persona
-	case current != nil:
-		in := &mcpSaveInput{Metadata: &metadata}
-		if _, _, err := mcpSaveMemory(e, scope, current, in, nil); err != nil {
-			return nil, err
-		}
-		result["action"] = "unchanged"
-		result["persona"] = current.Content
-	default:
-		result["action"] = "unchanged"
-		result["reason"] = "nothing durable to write about the user yet"
+	result, err := mcpPersonaSave(e, scope, current, persona, change, out.Reason, len(changed))
+	if err != nil {
+		return nil, err
 	}
+	result["model"] = res["model"]
 	return result, nil
 }
 
@@ -637,6 +660,9 @@ func mcpMemoryPersona(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		Force   bool   `json:"force"`
 		Channel string `json:"channel"`
 		Model   string `json:"model"`
+		Persona string `json:"persona"`
+		Change  string `json:"change"`
+		Reason  string `json:"reason"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -655,7 +681,15 @@ func mcpMemoryPersona(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		}
 		return result, nil
 	case "refresh":
-		return mcpPersonaRefresh(e, scope, payload.Channel, payload.Model, payload.Force)
+		res, err := mcpPersonaRefresh(e, scope, payload.Channel, payload.Model, payload.Force)
+		if err != nil && strings.Contains(err.Error(), "No LLM channel") {
+			return nil, mcpToolErr("The server has no LLM channel: use action review (you get the changed memories) and then action set with the persona you wrote.")
+		}
+		return res, err
+	case "review":
+		return mcpPersonaReview(e, scope, payload.Force)
+	case "set":
+		return mcpPersonaSet(e, scope, payload.Persona, payload.Change, payload.Reason)
 	case "clear":
 		current := mcpLoadPersona(e.App, scope.writeOwner)
 		if current == nil {
@@ -666,5 +700,266 @@ func mcpMemoryPersona(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		}
 		return map[string]any{"deleted": true}, nil
 	}
-	return nil, mcpToolErr("action must be get, refresh or clear.")
+	return nil, mcpToolErr("action must be get, review, set, refresh or clear.")
+}
+
+// mcpClientModelLabel is the model name stored with an embedding computed by the calling AI.
+func mcpClientModelLabel(vector []float64, label string) string {
+	if len(vector) == 0 {
+		return ""
+	}
+	if label = strings.TrimSpace(label); label != "" {
+		return label
+	}
+	return mcpClientEmbeddingLabel
+}
+
+// -------------------------------------------------------------------
+// Resolution by the calling AI (no LLM channel or embedding provider on the server)
+// -------------------------------------------------------------------
+
+type mcpResolveDecisionArg struct {
+	Index           int       `json:"index"`
+	Action          string    `json:"action"`
+	TargetIds       []string  `json:"targetIds"`
+	MergedContent   string    `json:"mergedContent"`
+	MergedKind      string    `json:"mergedKind"`
+	MergedPriority  *int      `json:"mergedPriority"`
+	MergedEmbedding []float64 `json:"mergedEmbedding"`
+	EmbeddingModel  string    `json:"embeddingModel"`
+}
+
+// mcpMemoryResolve saves facts without duplicates, the AI decides: without decisions it
+// returns the similar existing memories of every fact, with decisions it applies them.
+func mcpMemoryResolve(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	scope, err := mcpResolveScope(e, args)
+	if err != nil {
+		return nil, err
+	}
+	if scope.writeOwner == "" {
+		return nil, mcpToolErr("Memories are always private and can't be shared.")
+	}
+	payload := struct {
+		Namespace string                  `json:"namespace"`
+		Facts     []mcpFactInput          `json:"facts"`
+		Decisions []mcpResolveDecisionArg `json:"decisions"`
+		Tags      []string                `json:"tags"`
+	}{}
+	if err := mcpBindArgs(args, &payload); err != nil {
+		return nil, err
+	}
+	namespace := strings.TrimSpace(payload.Namespace)
+	if namespace == "" {
+		namespace = mcpDefaultNamespace
+	}
+	facts := []mcpFactInput{}
+	for _, f := range payload.Facts {
+		if strings.TrimSpace(f.Content) != "" {
+			f.Tags = append(append([]string{}, f.Tags...), payload.Tags...)
+			facts = append(facts, f)
+		}
+	}
+	if len(facts) == 0 {
+		return nil, mcpToolErr("facts is required: the memories to save, each with content (and kind, priority, embedding).")
+	}
+	if len(facts) > 50 {
+		return nil, mcpToolErr("Too many facts (max 50).")
+	}
+
+	if len(payload.Decisions) == 0 {
+		items := mcpGatherCandidates(e, scope, namespace, facts)
+		out := make([]map[string]any, len(items))
+		for i, it := range items {
+			candidates := make([]map[string]any, len(it.candidates))
+			for j, c := range it.candidates {
+				candidates[j] = map[string]any{
+					"id": c.Id, "title": c.Title, "content": mcpTruncate(c.Content, 600), "kind": c.kind(),
+					"priority": c.priority(), "updated": c.Updated, "pinned": c.Pinned,
+				}
+			}
+			out[i] = map[string]any{"index": i, "content": it.fact.Content, "candidates": candidates}
+		}
+		return map[string]any{
+			"project": namespace,
+			"facts":   out,
+			"next": "Nothing was saved. For each fact decide: store (different fact), skip (a candidate already says it), update (the fact replaces a candidate, " +
+				"more specific or more recent) or merge (several memories complete each other: write one memory). The more recent information wins. " +
+				"Then call memory_resolve again with the same facts and decisions: [{index, action, targetIds, mergedContent (update/merge), mergedKind, mergedPriority, mergedEmbedding}]. " +
+				"A fact without a decision is stored.",
+		}, nil
+	}
+
+	// the decisions may target the plain memories of the user only
+	ids := []string{}
+	for _, d := range payload.Decisions {
+		ids = append(ids, d.TargetIds...)
+	}
+	valid := map[string]*mcpMemoryRow{}
+	if len(ids) > 0 {
+		rows, err := mcpLoadMemories(e.App, ids, []string{scope.writeOwner})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			if mcpIsPlainMemory(scope, r) {
+				valid[r.Id] = r
+			}
+		}
+	}
+	decisions := map[int]mcpResolveDecision{}
+	for _, d := range payload.Decisions {
+		if d.Index < 0 || d.Index >= len(facts) {
+			return nil, mcpToolErr(fmt.Sprintf("decision index %d is out of range (0-%d).", d.Index, len(facts)-1))
+		}
+		action := strings.ToLower(strings.TrimSpace(d.Action))
+		if action != "store" && action != "skip" && action != "update" && action != "merge" {
+			return nil, mcpToolErr("action must be store, skip, update or merge.")
+		}
+		if (action == "update" || action == "merge") && len(d.TargetIds) == 0 {
+			return nil, mcpToolErr(fmt.Sprintf("decision %d: %s needs targetIds.", d.Index, action))
+		}
+		for _, id := range d.TargetIds {
+			if valid[id] == nil {
+				return nil, mcpToolErr(fmt.Sprintf("decision %d: memory %s is not one of your plain memories.", d.Index, id))
+			}
+		}
+		decisions[d.Index] = mcpResolveDecision{
+			Index: d.Index, Action: action, TargetIds: d.TargetIds, MergedContent: d.MergedContent, MergedKind: d.MergedKind,
+			MergedPriority: d.MergedPriority, MergedEmbedding: d.MergedEmbedding, EmbeddingModel: d.EmbeddingModel,
+		}
+	}
+	items := make([]mcpPendingFact, len(facts))
+	for i, f := range facts {
+		items[i].fact = f
+	}
+	results, err := mcpApplyDecisions(e, scope, namespace, items, decisions, valid)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	for _, r := range results {
+		if a, _ := r["action"].(string); a != "" {
+			counts[a]++
+		}
+	}
+	out := map[string]any{"project": namespace, "facts": results, "created": counts["created"], "updated": counts["updated"], "merged": counts["merged"], "unchanged": counts["unchanged"]}
+	if n := mcpPersonaPending(e.App, scope.writeOwner); every(n) {
+		out["personaPending"] = n
+		out["next"] = "Several persona or important memories changed: call memory_persona with action review, then set."
+	}
+	return out, nil
+}
+
+func every(pending int) bool {
+	n := mcpPersonaEvery()
+	return n > 0 && pending >= n
+}
+
+// mcpPersonaPending counts the memories that changed since the persona was last checked.
+func mcpPersonaPending(app core.App, owner string) int {
+	changed, _ := mcpPersonaChanged(app, owner, mcpPersonaCheckedAt(mcpLoadPersona(app, owner)), 100)
+	return len(changed)
+}
+
+const mcpPersonaGuidelines = `The persona is a profile of the user which every AI reads before a conversation. Classify the changed memories against the current persona (the first match wins):
+1. conflict: a memory invalidates or replaces something the persona asserts. 2. boundary_change: a memory restricts or widens where one of its rules applies. 3. new_rule: a memory adds a durable fact, preference or rule the persona doesn't hold. 4. reinforcement: the memories repeat what the persona says. 5. none: nothing durable.
+For 1-3 write the complete new persona (keep what is still true, apply the changes, drop what is obsolete) and call memory_persona {action: "set", persona, change, reason}. For 4-5 call it with no persona: it only marks the memories as reviewed.
+Format: Markdown, at most 2500 characters, about "the user" in the third person, in the language of the memories. Sections when useful: Identity, Preferences, Skills and work, Standing instructions for the AI (strict rules first), Current focus. No speculation, no secrets.`
+
+// mcpPersonaReview gives the calling AI what it needs to rewrite the persona itself.
+func mcpPersonaReview(e *core.RequestEvent, scope *mcpScope, force bool) (map[string]any, error) {
+	current := mcpLoadPersona(e.App, scope.writeOwner)
+	since := mcpPersonaCheckedAt(current)
+	if force {
+		since = time.Time{}
+	}
+	changed, err := mcpPersonaChanged(e.App, scope.writeOwner, since, mcpPersonaSourceLimit)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]map[string]any, len(changed))
+	for i, r := range changed {
+		items[i] = map[string]any{"id": r.Id, "kind": r.kind(), "priority": r.priority(), "updated": r.Updated, "content": mcpTruncate(r.Content, 600)}
+	}
+	result := map[string]any{"exists": current != nil, "changed": items, "guidelines": mcpPersonaGuidelines}
+	if current != nil {
+		result["persona"] = current.Content
+	}
+	if len(items) == 0 {
+		result["next"] = "Nothing changed since the last review: keep the persona."
+	}
+	return result, nil
+}
+
+// mcpPersonaSet stores a persona written by the calling AI, or marks the memories as
+// reviewed when persona is empty.
+func mcpPersonaSet(e *core.RequestEvent, scope *mcpScope, persona, change, reason string) (map[string]any, error) {
+	persona = strings.TrimSpace(persona)
+	if len(persona) > mcpPersonaMaxChars {
+		return nil, mcpToolErr(fmt.Sprintf("The persona is too long (max %d characters).", mcpPersonaMaxChars))
+	}
+	current := mcpLoadPersona(e.App, scope.writeOwner)
+	changed, _ := mcpPersonaChanged(e.App, scope.writeOwner, mcpPersonaCheckedAt(current), mcpPersonaSourceLimit)
+	return mcpPersonaSave(e, scope, current, persona, strings.ToLower(strings.TrimSpace(change)), reason, len(changed))
+}
+
+// mcpPersonaSave writes the persona (when not empty) and records the review.
+func mcpPersonaSave(e *core.RequestEvent, scope *mcpScope, current *mcpMemoryRow, persona, change, reason string, sourceCount int) (map[string]any, error) {
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	metadata := map[string]any{}
+	if current != nil {
+		metadata = current.metadata()
+	}
+	metadata["checkedAt"] = now
+	metadata["lastChange"] = change
+	metadata["lastReason"] = reason
+	metadata["sourceCount"] = sourceCount
+
+	title := mcpPersonaTitle
+	tags := []string{mcpPersonaTag}
+	result := map[string]any{"change": change, "reason": reason, "changed": sourceCount}
+	switch {
+	case persona != "":
+		metadata["generatedAt"] = now
+		in := &mcpSaveInput{Namespace: mcpDefaultNamespace, Title: &title, Content: &persona, Tags: &tags, Metadata: &metadata, SkipEmbed: true}
+		if _, _, err := mcpSaveMemory(e, scope, current, in, nil); err != nil {
+			return nil, err
+		}
+		result["action"] = map[bool]string{true: "updated", false: "created"}[current != nil]
+		result["persona"] = persona
+	case current != nil:
+		in := &mcpSaveInput{Metadata: &metadata}
+		if _, _, err := mcpSaveMemory(e, scope, current, in, nil); err != nil {
+			return nil, err
+		}
+		result["action"] = "unchanged"
+		result["persona"] = current.Content
+	default:
+		result["action"] = "unchanged"
+		result["reason"] = "nothing durable to write about the user yet"
+	}
+	return result, nil
+}
+
+// mcpMemoryCapabilities tells whether the server can embed texts and call an LLM; when it
+// can't, the calling AI provides the embeddings and takes the decisions itself.
+func mcpMemoryCapabilities(e *core.RequestEvent) map[string]any {
+	embedding := false
+	if t, err := embeddingPrimary(e.App); err == nil && t != nil {
+		embedding = true
+	}
+	llm := false
+	if _, err := llmFindChannel(e, "", ""); err == nil {
+		llm = true
+	}
+	result := map[string]any{"serverEmbedding": embedding, "serverLLM": llm}
+	switch {
+	case !embedding && !llm:
+		result["note"] = "No embedding provider and no LLM channel: pass \"embedding\" (computed by you) to memory_store/memory_search and use memory_resolve and memory_persona review/set."
+	case !embedding:
+		result["note"] = "No embedding provider: pass \"embedding\" (computed by you) to memory_store and memory_search, otherwise the search is by keywords."
+	case !llm:
+		result["note"] = "No LLM channel: use memory_resolve and memory_persona review/set instead of memory_extract and refresh."
+	}
+	return result
 }

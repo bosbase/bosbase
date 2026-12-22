@@ -115,6 +115,8 @@ Events (`{action: create|update|delete, record}`) are only delivered for records
 
 ## 6. AI memory and knowledge (MCP)
 
+When the server has no embedding provider (the `initialize` instructions and `memory_context` `capabilities` say so), embed the texts yourself with one embedding model you always use and pass `embedding` and `embeddingModel` to `memory_store`, `memory_resolve`, `conversation_save`, `memory_search`, `memory_context` and `conversation_recall`; without a vector the search is by keywords only. Extract the facts yourself (atomic, with `kind` and `priority`) and save them with `memory_resolve`.
+
 Use `memory_context` when the task needs prior context and access is authorized. The `initialize` instructions may contain the pinned memories, latest sessions, open todos and project summaries.
 
 | Goal | Tool |
@@ -125,7 +127,8 @@ Use `memory_context` when the task needs prior context and access is authorized.
 | Relate memories, explore the graph | `memory_link`, `memory_unlink`, `memory_graph`, `memory_path` |
 | Save the conversation outcome | `memory_remember {summary, facts, decisions, todos, project}` |
 | Let the server extract memories from a transcript (needs an LLM channel); it stores, updates, merges or skips each fact against the similar memories | `memory_extract {text, project}` |
-| Read or refresh the persona of the user (identity, preferences, standing instructions) | `memory_persona {action: get/refresh}` |
+| Save facts without duplicates when the server has no LLM (you decide; step 1 returns the similar memories, step 2 applies your decisions) | `memory_resolve {facts, decisions}` |
+| Read the persona of the user; refresh it (server LLM) or maintain it yourself | `memory_persona {action: get/refresh/review/set}` |
 | Keep conversation turns and recall them later | `conversation_save {messages, conversationId}`, `conversation_recall {query}` |
 | Condense long conversations / a project | `conversation_summarize`, `memory_consolidate {project}` |
 | Obsidian-like notes | `note_write {project, path, content, mode}`, `note_read`, `note_list`, `note_move`, `note_backlinks`, `note_daily`, `note_history`, `note_restore` |

@@ -69,9 +69,11 @@ func init() {
 					"type":        "array",
 					"description": "Turns to append, in order.",
 					"items": obj(map[string]any{
-						"role":     map[string]any{"type": "string", "enum": mcpMessageRoles},
-						"content":  str("Message text."),
-						"metadata": map[string]any{"type": "object"},
+						"role":           map[string]any{"type": "string", "enum": mcpMessageRoles},
+						"content":        str("Message text."),
+						"metadata":       map[string]any{"type": "object"},
+						"embedding":      map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of the turn computed by you (no embedding provider needed on the server)."},
+						"embeddingModel": str("Name of the model that computed the embedding (default \"client\")."),
 					}, "role", "content"),
 				},
 				"autoSummarize": boolean("Summarize automatically when enough new turns accumulated (default true; requires an LLM channel)."),
@@ -91,6 +93,8 @@ func init() {
 				"limit":          integer("Max matches (default 5, max 20)."),
 				"window":         integer("Surrounding turns returned before/after each match (default 1, max 5)."),
 				"mode":           map[string]any{"type": "string", "enum": []string{"auto", "semantic", "keyword"}},
+				"embedding":      map[string]any{"type": "array", "items": map[string]any{"type": "number"}, "description": "Embedding of the query computed by you, with the model used for the saved turns."},
+				"embeddingModel": str("Name of the model that computed the embedding (default \"client\")."),
 			}, "query"),
 			ReadOnly: true,
 			Handler:  mcpConversationRecall,
@@ -286,6 +290,9 @@ func mcpConversationSave(e *core.RequestEvent, args json.RawMessage) (any, error
 			Role     string         `json:"role"`
 			Content  string         `json:"content"`
 			Metadata map[string]any `json:"metadata"`
+			// Embedding is computed by the calling AI (no embedding provider needed on the server)
+			Embedding      []float64 `json:"embedding"`
+			EmbeddingModel string    `json:"embeddingModel"`
 		} `json:"messages"`
 		AutoSummarize *bool  `json:"autoSummarize"`
 		Channel       string `json:"channel"`
@@ -299,6 +306,8 @@ func mcpConversationSave(e *core.RequestEvent, args json.RawMessage) (any, error
 		role     string
 		content  string
 		metadata string
+		vector   []float64
+		model    string
 	}
 	messages := []message{}
 	for _, m := range payload.Messages {
@@ -321,7 +330,7 @@ func mcpConversationSave(e *core.RequestEvent, args json.RawMessage) (any, error
 			raw, _ := json.Marshal(m.Metadata)
 			metadata = string(raw)
 		}
-		messages = append(messages, message{role: role, content: content, metadata: metadata})
+		messages = append(messages, message{role: role, content: content, metadata: metadata, vector: m.Embedding, model: mcpClientModelLabel(m.Embedding, m.EmbeddingModel)})
 	}
 	if len(messages) == 0 {
 		return nil, mcpToolErr("messages is required (non empty contents).")
@@ -343,7 +352,9 @@ func mcpConversationSave(e *core.RequestEvent, args json.RawMessage) (any, error
 	models := make([]string, len(messages))
 	toEmbed := []int{}
 	for i, m := range messages {
-		if m.role == "user" || m.role == "assistant" {
+		if len(m.vector) > 0 {
+			vectors[i], models[i] = m.vector, m.model
+		} else if m.role == "user" || m.role == "assistant" {
 			toEmbed = append(toEmbed, i)
 		}
 	}
@@ -493,6 +504,9 @@ type mcpRecallOptions struct {
 	Limit          int
 	Window         int
 	Mode           string
+	// Embedding of the query computed by the calling AI, EmbeddingModel names its model
+	Embedding      []float64
+	EmbeddingModel string
 }
 
 // mcpRecallConversations searches the owner's past turns and returns the hits with their surrounding turns.
@@ -529,7 +543,10 @@ func mcpRecallConversations(e *core.RequestEvent, owner string, opts mcpRecallOp
 	hits := []*mcpMessageRow{}
 
 	if mode != "keyword" {
-		vector, model, err := mcpEmbed(e.Request.Context(), e.App, query, nil)
+		vector, model, err := mcpEmbed(e.Request.Context(), e.App, query, opts.Embedding)
+		if len(opts.Embedding) > 0 {
+			model = mcpClientModelLabel(opts.Embedding, opts.EmbeddingModel)
+		}
 		switch {
 		case err != nil:
 			warning = "Embedding failed, fell back to keyword search: " + err.Error()
@@ -640,12 +657,14 @@ func mcpConversationRecall(e *core.RequestEvent, args json.RawMessage) (any, err
 		return nil, err
 	}
 	payload := struct {
-		Query          string `json:"query"`
-		Namespace      string `json:"namespace"`
-		ConversationId string `json:"conversationId"`
-		Limit          int    `json:"limit"`
-		Window         *int   `json:"window"`
-		Mode           string `json:"mode"`
+		Query          string    `json:"query"`
+		Namespace      string    `json:"namespace"`
+		ConversationId string    `json:"conversationId"`
+		Limit          int       `json:"limit"`
+		Window         *int      `json:"window"`
+		Mode           string    `json:"mode"`
+		Embedding      []float64 `json:"embedding"`
+		EmbeddingModel string    `json:"embeddingModel"`
 	}{}
 	if err := mcpBindArgs(args, &payload); err != nil {
 		return nil, err
@@ -660,7 +679,7 @@ func mcpConversationRecall(e *core.RequestEvent, args json.RawMessage) (any, err
 
 	results, mode, warning, err := mcpRecallConversations(e, scope.writeOwner, mcpRecallOptions{
 		Query: payload.Query, Namespace: payload.Namespace, ConversationId: payload.ConversationId,
-		Limit: payload.Limit, Window: window, Mode: payload.Mode,
+		Limit: payload.Limit, Window: window, Mode: payload.Mode, Embedding: payload.Embedding, EmbeddingModel: payload.EmbeddingModel,
 	})
 	if err != nil {
 		return nil, err
