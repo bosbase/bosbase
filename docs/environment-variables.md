@@ -50,8 +50,10 @@ verification) also point to the dashboard.
 ## Private collections of the users
 
 `PB_USER_COLLECTIONS=true` lets every regular user create tables of their own (`<prefix><name>`, only the owner can use
-them). Defaults: off, `PB_USER_COLLECTIONS_MAX=20` tables and `PB_USER_COLLECTION_MAX_FIELDS=50` fields per user. See
-[user-collections.md](user-collections.md).
+them). Defaults: off, `PB_USER_COLLECTIONS_MAX=20` tables per user, `PB_USER_COLLECTION_MAX_FIELDS=50` fields,
+`PB_USER_COLLECTION_MAX_SHARES=20` users a table is shared with, `PB_USER_COLLECTION_MAX_RECORDS=100000` records per table
+and `PB_USER_STORAGE_MB=100` per user. Superusers override them for everybody or for a single user with the API or the MCP
+tool `user_collection_limits`. See [user-collections.md](user-collections.md).
 
 ## Closed registration
 

@@ -26,19 +26,62 @@ the tables like any collection.
 
 ## Limits and safety
 
-| Setting | Default | |
-|---|---|---|
-| `PB_USER_COLLECTIONS` | `false` | `true` opens the feature. |
-| `PB_USER_COLLECTIONS_MAX` | `20` | Tables per user (checked under a lock, parallel requests can't exceed it). |
-| `PB_USER_COLLECTION_MAX_FIELDS` | `50` | Fields per table. |
+The limits have three levels: the limits of a user (set by a superuser), then the general limits (set by a superuser for
+everybody), then the environment variables. The first one that is set wins. `-1` means unlimited.
 
+| Limit | Environment variable | Default |
+|---|---|---|
+| Opens the feature | `PB_USER_COLLECTIONS` | `false` |
+| Tables per user | `PB_USER_COLLECTIONS_MAX` | `20` |
+| Fields per table | `PB_USER_COLLECTION_MAX_FIELDS` | `50` |
+| Users a table is shared with | `PB_USER_COLLECTION_MAX_SHARES` | `20` |
+| Records per table | `PB_USER_COLLECTION_MAX_RECORDS` | `100000` |
+| Storage of a user in MB (all the tables) | `PB_USER_STORAGE_MB` | `100` |
+
+- **Storage** is the logical size of the rows of all the tables of a user (the records written by the users a table is
+  shared with count for the owner). A table that reached the storage or record limit refuses new records (403 with the
+  reason); deleting data frees the space at once. The size is measured every few seconds, so a burst of writes can go a
+  little over the limit.
 - Field types: `text`, `number`, `bool`, `email`, `url`, `date`, `select`, `json`, `editor`, `autodate`, `geoPoint`,
   `relation`. No `file`, `password`, `vector` or auth fields. Only the documented options of each type are kept.
 - A `relation` field can only point to another table of the same user.
 - Indexes are `[{"fields": ["a", "b"], "unique": true}]`: the server builds the SQL, a user never writes any.
-- The tables are dropped with the user (and a table that others point to goes after them).
-- The size of the stored data is not limited by this feature: set the limits of the body size and the storage of your
-  server, and delete accounts that abuse it.
+- The tables and their shares are dropped with the user (and a table that others point to goes after them).
+
+### Set the limits (superusers)
+
+| Route | |
+|---|---|
+| `GET /api/admin/user-collections/limits` | The environment defaults, the general limits and every user override. |
+| `PUT /api/admin/user-collections/limits` | `{"user": "<id or e-mail>" or "general", "storageMB": 500, "maxRecords": -1, "maxCollections": 50, "maxFields": null, "maxShares": 5, "note": "..."}`. A value is a whole number >= 1, `-1` (unlimited) or `null` (inherit); a field that is not in the body is left as it is. Without `user` (or with `general`) it sets the general limits. |
+| `GET /api/admin/user-collections/limits/{user}` | The effective limits of a user (or `general`), the override and the usage. |
+| `DELETE /api/admin/user-collections/limits/{user}` | Removes the override of a user (or the general limits). |
+| `GET /api/admin/user-collections/usage` | The users that use the most storage. |
+
+MCP (superusers): `user_collection_limits` (`get`, `set`, `clear`, `usage`). A change applies within a few seconds.
+Every user sees their own limits and usage in `GET /api/my/space`.
+
+## Sharing
+
+The owner of a table lets other users in:
+
+- `read`: list and view the records.
+- `write`: read, and create, update and delete records.
+
+The fields, the indexes, the sharing and the drop stay with the owner. The server writes the shares into the five rules
+of the table, so the normal records API, realtime and the record tools apply them at once, with a token or an API key.
+
+| Route | |
+|---|---|
+| `PUT /api/my/collections/{name}/shares` | `{"user": "<id or e-mail>", "permission": "read" or "write"}` (again to change it). |
+| `GET /api/my/collections/{name}/shares` | Who has access (names, never e-mails). |
+| `DELETE /api/my/collections/{name}/shares/{user}` | Removes a share. |
+| `GET /api/my/shared` | The tables shared with you, with their fields, your permission and the owner. |
+| `GET /api/my/shared/{name}` | One of them. |
+| `DELETE /api/my/shared/{name}` | Leave a table shared with you. |
+
+A user you share with must be a regular user (never a superuser or a support visitor). A shared table is used with its
+full name, like an own table: `/api/collections/<prefix><name>/records`.
 
 ## HTTP API (user token or API key; superusers get 403)
 
@@ -61,7 +104,7 @@ curl -X POST $URL/api/collections/u7k2m9qx_notes/records -H "Authorization: Bear
 
 ## MCP
 
-`my_collection` (`space`, `list`, `get`, `create`, `update`, `delete`) manages the tables. The data is read and written
+`my_collection` (`space`, `list`, `get`, `create`, `update`, `delete`, and for the sharing `share`, `shares`, `unshare`, `shared`, `leave`) manages the tables; `user_collection_limits` is for superusers. The data is read and written
 with `record_create`, `records_list`, `record_get`, `record_update` and `record_delete` (the `collection` is the full
 table name that `my_collection` returns), or `api_request` for anything else (batch, aggregate queries ...).
 
@@ -77,3 +120,5 @@ reuses all of it, with a prefix that keeps the identifier short and unique.
 
 `examples/collections/tests/user-collections.mjs` (59 checks): names and limits, refused types and SQL, owner-only
 rules, parallel creation, update and rename, relations, API key, MCP, drop with the user.
+`examples/collections/tests/user-collections-share.mjs` (67 checks): sharing (read, write, remove, leave), the limits of
+records, tables, shares and storage, the general and per-user limits set by a superuser, API and MCP.

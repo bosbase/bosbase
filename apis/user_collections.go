@@ -60,14 +60,12 @@ func envInt(name string, def int) int {
 	return def
 }
 
-func userCollectionsMax() int   { return envInt("PB_USER_COLLECTIONS_MAX", 20) }
-func userCollectionFields() int { return envInt("PB_USER_COLLECTION_MAX_FIELDS", 50) }
-
 func bindUserCollections(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	// the tables of a user are dropped with the user
 	app.OnRecordAfterDeleteSuccess().BindFunc(func(e *core.RecordEvent) error {
 		if c := e.Record.Collection(); c != nil && c.IsAuth() && c.Name != core.CollectionNameSuperusers {
 			dropUserCollections(e.App, e.Record.Id)
+			forgetShares(e.App, e.Record.Id)
 		}
 		return e.Next()
 	})
@@ -79,6 +77,12 @@ func bindUserCollections(app core.App, rg *router.RouterGroup[*core.RequestEvent
 	g.GET("/collections/{name}", userCollectionView)
 	g.PATCH("/collections/{name}", userCollectionUpdate)
 	g.DELETE("/collections/{name}", userCollectionDelete)
+	bindUserCollectionShares(g)
+	bindUserCollectionLimits(rg)
+
+	// storage limits
+	app.OnRecordCreate().BindFunc(userQuotaHook(true))
+	app.OnRecordUpdate().BindFunc(userQuotaHook(false))
 }
 
 func userCollectionsAccess() *hook.Handler[*core.RequestEvent] {
@@ -153,6 +157,7 @@ func dropUserCollections(app core.App, user string) {
 		}
 		rows = left
 	}
+	_, _ = app.DB().NewQuery(`DELETE FROM {{_user_collection_shares}} WHERE [[collection]] IN (SELECT [[collection]] FROM {{_user_collections}} WHERE [[owner]] = {:u})`).Bind(dbx.Params{"u": user}).Execute()
 	_, _ = app.DB().NewQuery(`DELETE FROM {{_user_collections}} WHERE [[owner]] = {:u}`).Bind(dbx.Params{"u": user}).Execute()
 	_, _ = app.DB().NewQuery(`DELETE FROM {{_user_spaces}} WHERE [[user]] = {:u}`).Bind(dbx.Params{"u": user}).Execute()
 }
@@ -165,10 +170,6 @@ func shortName(prefix, name string) (string, error) {
 		return "", fmt.Errorf("the table name is 1 to %d characters: a letter, then letters, digits or underscores", userCollectionNameMx)
 	}
 	return name, nil
-}
-
-func ownerRule(e *core.RequestEvent) string {
-	return fmt.Sprintf(`@request.auth.id = %q && @request.auth.collectionName = %q`, e.Auth.Id, e.Auth.Collection().Name)
 }
 
 // ---- fields ----------------------------------------------------------------------------------------------------
@@ -285,9 +286,11 @@ func userSpaceView(e *core.RequestEvent) error {
 	for _, r := range rows {
 		names = append(names, prefix+r.Short)
 	}
+	l := limitsFor(e.App, e.Auth.Id)
 	return e.JSON(http.StatusOK, map[string]any{
-		"prefix": prefix, "maxCollections": userCollectionsMax(), "maxFields": userCollectionFields(), "maxNameLength": userCollectionNameMx,
+		"prefix": prefix, "maxCollections": lim(l.MaxCollections), "maxFields": lim(l.MaxFields), "limits": l.view(), "maxNameLength": userCollectionNameMx,
 		"fieldTypes": fieldTypeNames(userFieldKeys), "collections": names,
+		"usage": userUsageView(e.App, e.Auth.Id, rows, prefix), "maxShares": lim(l.MaxShares),
 	})
 }
 
@@ -387,8 +390,9 @@ func userCollectionCreate(e *core.RequestEvent) error {
 	if err != nil {
 		return e.BadRequestError(err.Error(), nil)
 	}
-	if len(body.Fields) == 0 || len(body.Fields) > userCollectionFields() {
-		return e.BadRequestError(fmt.Sprintf("A table has 1 to %d fields.", userCollectionFields()), nil)
+	limits := limitsFor(e.App, e.Auth.Id)
+	if len(body.Fields) == 0 || len(body.Fields) > limits.MaxFields {
+		return e.BadRequestError(fmt.Sprintf("A table has 1 to %s fields.", limitText(limits.MaxFields)), nil)
 	}
 	own := ownMap(e)
 	if _, exists := own[short]; exists {
@@ -403,12 +407,11 @@ func userCollectionCreate(e *core.RequestEvent) error {
 		}
 		var n int
 		_ = tx.DB().NewQuery(`SELECT COUNT(*) FROM {{_user_collections}} WHERE [[owner]] = {:u}`).Bind(dbx.Params{"u": e.Auth.Id}).Row(&n)
-		if n >= userCollectionsMax() {
-			return &userCollErr{fmt.Sprintf("You can have at most %d tables.", userCollectionsMax())}
+		if n >= limits.MaxCollections {
+			return &userCollErr{fmt.Sprintf("You can have at most %s tables.", limitText(limits.MaxCollections))}
 		}
 		c := core.NewBaseCollection(prefix + short)
-		rule := ownerRule(e)
-		c.ListRule, c.ViewRule, c.CreateRule, c.UpdateRule, c.DeleteRule = &rule, &rule, &rule, &rule, &rule
+		applyRules(c, e.Auth.Id, e.Auth.Collection().Name, nil)
 		for _, in := range body.Fields {
 			f, err := buildField(tx, e.Auth.Id, in, own)
 			if err != nil {
@@ -459,8 +462,9 @@ func userCollectionUpdate(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	if len(body.Fields) > userCollectionFields() {
-		return e.BadRequestError(fmt.Sprintf("A table has at most %d fields.", userCollectionFields()), nil)
+	limits := limitsFor(e.App, e.Auth.Id)
+	if len(body.Fields) > limits.MaxFields {
+		return e.BadRequestError(fmt.Sprintf("A table has at most %s fields.", limitText(limits.MaxFields)), nil)
 	}
 	own := ownMap(e)
 	delete(own, short) // no relation to itself
@@ -514,8 +518,8 @@ func userCollectionUpdate(e *core.RequestEvent) error {
 					userFields++
 				}
 			}
-			if userFields > userCollectionFields() {
-				return &userCollErr{fmt.Sprintf("A table has at most %d fields.", userCollectionFields())}
+			if userFields > limits.MaxFields {
+				return &userCollErr{fmt.Sprintf("A table has at most %s fields.", limitText(limits.MaxFields))}
 			}
 			c.Fields = next
 			if body.Indexes == nil {
@@ -564,6 +568,9 @@ func userCollectionDelete(e *core.RequestEvent) error {
 		return err
 	}
 	err = e.App.RunInTransaction(func(tx core.App) error {
+		if _, err := tx.DB().NewQuery(`DELETE FROM {{_user_collection_shares}} WHERE [[collection]] = {:c}`).Bind(dbx.Params{"c": c.Id}).Execute(); err != nil {
+			return err
+		}
 		if _, err := tx.DB().NewQuery(`DELETE FROM {{_user_collections}} WHERE [[collection]] = {:c}`).Bind(dbx.Params{"c": c.Id}).Execute(); err != nil {
 			return err
 		}
