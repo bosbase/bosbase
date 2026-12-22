@@ -5,9 +5,11 @@
 
 **BosBase is your digital brain for the AI era. Built to be operated entirely by AI agents.**
 
+[![Watch the BosBase video on YouTube](https://img.youtube.com/vi/S6FWPP2gCWE/maxresdefault.jpg)](https://www.youtube.com/watch?v=S6FWPP2gCWE)
+
 BosBase is open source and runs on your own server. Agents can manage knowledge, files, databases and email directly over HTTP or MCP. You decide what each agent can see, change and share.
 
-[Quick start](#quick-start) · [Try the HTTP API](#let-an-ai-assistant-use-bosbase) · [100 everyday examples](#100-bosbase-use-cases) · [Self-hosting](#running-your-server) · [Website](https://www.bosbase.com)
+[Quick start](#quick-start) · [Try the HTTP API](#let-an-ai-assistant-use-bosbase) · [100 everyday examples](#100-bosbase-use-cases) · [Self-hosting](#running-your-server) · [Website](https://www.bosbase.com) · [Video](https://www.youtube.com/watch?v=S6FWPP2gCWE)
 
 ## What can I do with BosBase?
 
