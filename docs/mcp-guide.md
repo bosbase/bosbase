@@ -302,6 +302,7 @@ Suggested system prompt for the AI (the server instructions already contain the 
 | `im_send` | Send a chat message to a user (id or e-mail) or into a conversation / group; `clientId` makes retries safe |
 | `im_messages` | `list` the history, `edit`, `delete` (for everybody), `react`, `read` (mark as read), `typing` |
 | `im_inbox` | Unread messages by conversation; `wait` (max 55s) listens for the next message |
+| `my_collection` | Your own private tables (`space`, `list`, `get`, `create`, `update`, `delete`) when the operator opened `PB_USER_COLLECTIONS`; store the data with the record tools. See [user-collections.md](user-collections.md) |
 | `im_contacts` | `presence` of a user, `block` / `unblock`, `blocked` |
 | `im_requests` | Chat requests (approval before a stranger can chat): `send`, `list`, `accept`, `decline`, `cancel`, `settings`. See [im-chat-requests.md](im-chat-requests.md) |
 | `im_e2ee` | Public key directory of the end to end encrypted chats: `devices`, `put_device`, `add_prekeys`, `remove_device`, `bundles` (the encryption runs in the client; the server never sees private keys or plaintext) |

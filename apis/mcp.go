@@ -264,7 +264,7 @@ func mcpInitialize(e *core.RequestEvent, req *mcpRequest) (any, *mcpRPCError) {
 
 // mcpAllTools returns all registered MCP tools.
 func mcpAllTools() []mcpTool {
-	tools := make([]mcpTool, 0, len(mcpMemoryTools)+len(mcpContextTools)+len(mcpConversationTools)+len(mcpKnowledgeTools)+len(mcpSpaceTools)+len(mcpChatTools)+len(mcpNoteTools)+len(mcpNoteImportTools)+len(mcpNoteAttachmentTools)+len(mcpActivityTools)+len(mcpIntegrationTools)+len(mcpMailTools)+len(mcpImTools)+len(mcpEmbeddingTools)+len(mcpDiagnosticsTools)+len(mcpApiTools))
+	tools := make([]mcpTool, 0, len(mcpMemoryTools)+len(mcpContextTools)+len(mcpConversationTools)+len(mcpKnowledgeTools)+len(mcpSpaceTools)+len(mcpChatTools)+len(mcpNoteTools)+len(mcpNoteImportTools)+len(mcpNoteAttachmentTools)+len(mcpActivityTools)+len(mcpIntegrationTools)+len(mcpMailTools)+len(mcpImTools)+len(mcpUserCollectionTools)+len(mcpEmbeddingTools)+len(mcpDiagnosticsTools)+len(mcpApiTools))
 	tools = append(tools, mcpMemoryTools...)
 	tools = append(tools, mcpContextTools...)
 	tools = append(tools, mcpConversationTools...)
@@ -278,6 +278,7 @@ func mcpAllTools() []mcpTool {
 	tools = append(tools, mcpIntegrationTools...)
 	tools = append(tools, mcpMailTools...)
 	tools = append(tools, mcpImTools...)
+	tools = append(tools, mcpUserCollectionTools...)
 	tools = append(tools, mcpEmbeddingTools...)
 	tools = append(tools, mcpDiagnosticsTools...)
 	tools = append(tools, mcpApiTools...)

@@ -47,6 +47,12 @@ affected, so a superuser still manages the server through the API and the CLI. T
 or to open the first-run installer link (it needs the dashboard). The links of the superuser emails (password reset,
 verification) also point to the dashboard.
 
+## Private collections of the users
+
+`PB_USER_COLLECTIONS=true` lets every regular user create tables of their own (`<prefix><name>`, only the owner can use
+them). Defaults: off, `PB_USER_COLLECTIONS_MAX=20` tables and `PB_USER_COLLECTION_MAX_FIELDS=50` fields per user. See
+[user-collections.md](user-collections.md).
+
 ## Closed registration
 
 `PB_ADMIN_ONLY_REGISTRATION` defaults to `false`. Set it to `true` and recreate the container to close every

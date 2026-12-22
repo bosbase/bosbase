@@ -96,6 +96,7 @@ curl -fsS -X PATCH "$URL/$ID" -H "Authorization: Bearer $TOKEN" -H 'Content-Type
 # curl -fsS -X DELETE "$URL/$ID" -H "Authorization: Bearer $TOKEN"
 ```
 
+- A regular user cannot create collections with `/api/collections`. When the operator turned on `PB_USER_COLLECTIONS` (check `GET /api/my/space`), the user creates private tables with `POST /api/my/collections {"name":"notes","fields":[{"name":"title","type":"text"}]}` (MCP: `my_collection`). The table is `<prefix><name>` (the response gives the full name and `recordsUrl`); only its owner can use it, with the normal records API or the record tools. Field types: text, number, bool, email, url, date, select, json, editor, autodate, geoPoint, relation (to own tables); `PATCH` adds fields or renames them with `renameFrom`; indexes are `[{"fields":["a"],"unique":true}]`. Guide: `docs/user-collections.md`.
 - Filter syntax: `=`, `!=`, `>`, `>=`, `<`, `<=`, `~` (contains), `!~`, `&&`, `||`, parentheses; `?=` / `?~` match any item of a multiple field (eg. `tags.title ?= "go"`); modifiers `:length`, `:each`; `@request.auth.id` in rules.
 - Rules: `null` = superusers only, `""` = everyone, otherwise a filter expression.
 - Relation modifiers on update: `"members+": [ids]`, `"members-": [ids]`.

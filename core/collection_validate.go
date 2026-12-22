@@ -110,6 +110,7 @@ func (validator *collectionValidator) run() error {
 			&validator.new.Name,
 			validation.Required,
 			validation.Length(1, 255),
+			validation.By(checkNameBytes),
 			validation.By(checkForVia),
 			validation.Match(collectionNameRegex),
 			validation.By(validator.ensureNoSystemNameChange),
@@ -697,5 +698,16 @@ func (validator *collectionValidator) validateOptions() error {
 		return validator.new.collectionViewOptions.validate(validator)
 	}
 
+	return nil
+}
+
+// maxCollectionNameBytes is the longest identifier PostgreSQL keeps: it silently truncates a longer table name,
+// which would make two collections share a table.
+const maxCollectionNameBytes = 63
+
+func checkNameBytes(value any) error {
+	if s, _ := value.(string); len(s) > maxCollectionNameBytes {
+		return validation.NewError("validation_collection_name_too_long", "The collection name must be at most 63 characters (the limit of a PostgreSQL table name).")
+	}
 	return nil
 }
