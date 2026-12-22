@@ -273,9 +273,16 @@ func withPathUser(e *core.RequestEvent, id string) *core.RequestEvent {
 }
 
 func limitsClear(e *core.RequestEvent) error {
-	id, ok := limitsUserRef(e.App, e.Request.PathValue("user"))
+	ref := e.Request.PathValue("user")
+	id, ok := limitsUserRef(e.App, ref)
 	if !ok {
-		return e.NotFoundError("User not found.", nil)
+		// the user may be gone: an id that has an override can still be cleared
+		var n int
+		_ = e.App.DB().NewQuery(`SELECT COUNT(*) FROM {{_user_quotas}} WHERE [[user]] = {:u}`).Bind(dbx.Params{"u": ref}).Row(&n)
+		if n == 0 {
+			return e.NotFoundError("User not found.", nil)
+		}
+		id = ref
 	}
 	if _, err := e.App.DB().NewQuery(`DELETE FROM {{_user_quotas}} WHERE [[user]] = {:u}`).Bind(dbx.Params{"u": id}).Execute(); err != nil {
 		return e.InternalServerError("Failed to clear the limits.", err)

@@ -120,5 +120,5 @@ reuses all of it, with a prefix that keeps the identifier short and unique.
 
 `examples/collections/tests/user-collections.mjs` (59 checks): names and limits, refused types and SQL, owner-only
 rules, parallel creation, update and rename, relations, API key, MCP, drop with the user.
-`examples/collections/tests/user-collections-share.mjs` (67 checks): sharing (read, write, remove, leave), the limits of
+`examples/collections/tests/user-collections-share.mjs` (68 checks): sharing (read, write, remove, leave), the limits of
 records, tables, shares and storage, the general and per-user limits set by a superuser, API and MCP.

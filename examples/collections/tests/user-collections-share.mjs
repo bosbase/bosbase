@@ -130,7 +130,7 @@ let delOk = 0; for (const id of ids) if ((await api("DELETE", `/api/collections/
 check(ids.length > 0 && delOk === ids.length, "deleting still works when the storage is full", `${delOk}/${ids.length}`);
 await sleep(5500);
 check((await api("POST", `/api/collections/${full}/records`, alice.token, { title: "after cleanup" })).status === 200, "after the cleanup alice can write again");
-await api("DELETE", `/api/admin/user-collections/limits/${alice.id}`, su);
+await api("PUT", "/api/admin/user-collections/limits", su, { user: alice.id, maxFields: 40 });
 
 // deleting a shared user / the owner
 await api("PUT", `/api/my/collections/team/shares`, alice.token, { user: dave.id, permission: "read" });
@@ -138,6 +138,7 @@ check((await api("DELETE", `/api/collections/users/records/${dave.id}`, su)).sta
 check((await api("GET", `/api/my/collections/team/shares`, alice.token)).data.items.every((s) => s.user !== dave.id), "his share goes with him");
 check((await api("DELETE", `/api/collections/users/records/${alice.id}`, su)).status === 204, "and alice");
 check((await api("GET", `/api/my/shared`, bob.token)).data.items.length === 0 && (await api("GET", `/api/collections/${full}`, su)).status === 404, "her table and its shares are gone");
+check((await api("GET", "/api/admin/user-collections/limits", su)).data.users.every((u) => u.user !== alice.id), "the limits of a deleted user go with the user");
 for (const u of [bob, carol]) await api("DELETE", `/api/collections/users/records/${u.id}`, su);
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -66,6 +66,8 @@ func bindUserCollections(app core.App, rg *router.RouterGroup[*core.RequestEvent
 		if c := e.Record.Collection(); c != nil && c.IsAuth() && c.Name != core.CollectionNameSuperusers {
 			dropUserCollections(e.App, e.Record.Id)
 			forgetShares(e.App, e.Record.Id)
+			_, _ = e.App.DB().NewQuery(`DELETE FROM {{_user_quotas}} WHERE [[user]] = {:u}`).Bind(dbx.Params{"u": e.Record.Id}).Execute()
+			forgetLimits()
 		}
 		return e.Next()
 	})
