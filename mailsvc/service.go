@@ -134,6 +134,9 @@ func implicitMX(ctx context.Context, domain string) ([]string, error) {
 
 // Service is the running mail service.
 type Service struct {
+	reserved   *ReservedMatcher
+	reservedAt time.Time
+	reservedMu sync.Mutex
 	app   core.App
 	Store *Store
 	cfg   Config

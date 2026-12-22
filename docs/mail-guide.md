@@ -54,7 +54,7 @@ environment:
 | `MAIL_SEND_PER_HOUR` | `--mail-send-per-hour` | `100` | Messages a user can send per hour (negative: unlimited). |
 | `MAIL_MAX_ADDRESSES` | | `10` | Addresses a regular user can create. `1` gives every user one mailbox (`name@your-domain`); negative: unlimited. Superusers have no limit. |
 
-Limits: 50 recipients per message, 25MB per message, 10 addresses per regular user by default, set `MAIL_MAX_ADDRESSES` to change it (superusers: unlimited). An address is unique on the server (case-insensitive: `Bob@` and `bob@` are the same address, a taken name is refused), and names such as `postmaster`, `abuse`, `admin`, `support` or `noreply` are reserved: only a superuser can create them.
+Limits: 50 recipients per message, 25MB per message, 10 addresses per regular user by default, set `MAIL_MAX_ADDRESSES` to change it (superusers: unlimited). An address is unique on the server (case-insensitive: `Bob@` and `bob@` are the same address, a taken name is refused), and the names on the exclusion list (see below) are reserved: only a superuser can create them.
 In a cluster enable the SMTP server on one node only (set `MAIL_SMTP_ADDR=off` on the others): the queue is safe to
 run on every node, the raw messages must be on a shared volume.
 
@@ -132,6 +132,26 @@ When a delivery fails for good, a message explaining why appears in the inbox of
 Incoming mail is checked before it is stored: unknown addresses and relaying are refused during the SMTP
 conversation, a message that fails the DMARC policy of its domain is rejected (`p=reject`) or filed in **spam**
 (`p=quarantine`), and the results are stored in the `spf`, `dkim` and `dmarc` fields of each message.
+
+### Exclusion list: names regular users can't take
+
+So nobody can pose as the operator (`admin@`, `support@`, `postmaster@`, anything with the brand name), the table
+`_mail_reserved` lists the names a regular user can't take; a superuser can always create them. A first list
+(admin, administrator, support, help, info, security, billing, noreply, postmaster, abuse, ceo, legal, `*bosbase*` ...)
+is added when the server starts for the first time; edit it freely.
+
+An entry is a name (exact), `word*` (starts with), `*word` (ends with) or `*word*` (contains). Names are compared
+without dots, underscores, hyphens, `+tag` and trailing digits, so `adm.in`, `Admin_2` and `admin+x` are all `admin`.
+
+| Route | |
+|---|---|
+| `GET /api/mail/reserved` | The list (every mail user). |
+| `GET /api/mail/reserved/check?address=` | `{reserved}`: whether a regular user could not take it. |
+| `POST /api/mail/reserved` | Superusers: `{"pattern": "ceo*", "note": "..."}`. |
+| `DELETE /api/mail/reserved/{id}` | Superusers. |
+
+MCP: `mail_reserved` (`list`, `check`, `add`, `remove`). Test: `examples/mail/tests/mailboxes.mjs` (43 checks: the limit,
+parallel requests, unique names, the exclusion list, an AI creating a mailbox and sending mail).
 
 ## 5. Using it from an AI agent (MCP)
 

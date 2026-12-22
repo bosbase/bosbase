@@ -53,6 +53,21 @@ func init() {
 			Handler:     mcpMailDomain,
 		},
 		{
+			Name: "mail_reserved",
+			Description: "The exclusion list of the mailbox names regular users can't take (to stop people posing as the operator: admin@, support@, anything with the brand name). Superusers can always take them. " +
+				"Actions: list, check (address: tells whether a regular user could not take it), add / remove (superusers only). " +
+				"A pattern is a name (exact), word* (starts with), *word (ends with) or *word* (contains); dots, underscores, hyphens, +tags and trailing digits are ignored when comparing, so adm.in and admin2 match admin.",
+			InputSchema: obj(map[string]any{
+				"action":  actions("list", "check", "add", "remove"),
+				"pattern": str("add: the name or pattern to exclude, eg. ceo or *bosbase*."),
+				"note":    str("add: why."),
+				"id":      str("remove: the id of the entry."),
+				"address": str("check: an address or a name."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpMailReserved,
+		},
+		{
 			Name: "mail_address",
 			Description: "Your mail addresses (mailboxes) on the domains of the server. Actions: list, create (address, optional display name), delete (id). " +
 				"Every mailbox is private: only its owner can read it. Superusers can pass owner (a user id) when creating and all: true when listing.",
@@ -114,6 +129,31 @@ func init() {
 				return mcpDispatchJSON(e, http.MethodPost, "/api/mail/send", nil, body)
 			},
 		},
+	}
+}
+
+func mcpMailReserved(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	action, id, body, err := mcpSplitAction(args)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "list":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/mail/reserved", nil, nil)
+	case "check":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/mail/reserved/check", mcpQueryFromBody(body, "address"), nil)
+	case "add":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/mail/reserved", nil, mcpPick(body, "pattern", "note"))
+	case "remove":
+		if id == "" {
+			return nil, mcpToolErr("id is required for action remove.")
+		}
+		if _, err := mcpDispatchJSON(e, http.MethodDelete, "/api/mail/reserved/"+url.PathEscape(id), nil, nil); err != nil {
+			return nil, err
+		}
+		return map[string]any{"removed": true, "id": id}, nil
+	default:
+		return nil, mcpToolErr("action must be one of list, check, add, remove.")
 	}
 }
 

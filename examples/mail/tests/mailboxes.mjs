@@ -35,10 +35,28 @@ check(par.filter((r) => r.status === 200).length === 1, "five parallel requests 
 const dup = await api("POST", "/api/mail/addresses", carol, { address: `ALICE.${run}@${DOMAIN.toUpperCase()}` });
 check(dup.status === 400 && /already taken/.test(dup.data?.message), "a taken name is refused, whatever the case", JSON.stringify(dup));
 check((await api("GET", "/api/mail/addresses", carol)).data.items.length === 0, "the refused request created nothing");
-for (const bad of ["postmaster", "Admin", "support", "noreply", "abuse"]) {
+for (const bad of ["postmaster", "Admin", "support", "noreply", "abuse", "adm.in", "admin2", "sup.port", "admin+x", "my-bosbase-team", "BosBase"]) {
   const r = await api("POST", "/api/mail/addresses", carol, { address: `${bad}@${DOMAIN}` });
   check(r.status === 400 && /reserved/.test(r.data?.message), `the name ${bad} is reserved`, JSON.stringify(r));
 }
+// the exclusion list is a table: superusers manage it with the API and MCP
+const list = (await api("GET", "/api/mail/reserved", su)).data.items;
+check(list.length >= 40 && list.some((r) => r.pattern === "admin") && list.some((r) => r.pattern === "*bosbase*"), "the exclusion list has the defaults", String(list.length));
+check((await api("GET", "/api/mail/reserved", carol)).status === 200, "users can read the list");
+check((await api("POST", "/api/mail/reserved", carol, { pattern: "carolx" })).status === 403, "a regular user can't change the list");
+check((await api("DELETE", `/api/mail/reserved/${list[0].id}`, carol)).status === 403, "nor delete an entry");
+const add = await api("POST", "/api/mail/reserved", su, { pattern: `vip${run}*`, note: "test" });
+check(add.status === 200 && add.data.pattern === `vip${run}*`, "a superuser adds a prefix pattern", JSON.stringify(add));
+check((await api("POST", "/api/mail/addresses", carol, { address: `vip${run}-boss@${DOMAIN}` })).data?.message?.includes("reserved"), "the new entry works at once");
+check((await api("GET", `/api/mail/reserved/check?address=vip${run}x@${DOMAIN}`, carol)).data.reserved === true && (await api("GET", `/api/mail/reserved/check?address=fine${run}@${DOMAIN}`, carol)).data.reserved === false, "check tells which names are reserved");
+const mAdd = await mcp(su, "mail_reserved", { action: "add", pattern: "*scam*", note: "mcp" });
+check(mAdd && !mAdd.isError, "MCP mail_reserved adds an entry", JSON.stringify(mAdd).slice(0, 200));
+check(JSON.stringify(await mcp(su, "mail_reserved", { action: "check", address: "xscamy" })).includes("true"), "MCP check");
+check((await mcp(carol, "mail_reserved", { action: "add", pattern: "zzz" }))?.isError === true, "MCP: a regular user can't add");
+const items2 = (await api("GET", "/api/mail/reserved", su)).data.items;
+for (const it of items2.filter((r) => r.pattern === `vip${run}*` || r.pattern === "*scam*")) check((await api("DELETE", `/api/mail/reserved/${it.id}`, su)).status === 204, "a superuser removes " + it.pattern);
+check((await api("POST", "/api/mail/addresses", carol, { address: `vip${run}-boss@${DOMAIN}` })).status === 200, "after the removal the name is free");
+await api("DELETE", `/api/mail/addresses/${(await api("GET", "/api/mail/addresses", carol)).data.items[0].id}`, carol);
 check((await api("POST", "/api/mail/addresses", carol, { address: `bad name@${DOMAIN}` })).status === 400, "an invalid name is refused");
 check((await api("POST", "/api/mail/addresses", carol, { address: `carol.${run}@other-${run}.example` })).status === 400, "a domain the server doesn't serve is refused");
 check((await api("POST", "/api/mail/addresses", su, { address: `postmaster@${DOMAIN}` })).status === 200, "a superuser may take a reserved name");

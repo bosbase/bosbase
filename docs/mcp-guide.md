@@ -294,6 +294,7 @@ Suggested system prompt for the AI (the server instructions already contain the 
 | `s3_public_access` | Make files of the built-in S3 server public to the whole internet, read-only, like a CDN (`make_public`), make them private again (`make_private`) or `list` the rules. See the [AI guide for files](ai-file-storage-guide.md) |
 | `mail_status` | Status of the built-in mail service (host name, receiving, served domains). See the [mail guide](mail-guide.md) and the [AI guide for e-mail](ai-mail-guide.md) |
 | `mail_domain` | Mail domains: `list`, `dns` (records to publish, `check` to verify), `create` / `enable` / `disable` / `delete` (superusers) |
+| `mail_reserved` | The exclusion list of mailbox names regular users can't take (admin@, support@ ...): `list`, `check`, `add` / `remove` (superusers) |
 | `mail_address` | Your mail addresses: `list`, `create`, `delete` |
 | `mail_messages` | Your private mailbox: `list`, `get`, `attachment`, `update` (read, starred, folder), `delete`, `queue` |
 | `mail_send` | Send an e-mail (DKIM signed, queued with retries) from one of your addresses |

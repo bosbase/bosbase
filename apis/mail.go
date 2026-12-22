@@ -31,6 +31,12 @@ func bindMailApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.PATCH("/domains/{domain}", mailDomainUpdate).Bind(RequireSuperuserAuth())
 	sub.DELETE("/domains/{domain}", mailDomainDelete).Bind(RequireSuperuserAuth())
 
+	// the exclusion list: address names a regular user can't take
+	sub.GET("/reserved", mailReservedList)
+	sub.GET("/reserved/check", mailReservedCheck)
+	sub.POST("/reserved", mailReservedAdd).Bind(RequireSuperuserAuth())
+	sub.DELETE("/reserved/{id}", mailReservedDelete).Bind(RequireSuperuserAuth())
+
 	sub.GET("/addresses", mailAddressList)
 	sub.POST("/addresses", mailAddressCreate)
 	sub.DELETE("/addresses/{id}", mailAddressDelete)
@@ -214,6 +220,59 @@ func mailAddressList(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{"items": items})
 }
 
+func mailReservedList(e *core.RequestEvent) error {
+	s, err := mailService(e)
+	if err != nil {
+		return err
+	}
+	items, err := s.Store.ReservedNames()
+	if err != nil {
+		return e.InternalServerError("Failed to list the reserved names.", err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"items": items})
+}
+
+func mailReservedCheck(e *core.RequestEvent) error {
+	s, err := mailService(e)
+	if err != nil {
+		return err
+	}
+	addr := e.Request.URL.Query().Get("address")
+	return e.JSON(http.StatusOK, map[string]any{"address": addr, "reserved": s.IsReserved(addr)})
+}
+
+func mailReservedAdd(e *core.RequestEvent) error {
+	s, err := mailService(e)
+	if err != nil {
+		return err
+	}
+	payload := struct {
+		Pattern string `json:"pattern"`
+		Note    string `json:"note"`
+	}{}
+	if err := e.BindBody(&payload); err != nil {
+		return e.BadRequestError("Failed to read the request body.", err)
+	}
+	r, err := s.Store.AddReservedName(payload.Pattern, payload.Note)
+	if err != nil {
+		return e.BadRequestError(err.Error(), nil)
+	}
+	s.ReloadReserved()
+	return e.JSON(http.StatusOK, r)
+}
+
+func mailReservedDelete(e *core.RequestEvent) error {
+	s, err := mailService(e)
+	if err != nil {
+		return err
+	}
+	if err := s.Store.DeleteReservedName(e.Request.PathValue("id")); err != nil {
+		return mailError(e, "Failed to delete the reserved name.", err)
+	}
+	s.ReloadReserved()
+	return e.NoContent(http.StatusNoContent)
+}
+
 func mailAddressCreate(e *core.RequestEvent) error {
 	s, err := mailService(e)
 	if err != nil {
@@ -245,7 +304,7 @@ func mailAddressCreate(e *core.RequestEvent) error {
 	max := s.Config().MaxAddresses
 	if e.HasSuperuserAuth() {
 		max = 0
-	} else if mailsvc.IsReservedAddress(payload.Address) {
+	} else if s.IsReserved(payload.Address) {
 		return e.BadRequestError("This address name is reserved. Choose another one.", nil)
 	}
 	a, err := s.Store.CreateAddress(owner, coll, payload.Address, payload.Name, max)

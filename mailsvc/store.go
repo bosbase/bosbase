@@ -361,20 +361,161 @@ func NormalizeAddress(a string) (local, domain, full string, err error) {
 	return local, domain, local + "@" + domain, nil
 }
 
-// reservedLocalParts are the names only a superuser can give to an address: they look official or are expected by
-// the other mail servers (RFC 2142, abuse reports) and would let a user pose as the operator.
-var reservedLocalParts = map[string]bool{
-	"postmaster": true, "abuse": true, "hostmaster": true, "webmaster": true, "root": true, "admin": true, "administrator": true,
-	"mailer-daemon": true, "mailerdaemon": true, "noreply": true, "no-reply": true, "donotreply": true, "do-not-reply": true,
-	"security": true, "support": true, "help": true, "info": true, "contact": true, "billing": true, "sales": true, "service": true,
-	"system": true, "bosbase": true, "staff": true, "team": true, "official": true, "ssl-admin": true, "www": true, "ftp": true,
-	"mail": true, "news": true, "usenet": true, "uucp": true, "nobody": true, "daemon": true, "bin": true, "sys": true,
+// ReservedMatcher decides which address names a regular user can't take. The names are compared after removing the
+// dots, underscores and hyphens, the "+tag" and the trailing digits, so "adm.in", "Admin_2" and "admin+x" are all the
+// name "admin". An entry is a name (exact), "word*" (starts with), "*word" (ends with) or "*word*" (contains).
+type ReservedMatcher struct {
+	exact, prefix, suffix, contains []string
 }
 
-// IsReservedAddress reports whether the local part of the address is reserved for the operator.
-func IsReservedAddress(address string) bool {
+func foldName(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if i := strings.Index(s, "+"); i > 0 {
+		s = s[:i]
+	}
+	return strings.NewReplacer(".", "", "_", "", "-", "").Replace(s)
+}
+
+// NewReservedMatcher builds the matcher of a list of entries (the table _mail_reserved).
+func NewReservedMatcher(entries []string) *ReservedMatcher {
+	m := &ReservedMatcher{}
+	for _, e := range entries {
+		e = strings.ToLower(strings.TrimSpace(e))
+		if i := strings.LastIndex(e, "@"); i >= 0 { // "admin@bosbase.com" works too
+			e = e[:i]
+		}
+		pre, suf := strings.HasSuffix(e, "*"), strings.HasPrefix(e, "*")
+		w := foldName(strings.Trim(e, "*"))
+		switch {
+		case w == "":
+		case pre && suf:
+			m.contains = append(m.contains, w)
+		case pre:
+			m.prefix = append(m.prefix, w)
+		case suf:
+			m.suffix = append(m.suffix, w)
+		default:
+			m.exact = append(m.exact, w)
+		}
+	}
+	return m
+}
+
+// Reserved reports whether the local part of the address is on the list.
+func (m *ReservedMatcher) Reserved(address string) bool {
+	if !strings.Contains(address, "@") {
+		address += "@example.com" // a bare name
+	}
 	local, _, _, err := NormalizeAddress(address)
-	return err == nil && reservedLocalParts[local]
+	if err != nil {
+		return false
+	}
+	f := foldName(local)
+	for _, name := range []string{f, strings.TrimRight(f, "0123456789")} {
+		if name == "" {
+			continue
+		}
+		for _, w := range m.exact {
+			if name == w {
+				return true
+			}
+		}
+		for _, w := range m.prefix {
+			if strings.HasPrefix(name, w) {
+				return true
+			}
+		}
+		for _, w := range m.suffix {
+			if strings.HasSuffix(name, w) {
+				return true
+			}
+		}
+		for _, w := range m.contains {
+			if strings.Contains(name, w) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ReservedName is an entry of the exclusion list: an address name regular users can't take.
+type ReservedName struct {
+	Id      string `db:"id" json:"id"`
+	Pattern string `db:"pattern" json:"pattern"`
+	Note    string `db:"note" json:"note"`
+	Created string `db:"created" json:"created"`
+}
+
+const reservedTable = "_mail_reserved"
+
+// ReservedNames lists the exclusion list.
+func (s *Store) ReservedNames() ([]*ReservedName, error) {
+	items := []*ReservedName{}
+	err := s.db().NewQuery(fmt.Sprintf("SELECT [[id]], [[pattern]], [[note]], [[created]]::text AS [[created]] FROM {{%s}} ORDER BY [[pattern]]", reservedTable)).All(&items)
+	return items, err
+}
+
+// AddReservedName adds an entry (a name, "word*", "*word" or "*word*"; an address such as admin@example.com gives
+// its name). An entry that is already there is not added twice.
+func (s *Store) AddReservedName(pattern, note string) (*ReservedName, error) {
+	pattern = strings.ToLower(strings.TrimSpace(pattern))
+	if i := strings.LastIndex(pattern, "@"); i >= 0 {
+		pattern = pattern[:i]
+	}
+	if len(pattern) > 64 || foldName(strings.Trim(pattern, "*")) == "" {
+		return nil, errors.New("the pattern is a name, word*, *word or *word* (letters and digits, max 64 characters)")
+	}
+	if !regexp.MustCompile(`^\*?[a-z0-9][a-z0-9._+-]*\*?$`).MatchString(pattern) {
+		return nil, errors.New("the pattern is a name, word*, *word or *word* (letters and digits, max 64 characters)")
+	}
+	if len(note) > 200 {
+		return nil, errors.New("the note is too long (max 200 characters)")
+	}
+	r := &ReservedName{}
+	err := s.db().NewQuery(fmt.Sprintf(`
+		INSERT INTO {{%s}} ([[pattern]], [[note]]) VALUES ({:p}, {:n})
+		ON CONFLICT ([[pattern]]) DO UPDATE SET [[note]] = EXCLUDED.[[note]]
+		RETURNING [[id]], [[pattern]], [[note]], [[created]]::text AS [[created]]`, reservedTable)).
+		Bind(dbx.Params{"p": pattern, "n": strings.TrimSpace(note)}).One(r)
+	return r, err
+}
+
+// DeleteReservedName removes an entry.
+func (s *Store) DeleteReservedName(id string) error {
+	res, err := s.db().NewQuery(fmt.Sprintf("DELETE FROM {{%s}} WHERE [[id]] = {:i}", reservedTable)).Bind(dbx.Params{"i": id}).Execute()
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// IsReserved reports whether a regular user can't take the address name (see ReservedMatcher). The list is read
+// from the table and cached for a few seconds (other nodes of a cluster see a change after that).
+func (s *Service) IsReserved(address string) bool {
+	s.reservedMu.Lock()
+	if s.reserved == nil || time.Since(s.reservedAt) > 10*time.Second {
+		if items, err := s.Store.ReservedNames(); err == nil {
+			list := make([]string, len(items))
+			for i, it := range items {
+				list[i] = it.Pattern
+			}
+			s.reserved, s.reservedAt = NewReservedMatcher(list), time.Now()
+		}
+	}
+	m := s.reserved
+	s.reservedMu.Unlock()
+	return m != nil && m.Reserved(address)
+}
+
+// ReloadReserved makes the next check read the list again (after a change on this node).
+func (s *Service) ReloadReserved() {
+	s.reservedMu.Lock()
+	s.reserved = nil
+	s.reservedMu.Unlock()
 }
 
 // CreateAddress creates a mailbox address for an owner. maxPerOwner <= 0 disables the limit. The address is unique
