@@ -1,6 +1,6 @@
 # MCP tools
 
-BosBase 0.0.15 lists 78 tools for superusers and 67 for regular users. The table shows the superuser input schema. `!` marks required arguments, slash-separated values are choices. Check `tools/list` for nested fields, limits and role-specific parameters before calling. A visible tool can still reject actions under service, role or ownership rules. Mail defaults to superusers. Read-only hints do not guarantee absence of side effects.
+BosBase 0.0.15 lists 78 tools for superusers and about 77 for regular users (the exact set depends on the version and settings). The table shows the superuser input schema. `!` marks required arguments, slash-separated values are choices. Check `tools/list` for nested fields, limits and role-specific parameters before calling. A visible tool can still reject actions under service, role or ownership rules. Mail defaults to superusers. Read-only hints do not guarantee absence of side effects.
 
 ## Memory context
 
