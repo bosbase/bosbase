@@ -219,6 +219,9 @@ func (in *ingest) flush(batch []*sendReq) {
 			s.noteMark(c, r.sender, seq, seq)
 			s.Hub.Publish(r.members, Event{"type": "message", "message": m})
 			s.pushMessage(c, m, r.members)
+			if hook := s.OnMessage; hook != nil {
+				hook(c, m, r.members)
+			}
 			r.done <- sendRes{msg: m}
 		}
 	}

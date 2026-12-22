@@ -199,6 +199,7 @@ await im.send({ peer: "bob@example.com", body: "hello" }).promise;   // retried 
 ```
 
 - **Channels (publish / subscribe):** a user or an agent publishes to a topic and any number of users subscribe, or follow a user's feed: `docs/im-channels.md`, MCP tool `im_channel`, SDK `createChannel`, `subscribe`, `publish`, `follow`. Check: `node examples/im/tests/channels.mjs`.
+- **Support chat:** an AI customer service for a website (guest visitors, LLM answers): `docs/im-support.md`, `IM_SUPPORT=true` plus an LLM channel, check with `node examples/im/tests/support.mjs`.
 - **Offline push:** a user who is not connected gets a notification (Web Push, or a webhook such as ntfy or your own FCM / APNs bridge): `docs/im-push.md`, MCP tool `im_push`, SDK `enableWebPush`, `registerPush`. Check: `IM_PUSH_ALLOW_PRIVATE=true` on a test server and `node examples/im/tests/push.mjs`.
 - **Groups, announcements, replies, reactions, edits, deletes, read ticks, typing** are all in `docs/im-guide.md`.
 - **Media:** upload to the built-in S3 (`POST /api/storage/objects`), then send `metadata.attachments: [{type, url, name, mime, size, sha256}]`

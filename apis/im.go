@@ -94,6 +94,8 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 		},
 	})
 
+	bindImSupport(app, svc, rg)
+
 	sub := rg.Group("/im").Bind(RequireAuth(), imUsersOnly())
 
 	sub.GET("/ws", imConnect).Bind(SkipSuccessActivityLog())
@@ -171,6 +173,9 @@ func imUsersOnly() *hook.Handler[*core.RequestEvent] {
 		Func: func(e *core.RequestEvent) error {
 			if e.HasSuperuserAuth() {
 				return e.ForbiddenError("The chat is available to user accounts. Authenticate as a user (superusers can create one with POST /api/admin/users).", nil)
+			}
+			if e.Auth != nil && e.Auth.Collection().Name == supportGuestCollection && !supportGuestAllowed(e.Request.Pattern) {
+				return e.ForbiddenError("A support chat visitor can only use its own conversation.", nil)
 			}
 			return e.Next()
 		},
@@ -755,6 +760,8 @@ func imOriginAllowed(r *http.Request) bool {
 type imSession struct {
 	svc  *imsvc.Service
 	user string
+	// guest: a support chat visitor (limited to its conversation)
+	guest bool
 	conn net.Conn
 	in   io.Reader
 
@@ -778,7 +785,7 @@ func imConnect(e *core.RequestEvent) error {
 		return e.InternalServerError("Failed to establish the websocket connection.", err)
 	}
 
-	s := &imSession{svc: svc, user: e.Auth.Id, conn: conn, in: conn, out: make(chan []byte, imOutBuffer), done: make(chan struct{})}
+	s := &imSession{svc: svc, user: e.Auth.Id, guest: e.Auth.Collection().Name == supportGuestCollection, conn: conn, in: conn, out: make(chan []byte, imOutBuffer), done: make(chan struct{})}
 	if rw != nil && rw.Reader != nil {
 		s.in = rw.Reader
 	}
@@ -978,6 +985,10 @@ func (s *imSession) handle(app core.App, payload []byte) {
 		s.reply(f.Ref, imsvc.Event{"type": "pong"})
 		return
 	case "send":
+		if f.Conversation == "" && s.guest {
+			s.reply(f.Ref, imsvc.Event{"type": "error", "code": imsvc.ErrForbidden, "message": "A support chat visitor can only use its own conversation."})
+			return
+		}
 		in := imsvc.SendInput{Conversation: f.Conversation, Encrypted: f.Encrypted, ClientId: f.ClientId, Body: f.Body, ReplyTo: f.ReplyTo, Metadata: f.Metadata}
 		if in.Conversation == "" {
 			var peer string
@@ -1012,6 +1023,10 @@ func (s *imSession) handle(app core.App, payload []byte) {
 			return
 		}
 	case "call":
+		if s.guest {
+			s.reply(f.Ref, imsvc.Event{"type": "error", "code": imsvc.ErrForbidden, "message": "Calls are not available in the support chat."})
+			return
+		}
 		// {type:"call", action: start|accept|reject|end|ringing|signal|invite, ...}: the same actions as POST /api/im/calls
 		var out any
 		out, err = imCallDo(s.svc, s.user, f.Action, imCallReq{Id: f.Id, Conversation: f.Conversation, Peer: f.Peer, Media: f.Media, Sid: f.Sid, To: f.To, Users: f.Users, Data: f.Data})

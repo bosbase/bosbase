@@ -128,6 +128,8 @@ type Service struct {
 	cc  *convCache
 	cl  *calls
 	push *pusher
+	// OnMessage, when set, is called (in the ingest worker, so it must not block) for every stored text message.
+	OnMessage func(conversation string, m *Message, members []string)
 }
 
 // For returns the (lazily created) service of the app.

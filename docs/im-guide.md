@@ -227,6 +227,10 @@ that were offline when they connect, until each user acknowledges them (`POST ..
 
 A user without a connected client is notified at the destinations they registered (Web Push, a webhook such as ntfy): see [im-push.md](im-push.md).
 
+## Support chat for a website
+
+A visitor without an account chats with an AI support agent: see [im-support.md](im-support.md).
+
 ## Channels
 
 Publish / subscribe topics and user feeds ("follow a user") are built on the conversations: see [im-channels.md](im-channels.md).

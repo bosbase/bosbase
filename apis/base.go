@@ -37,6 +37,7 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	pbRouter.Bind(loadAuthToken())
 	pbRouter.Bind(securityHeaders())
 	pbRouter.Bind(superuserOnly())
+	pbRouter.Bind(supportGuestFence())
 	pbRouter.Bind(BodyLimit(DefaultMaxBodySize))
 
 	bindOutputProxy(app, pbRouter)
