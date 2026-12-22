@@ -98,7 +98,7 @@
   var CSS = ":host{all:initial}*{box-sizing:border-box}" +
     ".w{position:fixed;bottom:20px;z-index:2147483000;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;--bg:#fff;--fg:#14171c;--muted:#6b7280;--line:#e5e7eb;--bubble:#f3f4f6}" +
     "@media (prefers-color-scheme:dark){.w{--bg:#16181d;--fg:#eceef2;--muted:#9aa1ad;--line:#2a2e36;--bubble:#23262d}}" +
-    ".panel{width:360px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 100px);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden;margin-bottom:12px}" +
+    ".panel[hidden]{display:none}.panel{width:360px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 100px);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden;margin-bottom:12px}" +
     ".head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.head b{display:block}.head small{color:var(--muted)}" +
     ".x{background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer}" +
     ".list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}" +
