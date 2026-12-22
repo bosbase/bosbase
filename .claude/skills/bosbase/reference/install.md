@@ -1,10 +1,10 @@
-# 安装与验收 BosBase
+# Install and verify BosBase
 
-已有地址时先检查 `$BASE/api/health`。只需使用已有实例时跳过安装。下列 Bash 示例使用 Docker Compose v2、curl 和 OpenSSL。使用新终端时重新指定工作目录、地址和有权限的身份。不要把密码、令牌、数据库连接串或完整安装输出写进对话和 Git。
+If you already have an address, check `$BASE/api/health` first. Skip the installation when you only need to use an existing instance. The Bash examples below use Docker Compose v2, curl and OpenSSL. In a new terminal, set the working directory, the address and an authorized identity again. Never put passwords, tokens, database connection strings or the full installer output in the conversation or in Git.
 
-## 本机试用或开发
+## Local trial or development
 
-在项目根目录执行。模板默认固定 0.0.15，仅在回环地址发布应用和 S3，关闭邮件服务。检查宿主机端口 8090、9000 及已有 Compose 项目。若冲突，在首次启动前在新目录的 .env 设置 BOSBASE_PORT 和 BOSBASE_S3_PORT，后续使用实际端口。以下示例用于新目录，已有目录直接复用其配置和卷。注意同名的 shell 环境变量优先于 .env。
+Run from the project root. The template pins 0.0.15, publishes the application and S3 on the loopback address only, and turns the mail service off. Check the host ports 8090 and 9000 and any existing Compose project. On a conflict, set BOSBASE_PORT and BOSBASE_S3_PORT in the .env of the new directory before the first start and use the real ports afterwards. The example below is for a new directory, an existing directory reuses its configuration and volumes. A shell environment variable of the same name wins over .env.
 
 ```bash
 set -eu
@@ -20,27 +20,27 @@ BASE=http://127.0.0.1:8090
 curl -fsS "$BASE/api/health"
 ```
 
-仅首次创建管理员。由用户在终端隐藏输入或通过受保护的凭据注入 ADMIN_PASSWORD。为自动创建的凭据提供受保护的交付方式。不要对已有账号运行 upsert 重置密码。
+Create the administrator only the first time. The user types the password hidden in a terminal, or ADMIN_PASSWORD is injected through protected credentials. Deliver generated credentials through a protected channel. Never run upsert on an existing account to reset its password.
 
 ```bash
 ADMIN_EMAIL=admin@example.com
 if [ -z "${ADMIN_PASSWORD:-}" ]; then
-  read -rs -p '输入新的管理员密码 ' ADMIN_PASSWORD
+  read -rs -p 'Enter the new administrator password ' ADMIN_PASSWORD
 fi
 printf '%s\n' "$ADMIN_PASSWORD" | docker compose exec -T bosbase sh -c 'read -r pw && /pb/bosbase-lite superuser create "$1" "$pw" --encryptionEnv BS_ENCRYPTION_KEY' sh "$ADMIN_EMAIL"
 unset ADMIN_PASSWORD
 ```
 
-登录 `$BASE/_/` 验证。暂停用 `docker compose stop`，恢复用 `docker compose up -d --wait`。保留该目录、.env 和两个命名卷。数据库不对外发布。独立应用容器连接已有数据库时用 `SASSPB_POSTGRES_URL`，确保 PostgreSQL 有 pgvector，密钥 `BS_ENCRYPTION_KEY` 固定为 32 个字符。
+Verify by signing in at `$BASE/_/`. Pause with `docker compose stop` and resume with `docker compose up -d --wait`. Keep the directory, the .env and the two named volumes. The database is not published. A standalone application container that connects to an existing database uses `SASSPB_POSTGRES_URL`: make sure PostgreSQL has pgvector (the compose files use `pgvector/pgvector:pg18`), and keep the secret `BS_ENCRYPTION_KEY` at exactly 32 characters.
 
-## 新 Linux 服务器与 HTTPS
+## A new Linux server with HTTPS
 
-先核对目标主机、授权的域名、A 记录、管理员邮箱和端口。默认部署 Caddy 占用 80/443，邮件占用 25。已有代理或 SMTP 时先规划复用，不能强占端口。脚本会安装 Docker、启用服务、默认调整防火墙，使用 `--no-firewall` 可跳过防火墙操作。只在授权的新部署上执行。已有安装先检查实际 Compose 和挂载，重跑脚本会覆盖部署模板。
+First check the target host, the authorized domain, the A record, the administrator e-mail and the ports. By default Caddy takes 80 and 443 and the mail server takes 25. When a proxy or an SMTP server already exists, plan to reuse it and never take over its ports. The script installs Docker, enables the services and adjusts the firewall by default (`--no-firewall` skips the firewall). Run it only on an authorized new deployment. For an existing installation inspect the real Compose file and mounts first, because running the script again overwrites the deployment templates (an older PostgreSQL 16 or 17 database is upgraded to 18 by `upgrade-postgres.sh`, see `docs/postgres-upgrade.md`).
 
-从仓库根目录执行，DOMAIN 和 EMAIL 使用用户提供的域名和邮箱。安装器会输出初始密码，以下命令把输出限制在 root 可读的临时日志中。诊断后清理临时日志。
+Run from the repository root with the DOMAIN and EMAIL given by the user. The installer prints the initial password, so the command below keeps the output in a temporary log that only root can read. Remove the temporary log after the diagnosis.
 
 ```bash
-: "${DOMAIN:?需要域名}" "${EMAIL:?需要邮箱}"
+: "${DOMAIN:?a domain is required}" "${EMAIL:?an e-mail is required}"
 set -eu
 log=$(sudo mktemp)
 sudo bash -c 'exec bash deploy/install.sh --domain "$1" --email "$2" --admin-email "$2" >"$3" 2>&1' bash "$DOMAIN" "$EMAIL" "$log"
@@ -49,14 +49,15 @@ curl -fsS "$BASE/api/health"
 sudo rm -- "$log"
 ```
 
-- 默认目录 `/opt/bosbase`。首个账号在服务器的 `credentials.txt`，提示用户通过安全终端取用并改密。可用 `--dir`、`--version`、`--full` 定制。详见仓库 `deploy/README.md`。
-- 验收时查 `docker compose ps`、健康响应 code 200、`/_/` 登录、Collections 列表。新库从 `PB_APP_URL` 初始化邮件链接地址，已有库在 `/_/#/settings` 核对。仅在明确要改域名时，在安装目录执行 `docker compose exec -T bosbase /pb/bosbase-lite settings update-url "$BASE" --encryptionEnv BS_ENCRYPTION_KEY`，再读回设置。
-- 内置 S3 在域名根路径提供 path-style 访问。邮件收发还需按 `docs/mail-dns-setup.md` 配置 DNS、25 端口及服务商策略。应用健康不代表邮件已送达。
-- 官方部署升级前检查 `./backup.sh` 的产物，保留原版本、Compose、自定义配置、数据和加密密钥。指定版本执行 `./update.sh "$VERSION"`，复查健康和登录。自定义部署按原方式升级，别覆盖现有配置。故障先检查容器状态及脱敏日志，若有迁移先确认数据兼容性再回滚。
+- The default directory is `/opt/bosbase`. The first account is in `credentials.txt` on the server: tell the user to fetch it from a secure terminal and change the password. Customize with `--dir`, `--version` and `--full`. See `deploy/README.md` in the repository.
+- To verify, check `docker compose ps`, a health response with code 200, the sign-in at `/_/` and the Collections list. A new database takes the address of the mail links from `PB_APP_URL`, for an existing database check it at `/_/#/settings`. Only when the domain really has to change, run `docker compose exec -T bosbase /pb/bosbase-lite settings update-url "$BASE" --encryptionEnv BS_ENCRYPTION_KEY` in the install directory and read the setting back.
+- The built-in S3 serves path-style requests at the root of the domain. Sending and receiving mail also needs the DNS records of `docs/mail-dns-setup.md`, port 25 and the provider's policy. A healthy application does not mean that mail is delivered.
+- Before upgrading an official deployment, check the output of `./backup.sh` and keep the old version, the Compose file, the custom configuration, the data and the encryption key. Upgrade a given version with `./update.sh "$VERSION"` and check the health and the sign-in again. Upgrade a custom deployment the way it was made and do not overwrite its configuration. On a failure check the container state and the redacted logs first, and when migrations ran, check that the data is compatible before you roll back.
+- Voice and video calls need a TURN server for the users behind strict NATs: see `docs/im-calls.md` and `docs/ai-agent-guide.md`.
 
-## 管理员独享模式
+## Administrator-only mode
 
-0.0.15 起默认 `PB_SUPERUSER_ONLY=false`。开启前确认超级管理员可登录。每个节点 .env 设为 true，确认 Compose 的 bosbase.environment 含 `PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}`。在各部署目录执行以下命令。
+Since 0.0.15, `PB_SUPERUSER_ONLY` is `false` by default. Before turning it on, confirm that a superuser can sign in. Set it to true in the .env of every node and make sure bosbase.environment of the Compose file contains `PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}`. Run the commands below in each deployment directory.
 
 ```bash
 docker compose up -d --no-deps --force-recreate --wait bosbase
@@ -64,4 +65,4 @@ docker compose exec -T bosbase printenv PB_SUPERUSER_ONLY
 curl -sS -o /dev/null -w '%{http_code}\n' "$BASE/api/collections/users/auth-methods"
 ```
 
-开启后最后一项预期 403。超级管理员仍可登录，健康检查可用。普通用户注册、登录、旧令牌、匿名业务请求、普通 S3 密钥和内置公开对象访问被阻止。内部 S3 根凭据和管理员密钥仍有效，外部存储、缓存及入站 SMTP 要单独管理。改回 false 并重建恢复原规则。更多选项查 `docs/environment-variables.md`。
+With the mode on, the last command is expected to print 403. Superusers can still sign in and the health check works. User sign-up and sign-in, old tokens, anonymous business requests, regular S3 keys and the access to public objects of the built-in server are blocked. The internal S3 root credentials and the administrator keys stay valid, and external storage, the cache and the inbound SMTP must be managed separately. Set it back to false and recreate the container to restore the previous rules. See `docs/environment-variables.md` for more options.
