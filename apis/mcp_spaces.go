@@ -825,6 +825,9 @@ func mcpHTTPCall(e *core.RequestEvent, handler func(*core.RequestEvent, json.Raw
 			}
 			return nil, e.BadRequestError(msg, nil)
 		}
+		if strings.Contains(err.Error(), "node_sync_read_only") {
+			return nil, e.ForbiddenError(nodeReadOnlyMessage, nil)
+		}
 		return nil, e.InternalServerError("Request failed.", err)
 	}
 	return out, nil

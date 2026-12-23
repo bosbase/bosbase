@@ -2,7 +2,7 @@
 
 AI agents: follow the step by step [node sharing guide](node-sync-guide.md).
 
-Status: **first version, released in 0.0.35 (off by default)**. Where this section and the design below differ, this section
+Status: **first version, released in 0.0.35, fixes in 0.0.36 (off by default)**. Where this section and the design below differ, this section
 describes the code.
 
 ## Implementation status

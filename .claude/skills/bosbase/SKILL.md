@@ -194,7 +194,7 @@ Exact access of every endpoint: [reference/http-endpoints.md](reference/http-end
 
 ## 12. Node sharing between BosBase instances
 
-Two instances ("nodes") pair and then copy selected collections and AI memory to each other, so the other side's superuser and agents can read them. It needs server 0.0.35+ and is **off by default**: the operator sets `NODE_SYNC_ENABLED=true` on both nodes and restarts. Also needed: the 32 character `BS_ENCRYPTION_KEY`, and HTTPS public addresses (`NODE_SYNC_PUBLIC_URL`, default the application URL). The node that publishes must be reachable by the subscriber; for two-way sharing both must be reachable. When it is off, `node_peer` / `node_share` are missing from `tools/list` and `/api/node` answers 404. It is also blocked in superuser-only mode.
+Two instances ("nodes") pair and then copy selected collections and AI memory to each other, so the other side's superuser and agents can read them. It needs server 0.0.36+ and is **off by default**: the operator sets `NODE_SYNC_ENABLED=true` on both nodes and restarts. Also needed: the 32 character `BS_ENCRYPTION_KEY`, and HTTPS public addresses (`NODE_SYNC_PUBLIC_URL`, default the application URL). The node that publishes must be reachable by the subscriber; for two-way sharing both must be reachable. When it is off, `node_peer` / `node_share` are missing from `tools/list` and `/api/node` answers 404. It is also blocked in superuser-only mode.
 
 Only superusers can use it, over MCP or `/api/node`. Flow (A shares, B receives):
 
@@ -208,10 +208,10 @@ B: {"name":"node_share","arguments":{"action":"subscribe","peer":"hq","publicati
 B: {"name":"node_share","arguments":{"action":"status"}}
 ```
 
-- **Consent.** Both superusers agree: the invite (single use, 10 minutes) goes to the other side, and its verification code comes back over a separate channel. An alias is lowercase letters, digits, `-` and `_`. `list` on A shows the pending peer; it shows the code too, but approve only with the code the other side reported. Use the alias that `join` returns.
+- **Consent.** Both superusers agree: the invite (single use, 10 minutes) goes to the other side, and its verification code comes back over a separate channel. An alias is lowercase letters, digits, `-` and `_`. `list` on A shows the pending peer without the code: ask the user for the code B reported. Use the alias that `join` returns.
 - **Direction** is `send`, `receive` or `both` (default), seen from the node that makes the call; only what both sides allow is granted. With `both`, each side publishes its own data and subscribes to the other. The same record is not edited by both sides and merged back.
 - **Resources**: `collection:<name>` (base collections of superusers), `space:<id or name>`, `own` (the publisher's memories), `public`. A subscriber may pass `resources` to take only some of them (`public` not on its own). Accounts, private data of users, settings and API rules are never shared; file fields are not copied.
-- **Copies** never overwrite local data: a collection becomes `peer_<alias>_<name>` and memory goes into a new memory space; `status` reports the names. They are read-only (a refused write to a copied record only answers 400 `Failed to update record.`) and memory results carry `source`. Add members to the space to let other users read it.
+- **Copies** never overwrite local data: a collection becomes `peer_<alias>_<name>` and memory goes into a new memory space; `status` reports the names. They are read-only (a write answers 403 and says so) and memory results carry `source`. Add members to the space to let other users read it.
 - **Local edits**: `subscribe` with `editable: true` (or `set_editable`). Local changes are kept when the source changes; fields changed on both sides show up in `conflicts`, settle them with `resolve {item, choice: mine|theirs|merged, values}`.
 - **Weak links**: syncing is incremental and resumes by itself after cuts and restarts; `sync` runs it now. A large delete at the source pauses the subscription until `confirm`.
 - **Stopping**: either side can `disconnect` alone. `unsubscribe` keeps the copy unless `purge: true`. Data already copied can't be recalled.

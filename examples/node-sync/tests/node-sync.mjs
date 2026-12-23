@@ -198,6 +198,9 @@ async function main() {
     check("a used invite is rejected", /invite_expired/.test(reuse.error || ""), reuse);
     let list = await mcp(A, "node_peer", { action: "list" });
     const bOnA = list.peers[0];
+    check("the inviting side does not show the verification code", !JSON.stringify(list).includes(join.verificationCode) && bOnA.verificationCode === undefined, list);
+    const onB = await mcp(B, "node_peer", { action: "list" });
+    check("the joining side still shows it", onB.peers[0].verificationCode === join.verificationCode, onB);
     const early = await mcp(A, "node_share", { action: "publish", name: "kb", resources: ["space:kb"], peers: [bOnA.id] });
     check("nothing can be published before approval", /not_approved/.test(early.error || ""), early);
     const wrong = await mcp(A, "node_peer", { action: "approve", peer: bOnA.id, verificationCode: "000-000" });
@@ -245,9 +248,20 @@ async function main() {
 
     // read-only
     const upd = await api(B, "PATCH", `/api/collections/${copy}/records/${copied[0].id}`, { name: "hacked" });
-    check("copy records are read-only", upd.status >= 400, upd);
+    check("copy records are read-only", upd.status === 403 && /read-only copy/.test(upd.body.message), upd);
+    const rm = await api(B, "DELETE", `/api/collections/${copy}/records/${copied[0].id}`);
+    check("deleting a copied record says it is read-only", rm.status === 403 && /read-only copy/.test(rm.body.message), rm);
+    const add = await api(B, "POST", `/api/collections/${copy}/records`, { name: "extra" });
+    check("adding to a copy says it is read-only", add.status === 403 && /read-only copy/.test(add.body.message), add);
+    const viaMcp = await mcp(B, "record_update", { collection: copy, id: copied[0].id, data: { name: "hacked" } });
+    check("record_update on a copy says it is read-only", /read-only copy/.test(viaMcp.error || ""), viaMcp);
     const memUpd = await mcp(B, "memory_update", { id: mems[0].id, content: "hacked" });
     check("copy memory is read-only", /read-only copy/.test(memUpd.error || ""), memUpd);
+    const viaHttp = `/api/memory/spaces/${encodeURIComponent(spaceName)}/memories`;
+    const httpUpd = await api(B, "PATCH", `${viaHttp}/${mems[0].id}`, { content: "hacked" });
+    check("the space HTTP API says a memory copy is read-only", httpUpd.status === 403 && /read-only copy/.test(httpUpd.body.message), httpUpd);
+    const httpDel = await api(B, "DELETE", `${viaHttp}/${mems[0].id}`);
+    check("deleting it over HTTP says the same", httpDel.status === 403 && /read-only copy/.test(httpDel.body.message), httpDel);
     const forward = await mcp(B, "node_share", { action: "publish", name: "fwd", resources: ["collection:" + copy], peers: ["hq"] });
     check("a copy can't be forwarded", /forwarding_not_allowed/.test(forward.error || ""), forward);
 
@@ -328,11 +342,22 @@ async function main() {
     check("local additions are left alone", !!copied.find((r) => r.id === pid(900001)));
     const conflicts = await mcp(B, "node_share", { action: "conflicts", subscription: sub.subscription });
     const c = conflicts.conflicts?.[0];
+    check("automatic fields are not conflicts", conflicts.conflicts?.every((x) => !["created", "updated", "createdBy", "updatedBy"].some((f) => f in x.fields)), conflicts);
     check("conflict shows original, mine and theirs", c?.fields?.price?.original === 1 && c.fields.price.mine === 500 && c.fields.price.theirs === 111, conflicts);
     const locked = await mcp(B, "node_share", { action: "set_editable", subscription: sub.subscription, editable: false });
     check("read-only can't be restored over local changes", /local_changes/.test(locked.error || ""), locked);
     await mcp(B, "node_share", { action: "resolve", subscription: sub.subscription, item: c.item, choice: "theirs" });
     check("resolve theirs", (await records(B, copy)).find((r) => r.id === one).price === 111);
+    // an item edited locally and then reverted only differs by its automatic fields: read-only must be possible again
+    for (const left of (await mcp(B, "node_share", { action: "conflicts", subscription: sub.subscription })).conflicts) {
+        await mcp(B, "node_share", { action: "resolve", subscription: sub.subscription, item: left.item, choice: "theirs" });
+    }
+    const note = (await records(B, copy)).find((r) => r.id === pid(5)).note;
+    await api(B, "PATCH", `/api/collections/${copy}/records/${pid(5)}`, { note: "temporary" });
+    await api(B, "PATCH", `/api/collections/${copy}/records/${pid(5)}`, { note });
+    const ro = await mcp(B, "node_share", { action: "set_editable", subscription: sub.subscription, editable: false });
+    check("read-only can be restored after a reverted edit", ro.editable === false, ro);
+    await mcp(B, "node_share", { action: "set_editable", subscription: sub.subscription, editable: true });
 
     // ---------------- forged and replayed requests
     const unsigned = await api(A, "GET", "/api/sync/v1/offers", null, "", { "X-Node-Id": bOnA.id });

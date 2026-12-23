@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -605,6 +606,7 @@ type nodeTarget struct {
 	kind   string   // "" for memory, otherwise the id of the copy collection
 	table  string   // table of the copy collection
 	fields []string // merged fields
+	auto   []string // filled in automatically (timestamps, authors): they follow the source and are never conflicts
 }
 
 // nodeTargetFor returns the target of a remote item key.
@@ -634,7 +636,21 @@ func nodeTargetFor(tx core.App, sub *nodeSubscription, peer *nodePeer, remoteId 
 	}
 	// fields removed from the copy by a superuser are skipped
 	t.fields = slices.DeleteFunc(t.fields, func(f string) bool { return !nodeFieldRegex.MatchString(f) || c.Fields.GetByName(f) == nil })
+	for _, f := range t.fields {
+		if _, ok := c.Fields.GetByName(f).(*core.AutodateField); ok || slices.Contains([]string{"created", "updated", "createdBy", "updatedBy"}, f) {
+			t.auto = append(t.auto, f)
+		}
+	}
 	return t, nil
+}
+
+// userValues returns the values without the automatic fields.
+func (t *nodeTarget) userValues(values map[string]any) map[string]any {
+	out := maps.Clone(values)
+	for _, f := range t.auto {
+		delete(out, f)
+	}
+	return out
 }
 
 // incoming returns the values sent by the source in the same form as the local ones.
@@ -839,6 +855,15 @@ func nodeApplyItem(tx core.App, target *nodeTarget, remoteId string, data json.R
 			before, known := base[f]
 			if !sent {
 				merged[f] = mine[f]
+				continue
+			}
+			if slices.Contains(target.auto, f) {
+				merged[f] = mine[f]
+				delete(conflict, f)
+				if !known || !reflect.DeepEqual(value, before) {
+					merged[f] = value
+					changed = true
+				}
 				continue
 			}
 			switch {
@@ -1079,7 +1104,7 @@ func nodeSetEditable(app core.App, ref string, editable bool) (map[string]any, e
 				return nil, err
 			}
 			mine, err := target.local(app, row.LocalId)
-			if err != nil || !reflect.DeepEqual(mine, base) {
+			if err != nil || !reflect.DeepEqual(target.userValues(mine), target.userValues(base)) {
 				modified++
 			}
 		}

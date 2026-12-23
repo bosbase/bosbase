@@ -172,3 +172,11 @@ docker tag bosbase:0.0.35 bosbase/bosbase:0.0.35
 docker tag bosbase:0.0.35 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.35
 docker push bosbase/bosbase:latest
+
+# 0.0.36: node sharing: the inviting side hides the verification code, clear 403 for writes to read-only copies,
+# automatic fields are not conflicts
+docker build -t bosbase:0.0.36 -f docker/Dockerfile .
+docker tag bosbase:0.0.36 bosbase/bosbase:0.0.36
+docker tag bosbase:0.0.36 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.36
+docker push bosbase/bosbase:latest

@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.9.0
+
+- Server 0.0.36: the inviting node no longer shows the verification code; writes to a read-only copy answer 403 with the reason; automatic fields are no longer conflicts. The Compose template pins 0.0.36.
+
 ## 1.8.1
 
 - Node sharing: approve only with the code reported by the other side; what a write to a read-only copy answers; link to the step by step guide.

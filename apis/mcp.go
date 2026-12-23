@@ -390,7 +390,7 @@ func mcpCallTool(e *core.RequestEvent, rawParams json.RawMessage) (any, *mcpRPCE
 	if err != nil {
 		var toolErr *mcpToolError
 		if strings.Contains(err.Error(), "node_sync_read_only") {
-			err = mcpToolErr("This is a read-only copy of another node. Save your own version outside of it, or ask a superuser to make it editable.")
+			err = mcpToolErr(nodeReadOnlyMessage)
 		} else if !errors.As(err, &toolErr) {
 			e.App.Logger().Error("MCP tool failure", "tool", params.Name, "error", err)
 			err = mcpToolErr("Internal error while executing " + params.Name + ".")
