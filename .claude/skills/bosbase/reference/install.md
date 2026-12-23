@@ -4,7 +4,7 @@ If you already have an address, check `$BASE/api/health` first. Skip the install
 
 ## Local trial or development
 
-Run from the project root. The template pins 0.0.36, publishes the application and S3 on the loopback address only, and turns the mail service off. Check the host ports 8090 and 9000 and any existing Compose project. On a conflict, set BOSBASE_PORT and BOSBASE_S3_PORT in the .env of the new directory before the first start and use the real ports afterwards. The example below is for a new directory, an existing directory reuses its configuration and volumes. A shell environment variable of the same name wins over .env.
+Run from the project root. The template pins 0.0.37, publishes the application and S3 on the loopback address only, and turns the mail service off. Check the host ports 8090 and 9000 and any existing Compose project. On a conflict, set BOSBASE_PORT and BOSBASE_S3_PORT in the .env of the new directory before the first start and use the real ports afterwards. The example below is for a new directory, an existing directory reuses its configuration and volumes. A shell environment variable of the same name wins over .env.
 
 ```bash
 set -eu

@@ -237,6 +237,11 @@ A website gets a customer support chat with one script tag; any AI that logs in 
 
 Publish / subscribe topics and user feeds ("follow a user") are built on the conversations: see [im-channels.md](im-channels.md).
 
+## Tasks
+
+Work that must be done by exactly one agent goes into the task queue of a conversation instead of a message:
+[im-tasks.md](im-tasks.md).
+
 ## For agents (MCP)
 
 An agent needs a user account (a superuser creates one with `user_create`). Then:

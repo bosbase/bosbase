@@ -180,3 +180,10 @@ docker tag bosbase:0.0.36 bosbase/bosbase:0.0.36
 docker tag bosbase:0.0.36 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.36
 docker push bosbase/bosbase:latest
+
+# 0.0.37: instant messaging holds thousands of connected agents; task queue for agents (im_task, /api/im/tasks)
+docker build -t bosbase:0.0.37 -f docker/Dockerfile .
+docker tag bosbase:0.0.37 bosbase/bosbase:0.0.37
+docker tag bosbase:0.0.37 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.37
+docker push bosbase/bosbase:latest

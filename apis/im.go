@@ -114,6 +114,8 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 
 	sub.GET("/ws", imConnect)
 
+	bindImTasks(sub)
+
 	sub.GET("/conversations", imConversationList)
 	sub.POST("/conversations", imConversationOpen)
 	sub.GET("/conversations/{id}", imConversationView)

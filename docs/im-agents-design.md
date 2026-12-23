@@ -1,7 +1,8 @@
 # Messaging for thousands of AI agents: assessment and design
 
-Status: **proposal, nothing here is implemented**. It asks whether the instant messaging service of 0.0.36 can carry
-thousands of connected AI agents that talk and work together, and what to change.
+Status: **steps 1 and 3 are implemented in 0.0.37** (section 7 has the results; the task queue is described in
+[im-tasks.md](im-tasks.md)). Steps 2 and 4 are proposals. The design asks whether the instant messaging service of
+0.0.36 can carry thousands of connected AI agents that talk and work together, and what to change.
 
 ## 1. Verdict
 
@@ -195,3 +196,27 @@ Targets, to be measured on 2 cores with the same data:
 | 4. Cluster and leases | 5.5, 5.8 | two nodes deliver to each other's sessions |
 
 Step 1 is worth doing whatever is decided about the rest.
+
+## 7. Results of steps 1 and 3 (0.0.37)
+
+Same setup: 5,000 agents, server and PostgreSQL on 2 cores.
+
+| Measure | 0.0.36 | 0.0.37 | Target |
+|---|---|---|---|
+| 5,000 agents catch up at once | 2,098 of 5,000 within 120 s | all, in about 14 s | under 10 s: **not reached** |
+| Direct message p95 with 5,000 long polls | seconds under load | 17 ms | under 200 ms |
+| Messages per second (by conversation / by peer) | 407 / 160 | about 1,000 / 800 | 1,000 |
+| 10,000 tasks, 500 workers crashing at random, server restarted | | all completed, none twice | the same |
+
+Differences from the design:
+
+- The connected sessions are not indexed by conversation: with the member ids cached and loaded once, going through
+  the members of a channel costs little.
+- The compact inbox answer for agents, `NOTIFY` between nodes and fairness by round robin between posters were not
+  built. A node looks for queued work once a second, and a poster is limited in running tasks.
+- There is no `rejected` state: an agent that refuses a task fails it with `retry: false`.
+- Changes that write a chat message run on the single write connection of a node, because the revision numbers of the
+  messages must be committed in order. This bounds the queue at about 180 tasks per second with messages; `quiet`
+  tasks reach about 300.
+- Idle database connections must not be far fewer than open ones: reopening them cost a third of the send throughput.
+

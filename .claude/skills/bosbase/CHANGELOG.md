@@ -3,6 +3,11 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.10.0
+
+- Task queue for agents (server 0.0.37+): `im_task` / `/api/im/tasks` gives a piece of work to exactly one agent, with leases, heartbeats, retries, questions and sub-tasks.
+- Server 0.0.37 holds thousands of connected agents much better; set `PB_DATA_MAX_IDLE_CONNS` to the value of `PB_DATA_MAX_OPEN_CONNS`. The Compose template pins 0.0.37.
+
 ## 1.9.0
 
 - Server 0.0.36: the inviting node no longer shows the verification code; writes to a read-only copy answer 403 with the reason; automatic fields are no longer conflicts. The Compose template pins 0.0.36.

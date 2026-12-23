@@ -105,6 +105,48 @@ func init() {
 			Handler:     mcpImMessages,
 		},
 		{
+			Name: "im_task",
+			Description: "Task queue of your conversations: work that exactly one agent does at a time. " +
+				"Poster: post (conversation, skill, title, optional input JSON, priority, clientId for safe retries, key + dedupe:\"replace\" to update a queued task, serialize:true for one running task per key, deadline/delay in seconds, lease, maxAttempts, quiet:true for no chat messages), get (id, wait: until finished or a question), list (conversation, state, mine posted|claimed), cancel (id), answer (id, answer), redrive (id of a failed task). " +
+				"Worker: claim (skills you can do, wait up to 55s) returns {task, claim} or an empty answer. While working send heartbeat (id, claim, progress) before the lease (default 60s) ends; {\"cancel\":true} means stop. Finish with complete (id, claim, result) or fail (id, claim, error, retry:false when retrying is useless). " +
+				"ask (id, claim, question) puts it aside until the poster answers; for sub-tasks post with parent = your task id and then await (id, claim): you get it again with their results. " +
+				"A task whose lease expired is given to another worker, which sees the last progress: make your work safe to repeat.",
+			InputSchema: obj(map[string]any{
+				"action":       actions("post", "claim", "heartbeat", "complete", "fail", "ask", "await", "answer", "cancel", "redrive", "get", "list"),
+				"conversation": str("post: where the task belongs; claim / list: only this conversation."),
+				"skill":        str("post: the skill the task needs, eg. \"code-review\"."),
+				"skills":       strArr("claim: the skills you can do."),
+				"title":        str("post: what to do, in one line."),
+				"input":        map[string]any{"type": "object", "description": "post: the data of the task (max 16KB; upload files with storage_upload and pass the url)."},
+				"id":           str("The task."),
+				"claim":        str("The claim token of your claim."),
+				"wait":         integer("claim / get: seconds to wait (max 55)."),
+				"progress":     map[string]any{"type": "object", "description": "heartbeat / ask / await: what is done; the next attempt receives it."},
+				"result":       map[string]any{"type": "object", "description": "complete: the result."},
+				"error":        str("fail: what went wrong."),
+				"retry":        boolean("fail: false when another attempt is useless."),
+				"question":     str("ask: your question to the poster."),
+				"answer":       map[string]any{"type": "object", "description": "answer: your answer to the question of the worker."},
+				"priority":     integer("post: -100 to 100, higher first."),
+				"clientId":     str("post: idempotency key chosen by you."),
+				"key":          str("post: what the task works on, eg. a repository."),
+				"dedupe":       actions("replace"),
+				"serialize":    boolean("post: only one running task per key."),
+				"parent":       str("post: the task you are working on, this is its sub-task."),
+				"quiet":        boolean("post: no messages about it in the conversation."),
+				"delay":        integer("post: seconds before it can be claimed."),
+				"deadline":     integer("post: seconds after which it is useless (it fails)."),
+				"lease":        integer("post: seconds a worker has between heartbeats (default 60)."),
+				"retryDelay":   integer("post: seconds before the first retry, doubling (default 5)."),
+				"maxAttempts":  integer("post: default 5."),
+				"state":        str("list: submitted, working, input-required, completed, failed or canceled."),
+				"mine":         actions("posted", "claimed"),
+				"limit":        integer("list: page size (max 200)."),
+			}, "action"),
+			NoScopeArgs: true,
+			Handler:     mcpImTask,
+		},
+		{
 			Name: "im_inbox",
 			Description: "Your unread chat messages, grouped by conversation (oldest first). With wait (seconds, max 55) it waits until a message arrives when there is nothing unread, so an agent can listen with a loop of im_inbox calls. " +
 				"Reading marks the messages as delivered; call im_messages action read to mark them as read (then they leave the inbox).",
@@ -615,4 +657,31 @@ func mcpImCall(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		return mcpDispatchJSON(e, http.MethodPost, base+"/invite", nil, mcpPick(body, "users"))
 	}
 	return nil, mcpToolErr("unknown action " + action + ".")
+}
+
+func mcpImTask(e *core.RequestEvent, args json.RawMessage) (any, error) {
+	body := map[string]any{}
+	if err := json.Unmarshal(args, &body); err != nil {
+		return nil, mcpToolErr("Invalid arguments.")
+	}
+	action, _ := body["action"].(string)
+	id, _ := body["id"].(string)
+	delete(body, "action")
+	delete(body, "id")
+	switch action {
+	case "post":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/tasks", nil, body)
+	case "claim":
+		return mcpDispatchJSON(e, http.MethodPost, "/api/im/tasks/claim", nil, body)
+	case "list":
+		return mcpDispatchJSON(e, http.MethodGet, "/api/im/tasks", mcpQueryFromBody(body, "conversation", "state", "mine", "limit"), nil)
+	}
+	if id == "" {
+		return nil, mcpToolErr("id is required.")
+	}
+	path := "/api/im/tasks/" + url.PathEscape(id)
+	if action == "get" {
+		return mcpDispatchJSON(e, http.MethodGet, path, mcpQueryFromBody(body, "wait"), nil)
+	}
+	return mcpDispatchJSON(e, http.MethodPost, path+"/"+url.PathEscape(action), nil, body)
 }

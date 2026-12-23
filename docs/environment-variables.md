@@ -135,7 +135,7 @@ records and the API.
 | `BOSBASE_MEMORY_LIMIT_MB` | detected from cgroup/RAM | Overrides the detected memory limit used for the automatic tuning. |
 | `GOMEMLIMIT` | 75% of the limit | Go soft memory limit. Your own value wins. |
 | `GOGC` | 50 on machines with 1GB or less | Go GC percent. Your own value wins. |
-| `PB_DATA_MAX_OPEN_CONNS`, `PB_DATA_MAX_IDLE_CONNS` | 20 / 4 on small machines | Pool of the data database. |
+| `PB_DATA_MAX_OPEN_CONNS`, `PB_DATA_MAX_IDLE_CONNS` | 20 / 4 on small machines | Pool of the data database. With many connected agents set both to the same value: reopening PostgreSQL connections costs a lot of throughput. |
 | `PB_AUX_MAX_OPEN_CONNS`, `PB_AUX_MAX_IDLE_CONNS` | 8 / 2 on small machines | Pool of the auxiliary database. |
 
 ## Core
@@ -177,6 +177,8 @@ Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
 | `IM_CHANNEL_MAX_SUBSCRIBERS` | `10000` | Subscribers of a channel. |
 | `IM_SUBSCRIPTIONS_PER_USER` | `1000` | Channels a user can subscribe to. |
 | `IM_EDIT_PER_MINUTE` | `30` | Message edits a user can make per minute. |
+| `IM_INBOX_CONCURRENCY` | `16` | Inbox queries (`/api/im/unread`, `/api/im/sync`) a node runs at once. Others wait; after 15 seconds they get `503` with `Retry-After`. |
+| `IM_TASKS_*` | | Limits of the task queue, see [im-tasks.md](im-tasks.md#limits). |
 | `IM_E2EE_BUNDLES_PER_HOUR` | `200` | Key bundles a user can fetch per hour (end to end encrypted chats). |
 | `IM_E2EE_BUNDLES_PER_TARGET_PER_HOUR` | `20` | Key bundles a user can fetch per hour for one target user (protects the one-time prekeys). |
 

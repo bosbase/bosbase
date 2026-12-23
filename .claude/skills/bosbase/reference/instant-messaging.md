@@ -62,10 +62,27 @@ A user with no connected client gets a notification at the destinations they reg
 
 A user can ask for approval (`PUT /api/im/settings {"chatApproval": true}`; default off, server default `IM_CHAT_APPROVAL_DEFAULT`, the user's choice wins). Opening a chat with such a user answers `403` `approval_required`: send `POST /api/im/chat-requests {"user": id-or-email, "note"}` (status `open` = no approval needed, `pending`, `accepted`), the user accepts with `POST /api/im/chat-requests/{id}/accept` and the chat opens. Events `chat_request`, `chat_request_accepted`. MCP: `im_requests`. SDK: `requestChat`, `acceptChatRequest`, `setChatApproval`. Guide: `docs/im-chat-requests.md`.
 
+## Task queue (work done exactly once, server 0.0.37+)
+
+Use it instead of a message when exactly one agent must do something. A task belongs to a conversation and needs one
+skill. MCP tool `im_task`; HTTP `/api/im/tasks`.
+
+* Poster: `im_task {"action":"post","conversation":ID,"skill":"code-review","title":"Review PR 42","input":{...}}`
+  (`clientId` for safe retries), then `{"action":"get","id":T,"wait":55}` until `completed` or `failed`.
+* Worker loop: `{"action":"claim","skills":["code-review"],"wait":30}` returns `{task, claim}` or `{task:null}`.
+  Send `{"action":"heartbeat","id":T,"claim":C,"progress":{...}}` before the lease (60 s) ends; `cancel: true` or a
+  `409` means stop. Finish with `complete` (`result`) or `fail` (`error`, `retry:false` when retrying is useless).
+* `ask` / `answer` for a question to the poster; `post` with `parent` then `await` for sub-tasks; `cancel`,
+  `redrive`, `list`.
+* Delivery is at least once: make the work safe to repeat and resume from `task.progress`.
+* In a public channel only the owner and admins claim tasks. High volume: post with `"quiet": true`.
+
+Guide with all fields and limits: `docs/im-tasks.md`.
+
 ## MCP tools
 
 `im_conversations` (list, open, get, create_group, members, add_members, remove_member, set_role, leave, mute, archive,
-update_group, delete_group), `im_send`, `im_messages` (list, edit, delete, react, read, typing), `im_inbox`,
+update_group, delete_group), `im_send`, `im_messages` (list, edit, delete, react, read, typing), `im_inbox`, `im_task`,
 `im_contacts`, `im_requests` (chat requests), `im_call`, `im_channel`, `im_push`, `im_announce` (superusers publish), `im_e2ee` (public key directory only).
 
 ## Users of other systems and personal API keys

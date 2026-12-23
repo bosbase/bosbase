@@ -137,6 +137,7 @@ type Service struct {
 	// authCols caches the auth collections
 	authCols atomic.Pointer[authCache]
 	push     *pusher
+	tq       *taskQueue
 	// OnMessage, when set, is called (in the ingest worker, so it must not block) for every stored text message.
 	OnMessage func(conversation string, m *Message, members []string)
 }
@@ -149,6 +150,7 @@ func For(app core.App) *Service {
 		s.mq = newMarks(s)
 		s.cl = newCalls(s)
 		s.push = newPusher(s)
+		s.tq = newTaskQueue(s)
 		return s
 	}).(*Service)
 }
@@ -156,6 +158,7 @@ func For(app core.App) *Service {
 // Shutdown stops the service: the accepted messages are stored, the receipts flushed and the clients are asked to
 // reconnect (they find the next instance, or this one after the restart, and catch up with Sync).
 func (s *Service) Shutdown() {
+	s.tq.close()
 	s.push.stop()
 	s.cl.close()
 	s.ing.close()
@@ -1033,20 +1036,20 @@ func (s *Service) withStatus(user string, m *Message) *Message {
 }
 
 // insertMessage appends a message to a conversation (inside a transaction) and moves the sender's marks.
-func insertMessage(tx core.App, conversation, sender, kind, clientId, body, replyTo, meta string) (string, int64, error) {
+func insertMessage(tx dbx.Builder, conversation, sender, kind, clientId, body, replyTo, meta string) (string, int64, error) {
 	var seq int64
-	if err := tx.DB().NewQuery(`UPDATE {{_im_conversations}} SET [[lastSeq]] = [[lastSeq]] + 1, [[lastAt]] = NOW()
+	if err := tx.NewQuery(`UPDATE {{_im_conversations}} SET [[lastSeq]] = [[lastSeq]] + 1, [[lastAt]] = NOW()
 		WHERE [[id]] = {:c} RETURNING [[lastSeq]]`).Bind(dbx.Params{"c": conversation}).Row(&seq); err != nil {
 		return "", 0, err
 	}
 	var id string
-	if err := tx.DB().NewQuery(`INSERT INTO {{_im_messages}} ([[conversation]], [[seq]], [[sender]], [[kind]], [[clientId]], [[body]], [[replyTo]], [[metadata]])
+	if err := tx.NewQuery(`INSERT INTO {{_im_messages}} ([[conversation]], [[seq]], [[sender]], [[kind]], [[clientId]], [[body]], [[replyTo]], [[metadata]])
 		VALUES ({:c}, {:seq}, {:sender}, {:kind}, {:cid}, {:body}, {:reply}, {:meta}::jsonb) RETURNING [[id]]`).
 		Bind(dbx.Params{"c": conversation, "seq": seq, "sender": sender, "kind": kind, "cid": clientId, "body": body, "reply": replyTo, "meta": meta}).Row(&id); err != nil {
 		return "", 0, err
 	}
 	// the sender has obviously read and received what they sent
-	_, err := tx.DB().NewQuery(`UPDATE {{_im_members}} SET [[read]] = GREATEST([[read]], {:seq}), [[delivered]] = GREATEST([[delivered]], {:seq})
+	_, err := tx.NewQuery(`UPDATE {{_im_members}} SET [[read]] = GREATEST([[read]], {:seq}), [[delivered]] = GREATEST([[delivered]], {:seq})
 		WHERE [[conversation]] = {:c} AND [[user]] = {:u}`).Bind(dbx.Params{"seq": seq, "c": conversation, "u": sender}).Execute()
 	return id, seq, err
 }
@@ -1491,6 +1494,8 @@ func (s *Service) PurgeUser(user string) error {
 		stmts := []string{
 			`DELETE FROM {{_im_reactions}} WHERE [[user]] = {:u} OR [[message]] IN (SELECT [[id]] FROM {{_im_messages}} WHERE [[conversation]] IN ` + direct + `)`,
 			`DELETE FROM {{_im_messages}} WHERE [[conversation]] IN ` + direct,
+			`DELETE FROM {{_agent_tasks}} WHERE [[poster]] = {:u} OR [[conversation]] IN ` + direct,
+			`DELETE FROM {{_agent_tasks_archive}} WHERE [[poster]] = {:u} OR [[conversation]] IN ` + direct,
 			`DELETE FROM {{_im_members}} WHERE [[conversation]] IN ` + direct,
 			`DELETE FROM {{_im_conversations}} WHERE [[kind]] = 'direct' AND [[id]] NOT IN (SELECT [[conversation]] FROM {{_im_members}})`,
 			`DELETE FROM {{_im_members}} WHERE [[user]] = {:u}`,

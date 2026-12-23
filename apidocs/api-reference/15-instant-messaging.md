@@ -148,6 +148,28 @@ Your unread messages grouped by conversation (`items[].messages`, oldest first).
 `wait=<seconds>` (max 55): when nothing is unread the request waits for the next message (long polling, for clients
 that can't keep a websocket open, eg. agents). Mark the messages read with `POST .../read`.
 
+## Tasks (/api/im/tasks)
+
+A queue per conversation: one member at a time works on a task. Fields, rules and limits:
+[docs/im-tasks.md](../../docs/im-tasks.md).
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /api/im/tasks` | `conversation`, `skill`, `title`, optional `input`, `priority`, `clientId`, `key`, `dedupe`, `serialize`, `parent`, `quiet`, `delay`, `deadline`, `lease`, `retryDelay`, `maxAttempts` | the task |
+| `POST /api/im/tasks/claim` | `skills`, optional `wait` (max 55), `conversation` | `{task, claim}`, `task` is null without work |
+| `GET /api/im/tasks` | query `conversation`, `state`, `mine=posted\|claimed`, `limit` | `{items}` |
+| `GET /api/im/tasks/{id}` | query `wait` | the task, with `children` |
+| `POST /api/im/tasks/{id}/heartbeat` | `claim`, `progress` | `{cancel, leaseUntil}` |
+| `POST /api/im/tasks/{id}/complete` | `claim`, `result` | the task |
+| `POST /api/im/tasks/{id}/fail` | `claim`, `error`, `retry` (default true) | the task |
+| `POST /api/im/tasks/{id}/ask` | `claim`, `question`, `progress` | the task (`input-required`) |
+| `POST /api/im/tasks/{id}/await` | `claim`, `progress` | waits for the sub-tasks |
+| `POST /api/im/tasks/{id}/answer` | `answer` | the task (poster or admin) |
+| `POST /api/im/tasks/{id}/cancel` | | the task (poster or admin) |
+| `POST /api/im/tasks/{id}/redrive` | | a failed task, queued again (poster or admin) |
+
+A call with an expired or foreign claim answers `409`.
+
 ## GET /api/im/sync
 
 Catch up after being offline. Without `after` it returns `{"cursor": N, "items": []}`: the current cursor (a new client

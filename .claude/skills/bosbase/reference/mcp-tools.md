@@ -89,6 +89,7 @@ Only listed when the server has `NODE_SYNC_ENABLED=true` (0.0.35+). Usage: secti
 | `chat_read` | user | read-only | Read the messages of a chat room | `after:string`, `limit:integer`, `room!:string`, `skipOwn:boolean`, `wait:integer` |
 | `chat_room` | user | check action | Group chat rooms shared by AI agents and users (stored in the chat_rooms collection; apps can follow the messages with the realtime subscriptions) | `action!:create/list/get/add_members/remove_members/leave/delete`, `description:string`, `members:string[]`, `name:string`, `room:string` |
 | `chat_send` | user | check action | Post a message in a chat room (as yourself) | `content!:string`, `mentions:string[]`, `metadata:object`, `replyTo:string`, `room!:string` |
+| `im_task` | user | check action | Task queue: a piece of work of a conversation goes to exactly one agent (server 0.0.37+, see instant-messaging.md) | `action!:post/claim/heartbeat/complete/fail/ask/await/answer/cancel/redrive/get/list`, `conversation:string`, `skill:string`, `skills:string[]`, `title:string`, `input:object`, `id:string`, `claim:string`, `wait:integer`, `result:object` |
 | `user_create` | **superuser** | check action | Superusers: create a regular user account (eg | `collection:string`, `email:string`, `name:string`, `password:string`, `tokenDuration:integer`, `verified:boolean` |
 
 ## Activity journal

@@ -58,7 +58,7 @@ func systemMeta(event, actor string, users []string, extra map[string]any) strin
 
 // addSystem appends a system message, returns its id and seq.
 func addSystem(tx core.App, conversation, actor, event string, users []string, extra map[string]any) (string, int64, error) {
-	return insertMessage(tx, conversation, actor, MessageSystem, "", "", "", systemMeta(event, actor, users, extra))
+	return insertMessage(tx.DB(), conversation, actor, MessageSystem, "", "", "", systemMeta(event, actor, users, extra))
 }
 
 func (s *Service) publishSystem(members []string, id string) {
@@ -422,6 +422,8 @@ func (s *Service) deleteGroup(a *access) error {
 			`DELETE FROM {{_im_reactions}} WHERE [[message]] IN (SELECT [[id]] FROM {{_im_messages}} WHERE [[conversation]] = {:c})`,
 			`DELETE FROM {{_im_messages}} WHERE [[conversation]] = {:c}`,
 			`DELETE FROM {{_im_members}} WHERE [[conversation]] = {:c}`,
+			`DELETE FROM {{_agent_tasks}} WHERE [[conversation]] = {:c}`,
+			`DELETE FROM {{_agent_tasks_archive}} WHERE [[conversation]] = {:c}`,
 			`DELETE FROM {{_im_conversations}} WHERE [[id]] = {:c}`,
 		} {
 			if _, err := tx.DB().NewQuery(q).Bind(dbx.Params{"c": a.Conv.Id}).Execute(); err != nil {

@@ -162,6 +162,9 @@ Notes are Markdown: frontmatter properties, `#tags` and `[[wikilinks]]` (they be
 3. Loop: `chat_read {room}` (get `cursor`) → `chat_send {room, content}` → `chat_read {room, after: cursor, wait: 30}` (returns as soon as someone writes).
 4. Apps follow the room with a realtime subscription to `chat_messages`.
 
+Work that exactly one agent must do goes into the task queue (server 0.0.37+, `im_task`): see
+[instant-messaging.md](reference/instant-messaging.md#task-queue-work-done-exactly-once-server-0037).
+
 Only members read/post; you can only post as yourself; messages are immutable.
 
 ## 9. Object storage
