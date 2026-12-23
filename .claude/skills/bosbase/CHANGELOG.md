@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.8.1
+
+- Node sharing: approve only with the code reported by the other side; what a write to a read-only copy answers; link to the step by step guide.
+
 ## 1.8.0
 
 - Node sharing (server 0.0.35+, off unless `NODE_SYNC_ENABLED=true`): pair BosBase instances and share collections and AI memory with `node_peer` / `node_share` or `/api/node`.

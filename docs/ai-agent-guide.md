@@ -5,6 +5,8 @@ and **build apps on it** (data, files, memory, chat, voice and video calls). It 
 which order, how to check each step, and which detailed document to open next. Read it once, then open only the
 sections you need.
 
+To share collections and AI memory between two BosBase instances, follow the [node sharing guide](node-sync-guide.md).
+
 ## 0. Rules to follow
 
 1. **Secrets stay out of prompts, logs, commits and chat.** Tokens, passwords, `BS_ENCRYPTION_KEY`, `CALLS_TURN_SECRET`

@@ -1,5 +1,7 @@
 # BosBase Node Sharing
 
+AI agents: follow the step by step [node sharing guide](node-sync-guide.md).
+
 Status: **first version, released in 0.0.35 (off by default)**. Where this section and the design below differ, this section
 describes the code.
 

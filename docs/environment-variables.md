@@ -192,7 +192,7 @@ see the table in [im-calls.md](im-calls.md#environment-variables).
 
 ## Node sharing
 
-Sharing collections and memory between BosBase instances, see [node-sync-protocol.md](node-sync-protocol.md).
+Sharing collections and memory between BosBase instances, see the [node sharing guide](node-sync-guide.md) and [node-sync-protocol.md](node-sync-protocol.md).
 
 | Variable | Default | Description |
 |---|---|---|
