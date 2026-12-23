@@ -251,6 +251,8 @@ BosBase 0.0.15 exposed 215 entries via `api_endpoints` in the local template. Op
 
 ## Scripts and WASM
 
+Executing scripts and commands needs `FUNCTIONS_ENABLE=true`, the WASM routes need `WASM_ENABLE=true` (both off by default: 403).
+
 | Method | Path | Access | Summary |
 | --- | --- | --- | --- |
 | POST | `/api/script-permissions` | **superuser** | Creates script execution permission metadata. |

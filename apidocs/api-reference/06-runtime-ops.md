@@ -432,6 +432,8 @@ Returns asynchronous script execution status.
 
 ## WASM Execution
 
+> Script execution and `/api/scripts/command` need `FUNCTIONS_ENABLE=true`, the WASM routes need `WASM_ENABLE=true`. Both are off by default and answer 403.
+
 ### POST /api/scripts/wasm
 
 #### Function

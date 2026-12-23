@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.7.0
+
+- Scripts, shell commands and WASM answer 403 unless `FUNCTIONS_ENABLE` / `WASM_ENABLE` are true.
+
 ## 1.6.0
 
 - Voice and video calls are off by default: `CALLS_AUDIO_ENABLED`, `CALLS_VIDEO_ENABLED`; `calls/config` returns `audio` and `video`.

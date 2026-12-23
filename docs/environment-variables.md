@@ -68,10 +68,10 @@ Unlike `PB_SUPERUSER_ONLY`, nothing else changes: sign-in, data access and files
 
 | Variable | Default | Description |
 |---|---|---|
-| `FUNCTIONS_ENABLE` | `false` | `true` starts the Python functions service (gunicorn under supervisord). When `false`, no Python process runs. |
+| `FUNCTIONS_ENABLE` | `false` | `true` starts the Python functions service (gunicorn under supervisord). When `false`, no Python process runs, and executing scripts (`/api/scripts/{name}/execute*`) and shell commands (`/api/scripts/command`) answers 403. |
 | `SCRIPT_CONCURRENCY` | `1` | Number of Python worker processes. Needs `FUNCTIONS_ENABLE=true`. Invalid values fall back to 1. |
 | `SCRIPT_MAX_REQUESTS` | `5000` | A Python worker restarts after this many requests (with jitter), which bounds memory growth. |
-| `WASM_ENABLE` | `false` | `true` runs the WasmEdge enabled binary. `false` runs the lighter binary without WasmEdge. |
+| `WASM_ENABLE` | `false` | `true` runs the WasmEdge enabled binary. `false` runs the lighter binary without WasmEdge and the `/api/scripts/wasm*` routes answer 403. |
 | `WASM_INSTANCE_NUM` | `4` (compose) | Number of WASM plugin instances. Needs `WASM_ENABLE=true`. |
 
 Existing deployments that use Python functions or WASM plugins must now set `FUNCTIONS_ENABLE=true` and/or

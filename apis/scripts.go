@@ -234,7 +234,7 @@ func bindScriptsApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	super := sub.Bind(RequireSuperuserAuth())
 	super.GET("", scriptsList)
 	super.POST("", scriptsCreate)
-	super.POST("/command", scriptsCommand)
+	super.POST("/command", scriptsCommand).BindFunc(requireFunctionsEnabled)
 	super.GET("/command/{id}", scriptsCommandStatus)
 	super.POST("/command/status", scriptsCommandStatus)
 	super.GET("/command/status/{id}", scriptsCommandStatus)
@@ -246,14 +246,40 @@ func bindScriptsApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	singleSuper.DELETE("", scriptsDelete)
 
 	// execute is permission-based (may allow non-superuser)
-	sub.POST("/{name}/execute", scriptsExecute)
-	sub.GET("/{name}/execute/sse", scriptsExecuteSSE)
-	sub.GET("/{name}/execute/ws", scriptsExecuteWebsocket)
-	sub.POST("/async/{name}/execute", scriptsExecuteAsync)
+	sub.POST("/{name}/execute", scriptsExecute).BindFunc(requireFunctionsEnabled)
+	sub.GET("/{name}/execute/sse", scriptsExecuteSSE).BindFunc(requireFunctionsEnabled)
+	sub.GET("/{name}/execute/ws", scriptsExecuteWebsocket).BindFunc(requireFunctionsEnabled)
+	sub.POST("/async/{name}/execute", scriptsExecuteAsync).BindFunc(requireFunctionsEnabled)
 	sub.GET("/async/{id}", scriptsExecuteAsyncStatus)
-	sub.POST("/wasm", scriptsWasm)
-	sub.POST("/wasm/async", scriptsWasmAsync)
-	sub.GET("/wasm/async/{id}", scriptsWasmAsyncStatus)
+	sub.POST("/wasm", scriptsWasm).BindFunc(requireWasmEnabled)
+	sub.POST("/wasm/async", scriptsWasmAsync).BindFunc(requireWasmEnabled)
+	sub.GET("/wasm/async/{id}", scriptsWasmAsyncStatus).BindFunc(requireWasmEnabled)
+}
+
+// functionsEnabled mirrors the values accepted by the container entrypoint (docker/entrypoint.sh).
+func functionsEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("FUNCTIONS_ENABLE"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// requireFunctionsEnabled refuses to run scripts and shell commands (which could start
+// Python too) unless the operator set FUNCTIONS_ENABLE=true.
+func requireFunctionsEnabled(e *core.RequestEvent) error {
+	if !functionsEnabled() {
+		return e.ForbiddenError("Running scripts and commands is not enabled on this server.", nil)
+	}
+	return e.Next()
+}
+
+// requireWasmEnabled refuses the WASM routes unless the operator set WASM_ENABLE=true.
+func requireWasmEnabled(e *core.RequestEvent) error {
+	if !wasmplugin.IsWASMEnabled() {
+		return e.ForbiddenError("WASM is not enabled on this server.", nil)
+	}
+	return e.Next()
 }
 
 func scriptsExecuteAsync(e *core.RequestEvent) error {

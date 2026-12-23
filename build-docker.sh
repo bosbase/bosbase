@@ -158,3 +158,10 @@ docker tag bosbase:0.0.33 bosbase/bosbase:0.0.33
 docker tag bosbase:0.0.33 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.33
 docker push bosbase/bosbase:latest
+
+# 0.0.34: WASM, script execution and shell commands answer 403 unless WASM_ENABLE / FUNCTIONS_ENABLE are true
+docker build -t bosbase:0.0.34 -f docker/Dockerfile .
+docker tag bosbase:0.0.34 bosbase/bosbase:0.0.34
+docker tag bosbase:0.0.34 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.34
+docker push bosbase/bosbase:latest
