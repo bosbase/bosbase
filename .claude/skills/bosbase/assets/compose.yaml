@@ -13,7 +13,7 @@ services:
       timeout: 3s
       retries: 30
   bosbase:
-    image: bosbase/bosbase:${BOSBASE_VERSION:-0.0.15}
+    image: bosbase/bosbase:${BOSBASE_VERSION:-0.0.35}
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -27,6 +27,11 @@ services:
       PB_SUPERUSER_ONLY: ${PB_SUPERUSER_ONLY:-false}
       S3_PUBLIC_ENDPOINT: http://127.0.0.1:${BOSBASE_S3_PORT:-9000}
       MAIL_ENABLE: "false"
+      # Sharing with other BosBase instances, off unless enabled.
+      NODE_SYNC_ENABLED: ${NODE_SYNC_ENABLED:-false}
+      NODE_SYNC_PUBLIC_URL: ${NODE_SYNC_PUBLIC_URL:-}
+      NODE_SYNC_INTERVAL: ${NODE_SYNC_INTERVAL:-}
+      NODE_SYNC_ALLOWED_PEERS: ${NODE_SYNC_ALLOWED_PEERS:-}
     volumes:
       - data:/pb/pb_data
     healthcheck:

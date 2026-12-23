@@ -3,6 +3,11 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.8.0
+
+- Node sharing (server 0.0.35+, off unless `NODE_SYNC_ENABLED=true`): pair BosBase instances and share collections and AI memory with `node_peer` / `node_share` or `/api/node`.
+- The Compose template pins 0.0.35 and passes the `NODE_SYNC_*` settings.
+
 ## 1.7.0
 
 - Scripts, shell commands and WASM answer 403 unless `FUNCTIONS_ENABLE` / `WASM_ENABLE` are true.

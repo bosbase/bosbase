@@ -221,6 +221,30 @@ BosBase 0.0.15 exposed 215 entries via `api_endpoints` in the local template. Op
 | GET | `/api/memory/spaces/{space}/memories/{id}` | user | Returns a memory of the space with its relations and author. |
 | PATCH | `/api/memory/spaces/{space}/memories/{id}` | user | Updates a memory (`content`, `title`, `tags`, `metadata`, `project`, `pinned`): the author or an owner/admin. |
 
+## Node sharing
+
+Only exist with `NODE_SYNC_ENABLED=true` (0.0.35+), otherwise 404. Usage: section 12 of `SKILL.md`. The routes under `/api/sync/v1` are for paired nodes (signed requests), not for clients.
+
+| Method | Path | Access | Summary |
+| --- | --- | --- | --- |
+| GET | `/api/node` | **superuser** | Node id, public URL and paired peers. |
+| POST | `/api/node/invites` | **superuser** | Create a pairing invite. `{direction}` |
+| POST | `/api/node/peers/join` | **superuser** | Join with an invite, returns the verification code. `{invite, alias, direction}` |
+| POST | `/api/node/peers/{peer}/approve` | **superuser** | Approve a pending peer. `{verificationCode, direction}` |
+| POST | `/api/node/peers/{peer}/disconnect` | **superuser** | End a pairing; copies are kept. |
+| GET | `/api/node/peers/{peer}/offers` | **superuser** | Publications the peer offers. |
+| POST | `/api/node/publications` | **superuser** | Create or replace a publication. `{name, resources, peers, excludeFields}` |
+| DELETE | `/api/node/publications/{name}` | **superuser** | Stop publishing. |
+| GET | `/api/node/subscriptions` | **superuser** | Publications and subscriptions with their state. |
+| POST | `/api/node/subscriptions` | **superuser** | Subscribe. `{peer, publication, resources, editable}` |
+| GET | `/api/node/subscriptions/{id}` | **superuser** | State of one subscription. |
+| POST | `/api/node/subscriptions/{id}/sync` | **superuser** | Sync now. |
+| POST | `/api/node/subscriptions/{id}/confirm` | **superuser** | Accept a paused mass delete. |
+| POST | `/api/node/subscriptions/{id}/editable` | **superuser** | Allow or forbid local edits. `{editable}` |
+| GET | `/api/node/subscriptions/{id}/conflicts` | **superuser** | Fields changed here and at the source. |
+| POST | `/api/node/subscriptions/{id}/resolve` | **superuser** | Settle a conflict. `{item, choice, values}` |
+| DELETE | `/api/node/subscriptions/{id}` | **superuser** | Stop; `?purge=true` deletes the copy. |
+
 ## Agent accounts
 
 | Method | Path | Access | Summary |

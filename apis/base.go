@@ -71,6 +71,7 @@ func NewRouter(app core.App) (*router.Router[*core.RequestEvent], error) {
 	bindImApi(app, apiGroup)
 	bindSSOApi(app, apiGroup)
 	bindUserAPIKeys(app, apiGroup)
+	bindNodeSyncApi(app, apiGroup)
 	bindUserCollections(app, apiGroup)
 	bindDiagnosticsApi(app, apiGroup)
 	bindPubSubApi(app, apiGroup)

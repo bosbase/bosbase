@@ -189,3 +189,15 @@ then restart. Other settings:
 `CALLS_TURN_LISTEN`, `CALLS_TURN_PUBLIC_IP`, `CALLS_TURN_MIN_PORT`, `CALLS_TURN_MAX_PORT`, `CALLS_TURN_ALLOW_PRIVATE`,
 `CALLS_TURN_URLS`, `CALLS_TURN_SECRET`, `CALLS_TURN_TTL_SECONDS`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`:
 see the table in [im-calls.md](im-calls.md#environment-variables).
+
+## Node sharing
+
+Sharing collections and memory between BosBase instances, see [node-sync-protocol.md](node-sync-protocol.md).
+
+| Variable | Default | Description |
+|---|---|---|
+| `NODE_SYNC_ENABLED` | `false` | Enables the `/api/node` and `/api/sync/v1` routes and the `node_peer` / `node_share` MCP tools. Needs a 32 character encryption key. |
+| `NODE_SYNC_PUBLIC_URL` | application URL | URL other nodes use to reach this one. |
+| `NODE_SYNC_INTERVAL` | `30` | Seconds between sync runs of an up-to-date subscription. |
+| `NODE_SYNC_ALLOWED_PEERS` | empty | Comma separated node IDs that may pair (empty: any node with a valid invite). |
+| `NODE_SYNC_ALLOW_HTTP` | `false` | Allow plain HTTP peers. For tests only. |

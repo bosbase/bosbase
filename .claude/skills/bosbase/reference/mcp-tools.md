@@ -73,6 +73,15 @@ BosBase 0.0.15 lists 78 tools for superusers and about 77 for regular users (the
 | `space` | user | check action | Shared memory spaces: memory libraries shared by several users (eg | `action!:create/list/discover/get/update/delete/join/leave`, `description:string`, `listed:boolean`, `message:string`, `name:string`, `search:string`, `space:string` |
 | `space_member` | user | check action | Manage the members of a shared memory space | `action!:list/approve/reject/remove/set_role`, `memberId:string`, `role:admin/member/owner`, `space!:string` |
 
+## Node sharing
+
+Only listed when the server has `NODE_SYNC_ENABLED=true` (0.0.35+). Usage: section 12 of `SKILL.md`.
+
+| Tool | Access | Kind | What it does | Arguments |
+| --- | --- | --- | --- | --- |
+| `node_peer` | **superuser** | check action | Pair with other BosBase instances: invite, join, approve the verification code, list, disconnect | `action!:invite/join/list/approve/disconnect`, `invite:string`, `alias:string`, `peer:string`, `verificationCode:string`, `direction:send/receive/both` |
+| `node_share` | **superuser** | check action | Publish collections and memory to peers and subscribe to their publications; status, sync, conflicts | `action!:publish/unpublish/offers/subscribe/status/sync/confirm/unsubscribe/set_editable/conflicts/resolve`, `name:string`, `resources:string[]`, `excludeFields:object`, `peers:string[]`, `peer:string`, `publication:string`, `subscription:string`, `editable:boolean`, `purge:boolean`, `item:string`, `choice:mine/theirs/merged`, `values:object` |
+
 ## Group chat and agent accounts
 
 | Tool | Access | Kind | What it does | Arguments |

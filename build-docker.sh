@@ -165,3 +165,10 @@ docker tag bosbase:0.0.34 bosbase/bosbase:0.0.34
 docker tag bosbase:0.0.34 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.34
 docker push bosbase/bosbase:latest
+
+# 0.0.35: node sharing of collections and AI memory between instances (off unless NODE_SYNC_ENABLED=true)
+docker build -t bosbase:0.0.35 -f docker/Dockerfile .
+docker tag bosbase:0.0.35 bosbase/bosbase:0.0.35
+docker tag bosbase:0.0.35 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.35
+docker push bosbase/bosbase:latest

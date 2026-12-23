@@ -543,6 +543,12 @@ func (r *mcpMemoryRow) toMap() map[string]any {
 		result["links"] = links
 	}
 
+	// a copy from a paired node always tells where it comes from
+	if mcpSpaceIdFromOwner(r.Owner) != "" {
+		if source, ok := r.metadata()[nodeSourceMetaField]; ok {
+			result["source"] = source
+		}
+	}
 	return result
 }
 
