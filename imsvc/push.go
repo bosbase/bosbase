@@ -131,6 +131,10 @@ type pushJob struct {
 }
 
 type pusher struct {
+	usersMu sync.Mutex
+	users   map[string]struct{} // users with a push destination, nil = not loaded
+	usersAt time.Time
+
 	s      *Service
 	q      chan pushJob
 	client *http.Client
@@ -163,6 +167,40 @@ func newPusher(s *Service) *pusher {
 		go p.work()
 	}
 	return p
+}
+
+// deviceUsersTTL: how long a device registered on another node can stay unnoticed.
+const deviceUsersTTL = 10 * time.Second
+
+func (p *pusher) forgetUsers() {
+	p.usersMu.Lock()
+	p.users = nil
+	p.usersMu.Unlock()
+}
+
+// anyHasDevice reports whether one of the users registered a push destination (true when that is unknown).
+func (p *pusher) anyHasDevice(users []string) bool {
+	p.usersMu.Lock()
+	defer p.usersMu.Unlock()
+	if p.users == nil || time.Since(p.usersAt) > deviceUsersTTL {
+		var ids []string
+		if err := p.s.db().NewQuery(`SELECT DISTINCT [[user]] FROM {{_im_push_devices}}`).Column(&ids); err != nil {
+			return true
+		}
+		p.users, p.usersAt = make(map[string]struct{}, len(ids)), time.Now()
+		for _, id := range ids {
+			p.users[id] = struct{}{}
+		}
+	}
+	if len(p.users) == 0 {
+		return false
+	}
+	for _, u := range users {
+		if _, ok := p.users[u]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *pusher) stop() {
@@ -310,6 +348,7 @@ func decodeB64URL(v string, n int) bool {
 
 // RegisterPushDevice stores (or updates, for the same endpoint) a push destination of the user.
 func (s *Service) RegisterPushDevice(user string, in PushDeviceInput) (*PushDevice, error) {
+	defer s.push.forgetUsers()
 	if !s.pushOn() {
 		return nil, newErr(ErrBadRequest, "Offline push is turned off on this server.")
 	}
@@ -610,6 +649,10 @@ func (p *pusher) handleMessage(j pushJob) {
 	}
 	c, err := s.loadConv(j.conv, false)
 	if err != nil {
+		return
+	}
+	// most members of a large channel registered no device: don't join them with the devices for every message
+	if !p.anyHasDevice(j.members) {
 		return
 	}
 	// the devices of the members who are not connected, who did not mute the conversation and who can see the message

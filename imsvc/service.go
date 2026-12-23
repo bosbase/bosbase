@@ -1,13 +1,16 @@
 package imsvc
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -99,6 +102,8 @@ const (
 type Error struct {
 	Kind string
 	Msg  string
+	// RetryAfter, in seconds, is set when the server asks the client to come back later.
+	RetryAfter int
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -127,7 +132,11 @@ type Service struct {
 	mq  *marks
 	cc  *convCache
 	cl  *calls
-	push *pusher
+	// inbox bounds the concurrent inbox queries (see inbox.go)
+	inbox chan struct{}
+	// authCols caches the auth collections
+	authCols atomic.Pointer[authCache]
+	push     *pusher
 	// OnMessage, when set, is called (in the ingest worker, so it must not block) for every stored text message.
 	OnMessage func(conversation string, m *Message, members []string)
 }
@@ -135,7 +144,7 @@ type Service struct {
 // For returns the (lazily created) service of the app.
 func For(app core.App) *Service {
 	return app.Store().GetOrSet(storeKey, func() any {
-		s := &Service{app: app, Hub: newHub(), rl: map[string][]time.Time{}, pending: map[string]*time.Timer{}, cc: &convCache{m: map[string]*cachedConv{}}}
+		s := &Service{app: app, Hub: newHub(), rl: map[string][]time.Time{}, pending: map[string]*time.Timer{}, cc: newConvCache(), inbox: make(chan struct{}, InboxConcurrency)}
 		s.ing = newIngest(s)
 		s.mq = newMarks(s)
 		s.cl = newCalls(s)
@@ -322,7 +331,22 @@ func (r *msgRow) message() *Message {
 
 // ---- users ---------------------------------------------------------------------------------------------------
 
+type authCache struct {
+	at   time.Time
+	cols []*core.Collection
+}
+
+// authCollectionsTTL: how long a new or removed auth collection can stay unnoticed on another node (this node drops
+// the cache when a collection changes, see DropAuthCache).
+const authCollectionsTTL = 10 * time.Second
+
+// DropAuthCache forgets the cached auth collections (a collection was created, changed or deleted).
+func (s *Service) DropAuthCache() { s.authCols.Store(nil) }
+
 func (s *Service) authCollections() []*core.Collection {
+	if c := s.authCols.Load(); c != nil && time.Since(c.at) < authCollectionsTTL {
+		return c.cols
+	}
 	all, err := s.app.FindAllCollections(core.CollectionTypeAuth)
 	if err != nil {
 		return nil
@@ -333,6 +357,7 @@ func (s *Service) authCollections() []*core.Collection {
 			out = append(out, c)
 		}
 	}
+	s.authCols.Store(&authCache{at: time.Now(), cols: out})
 	return out
 }
 
@@ -476,36 +501,36 @@ func (s *Service) openFresh(user, conversation string) (*access, error) {
 }
 
 func (s *Service) openAs(user, conversation string, fresh bool) (*access, error) {
+	// the row of the user first: who is not a member doesn't make the server load anything else
+	var me memberRow
+	if err := s.db().NewQuery(`SELECT ` + memberColumns + ` FROM {{_im_members}} WHERE [[conversation]] = {:c} AND [[user]] = {:u}`).
+		Bind(dbx.Params{"c": conversation, "u": user}).One(&me); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, newErr(ErrNotFound, "Conversation not found.")
+		}
+		return nil, err
+	}
 	c, err := s.loadConv(conversation, fresh)
 	if err != nil {
 		return nil, err
 	}
-	a := &access{Conv: c.conv, Members: make([]string, len(c.members))}
-	found := false
-	for i, m := range c.members {
-		a.Members[i] = m.User
-		if m.User == user {
-			a.Me, found = m, true
+	members := c.members
+	if !slices.Contains(members, user) {
+		// joined a moment ago on another node
+		if c, err = s.loadConv(conversation, true); err != nil {
+			return nil, err
 		}
+		members = c.members
 	}
-	if !found {
-		return nil, newErr(ErrNotFound, "Conversation not found.")
-	}
-	return a, nil
+	return &access{Conv: c.conv, Me: me, Members: members}, nil
 }
 
 func (s *Service) memberIds(conversation string) []string {
-	if c, err := s.loadConv(conversation, false); err == nil {
-		ids := make([]string, len(c.members))
-		for i, m := range c.members {
-			ids[i] = m.User
-		}
-		return ids
+	c, err := s.loadConv(conversation, false)
+	if err != nil {
+		return nil
 	}
-	var ids []string
-	_ = s.db().NewQuery(`SELECT [[user]] FROM {{_im_members}} WHERE [[conversation]] = {:c} ORDER BY [[joined]], [[user]]`).
-		Bind(dbx.Params{"c": conversation}).Column(&ids)
-	return ids
+	return c.members
 }
 
 // marks returns the group wide delivered and read watermarks of a conversation.
@@ -560,7 +585,7 @@ const convSelect = `
 		` + `COALESCE(to_char(c.[[created]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[created]],
 		mm.[[role]], mm.[[muted]], mm.[[archived]], mm.[[read]] AS [[myRead]],
 		COALESCE((SELECT p.[[user]] FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]] AND p.[[user]] <> {:me} AND c.[[kind]] = 'direct' LIMIT 1), '') AS [[peer]],
-		(SELECT COUNT(*) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]) AS [[memberCount]],
+		c.[[memberCount]],
 		CASE WHEN c.[[channel]] THEN 0 ELSE COALESCE((SELECT MIN(p.[[delivered]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) END AS [[deliveredSeq]],
 		CASE WHEN c.[[channel]] THEN 0 ELSE COALESCE((SELECT MIN(p.[[read]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) END AS [[readSeq]],
 		c.[[channel]], COALESCE(c.[[slug]], '') AS [[slug]], c.[[public]], COALESCE(c.[[feedOwner]], '') AS [[feed]],
@@ -894,6 +919,21 @@ func (s *Service) checkDirect(a *access, user string) error {
 	return nil
 }
 
+// directId returns the existing direct conversation the user may write to, "" when Open has to decide (no
+// conversation yet, or it would refuse).
+func (s *Service) directId(user, peer string, encrypted bool) string {
+	if peer == "" || peer == user {
+		return ""
+	}
+	var id string
+	_ = s.db().NewQuery(`SELECT [[id]] FROM {{_im_conversations}} WHERE [[directKey]] = {:k}`).
+		Bind(dbx.Params{"k": directKey(user, peer, encrypted)}).Row(&id)
+	if id == "" || !s.mayChat(user, peer) {
+		return ""
+	}
+	return id
+}
+
 // Send stores a message and delivers it to the connected clients of the members.
 func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	// a message that carries an attachment or a sticker may have no text (a photo without a caption)
@@ -906,6 +946,8 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	if err := checkMedia(in.Metadata); err != nil {
 		return nil, err
 	}
+	// PostgreSQL has no NUL in text: it would fail the whole batch the message is stored with
+	in.ClientId, in.ReplyTo = strings.ReplaceAll(in.ClientId, "\x00", ""), strings.ReplaceAll(in.ReplyTo, "\x00", "")
 	if len(in.ClientId) > 100 {
 		return nil, newErr(ErrBadRequest, "clientId is too long (max 100).")
 	}
@@ -919,6 +961,9 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	}
 
 	conversation := in.Conversation
+	if conversation == "" {
+		conversation = s.directId(user, in.Peer, in.Encrypted)
+	}
 	if conversation == "" {
 		c, err := s.Open(user, in.Peer, in.Encrypted)
 		if err != nil {
@@ -1338,17 +1383,13 @@ func (s *Service) lastSeen(user string) string {
 // contacts returns the users the user has a direct conversation with and who may see their presence.
 // (Presence is not shared inside groups, like in WhatsApp.)
 func (s *Service) contacts(user string) []string {
-	var peers []string
+	out := []string{}
 	_ = s.db().NewQuery(`SELECT p.[[user]] FROM {{_im_members}} m
 		JOIN {{_im_conversations}} c ON c.[[id]] = m.[[conversation]] AND c.[[kind]] = 'direct'
 		JOIN {{_im_members}} p ON p.[[conversation]] = c.[[id]] AND p.[[user]] <> m.[[user]]
-		WHERE m.[[user]] = {:u}`).Bind(dbx.Params{"u": user}).Column(&peers)
-	out := make([]string, 0, len(peers))
-	for _, p := range peers {
-		if !s.isBlocked(p, user) && !s.isBlocked(user, p) {
-			out = append(out, p)
-		}
-	}
+		WHERE m.[[user]] = {:u} AND NOT EXISTS (SELECT 1 FROM {{_im_blocks}} b
+			WHERE (b.[[user]] = p.[[user]] AND b.[[blocked]] = m.[[user]]) OR (b.[[user]] = m.[[user]] AND b.[[blocked]] = p.[[user]]))`).
+		Bind(dbx.Params{"u": user}).Column(&out)
 	return out
 }
 
@@ -1470,51 +1511,11 @@ func (s *Service) PurgeUser(user string) error {
 	})
 }
 
-// UnreadConversation is a conversation with messages the user didn't read yet.
-type UnreadConversation struct {
-	Conversation string     `json:"conversation"`
-	Kind         string     `json:"kind"`
-	Title        string     `json:"title"`
-	Unread       int64      `json:"unread"`
-	Messages     []*Message `json:"messages"`
-}
-
-// Unread returns the unread messages of the active conversations of the user (at most perConversation each, the
-// oldest first). Reading them marks them as delivered, call MarkRead to mark them as read.
-func (s *Service) Unread(user string, perConversation int) ([]UnreadConversation, error) {
-	if perConversation <= 0 || perConversation > MaxPageSize {
-		perConversation = DefaultPageSize
-	}
-	var rows []convRow
-	err := s.db().NewQuery(`SELECT * FROM (` + convSelect + ` WHERE mm.[[archived]] = FALSE) t WHERE t.[[unread]] > 0 ORDER BY t.[[lastAt]] DESC LIMIT 100`).
-		Bind(dbx.Params{"me": user}).All(&rows)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]UnreadConversation, 0, len(rows))
-	for i := range rows {
-		r := &rows[i]
-		msgs, err := s.Messages(user, r.Id, MessagesOptions{After: r.MyRead, Limit: perConversation})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, UnreadConversation{Conversation: r.Id, Kind: r.Kind, Title: titleOf(s, user, r), Unread: r.Unread, Messages: msgs})
-	}
-	return out, nil
-}
-
 // Watch registers a temporary subscriber that is not announced as a presence change (long polling). Call the
 // returned function to unregister it.
 func (s *Service) Watch(user string, sub Subscriber) func() {
 	s.Hub.add(user, sub)
 	return func() { s.Hub.remove(user, sub) }
-}
-
-func titleOf(s *Service, _ string, r *convRow) string {
-	if r.Kind == KindDirect {
-		return s.UserName(r.Peer)
-	}
-	return r.Name
 }
 
 // Received is the delivery receipt of a client: it stored the messages of the conversation up to seq.
@@ -1561,8 +1562,13 @@ func (s *Service) Sync(user string, after int64, limit int) (*SyncResult, error)
 	if from < 0 {
 		from = 0
 	}
+	done, err := s.acquireInbox()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	var rows []msgRow
-	err := s.db().NewQuery(`SELECT ` + messageColumns + ` FROM {{_im_messages}} m
+	err = s.db().NewQuery(`SELECT ` + messageColumns + ` FROM {{_im_messages}} m
 		JOIN {{_im_members}} mm ON mm.[[conversation]] = m.[[conversation]] AND mm.[[user]] = {:u} AND m.[[seq]] > mm.[[since]]
 		WHERE m.[[rev]] > {:from} ORDER BY m.[[rev]] ASC LIMIT {:limit}`).
 		Bind(dbx.Params{"u": user, "from": from, "limit": limit + 1}).All(&rows)
@@ -1582,11 +1588,7 @@ func (s *Service) Sync(user string, after int64, limit int) (*SyncResult, error)
 		}
 	}
 	s.attachReactions(msgs)
-	for _, m := range msgs {
-		// the status of each conversation is computed once
-		d, r := s.marks(m.Conversation)
-		m.Status = statusFor(user, m, d, r)
-	}
+	s.setStatuses(user, msgs)
 	res.Items = msgs
 	return res, nil
 }

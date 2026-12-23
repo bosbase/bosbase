@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -120,6 +119,12 @@ func (in *ingest) loop() {
 	}
 }
 
+func fail(batch []*sendReq, err error) {
+	for _, r := range batch {
+		r.done <- sendRes{err: err}
+	}
+}
+
 type insertedRow struct {
 	Id      string `db:"id"`
 	Rev     int64  `db:"rev"`
@@ -145,42 +150,72 @@ func (in *ingest) flush(batch []*sendReq) {
 	seqOf := map[*sendReq]int64{}
 	rows := map[string]insertedRow{} // conv|seq -> row
 
-	err := s.app.RunInTransaction(func(tx core.App) error {
-		for _, c := range convs {
-			reqs := byConv[c]
-			var last int64
-			if err := tx.DB().NewQuery(`UPDATE {{_im_conversations}} SET [[lastSeq]] = [[lastSeq]] + {:n}, [[lastAt]] = NOW()
-				WHERE [[id]] = {:c} RETURNING [[lastSeq]]`).Bind(dbx.Params{"n": len(reqs), "c": c}).Row(&last); err != nil {
-				return err
-			}
+	// the statements take the batch as one JSON parameter: their text never changes, so they are parsed once
+	type convRange struct {
+		C string `json:"c"`
+		N int    `json:"n"`
+	}
+	type newMessage struct {
+		C string `json:"c"`
+		S int64  `json:"s"`
+		U string `json:"u"`
+		K string `json:"k"`
+		B string `json:"b"`
+		R string `json:"r"`
+		M string `json:"m"`
+	}
+	ranges := make([]convRange, len(convs))
+	for i, c := range convs {
+		ranges[i] = convRange{C: c, N: len(byConv[c])}
+	}
+	rangesJSON, err := json.Marshal(ranges)
+	if err != nil {
+		fail(batch, err)
+		return
+	}
+
+	err = s.app.RunInTransaction(func(tx core.App) error {
+		// lock the rows in a fixed order (the UPDATE below doesn't guarantee one): no deadlocks with the other nodes
+		var locked []string
+		if err := tx.DB().NewQuery(`SELECT [[id]] FROM {{_im_conversations}} WHERE [[id]] IN (SELECT v.c FROM jsonb_to_recordset({:v}::jsonb) AS v(c text))
+			ORDER BY [[id]] FOR NO KEY UPDATE`).Bind(dbx.Params{"v": string(rangesJSON)}).Column(&locked); err != nil {
+			return err
+		}
+		var reserved []struct {
+			Id      string `db:"id"`
+			LastSeq int64  `db:"lastSeq"`
+		}
+		if err := tx.DB().NewQuery(`UPDATE {{_im_conversations}} AS c SET [[lastSeq]] = c.[[lastSeq]] + v.n, [[lastAt]] = NOW()
+			FROM jsonb_to_recordset({:v}::jsonb) AS v(c text, n bigint) WHERE c.[[id]] = v.c RETURNING c.[[id]], c.[[lastSeq]]`).
+			Bind(dbx.Params{"v": string(rangesJSON)}).All(&reserved); err != nil {
+			return err
+		}
+		if len(reserved) != len(convs) {
+			return newErr(ErrNotFound, "Conversation not found.")
+		}
+		for _, row := range reserved {
+			reqs := byConv[row.Id]
 			for i, r := range reqs {
-				seqOf[r] = last - int64(len(reqs)) + int64(i) + 1
+				seqOf[r] = row.LastSeq - int64(len(reqs)) + int64(i) + 1
 			}
 		}
 
-		params := dbx.Params{}
-		values := make([]string, 0, len(batch))
-		i := 0
+		messages := make([]newMessage, 0, len(batch))
 		for _, c := range convs {
 			for _, r := range byConv[c] {
-				p := func(k string) string { return fmt.Sprintf("{:%s%d}", k, i) }
-				values = append(values, fmt.Sprintf("(%s, %s, %s, 'text', %s, %s, %s, %s::jsonb)", p("c"), p("s"), p("u"), p("k"), p("b"), p("r"), p("m")))
-				params[fmt.Sprintf("c%d", i)] = c
-				params[fmt.Sprintf("s%d", i)] = seqOf[r]
-				params[fmt.Sprintf("u%d", i)] = r.sender
-				params[fmt.Sprintf("k%d", i)] = r.clientId
-				params[fmt.Sprintf("b%d", i)] = r.body
-				params[fmt.Sprintf("r%d", i)] = r.replyTo
-				params[fmt.Sprintf("m%d", i)] = r.meta
-				i++
+				messages = append(messages, newMessage{C: c, S: seqOf[r], U: r.sender, K: r.clientId, B: r.body, R: r.replyTo, M: r.meta})
 			}
 		}
-		var inserted []insertedRow
-		err := tx.DB().NewQuery(`INSERT INTO {{_im_messages}} ([[conversation]], [[seq]], [[sender]], [[kind]], [[clientId]], [[body]], [[replyTo]], [[metadata]])
-			VALUES ` + strings.Join(values, ", ") + `
-			ON CONFLICT ([[conversation]], [[sender]], [[clientId]]) WHERE [[clientId]] <> '' DO NOTHING
-			RETURNING [[id]], [[rev]], [[conversation]], [[seq]], ` + ts("[[created]]") + ` AS [[created]]`).Bind(params).All(&inserted)
+		messagesJSON, err := json.Marshal(messages)
 		if err != nil {
+			return err
+		}
+		var inserted []insertedRow
+		if err := tx.DB().NewQuery(`INSERT INTO {{_im_messages}} ([[conversation]], [[seq]], [[sender]], [[kind]], [[clientId]], [[body]], [[replyTo]], [[metadata]])
+			SELECT v.c, v.s, v.u, 'text', v.k, v.b, v.r, v.m::jsonb FROM jsonb_to_recordset({:v}::jsonb) AS v(c text, s bigint, u text, k text, b text, r text, m text)
+			ON CONFLICT ([[conversation]], [[sender]], [[clientId]]) WHERE [[clientId]] <> '' DO NOTHING
+			RETURNING [[id]], [[rev]], [[conversation]], [[seq]], ` + ts("[[created]]") + ` AS [[created]]`).
+			Bind(dbx.Params{"v": string(messagesJSON)}).All(&inserted); err != nil {
 			return err
 		}
 		for _, r := range inserted {
@@ -189,9 +224,7 @@ func (in *ingest) flush(batch []*sendReq) {
 		return nil
 	})
 	if err != nil {
-		for _, r := range batch {
-			r.done <- sendRes{err: err}
-		}
+		fail(batch, err)
 		return
 	}
 

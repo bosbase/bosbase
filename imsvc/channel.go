@@ -85,7 +85,7 @@ type cardRow struct {
 
 const cardSelect = `
 	SELECT c.[[id]], COALESCE(c.[[slug]], '') AS [[slug]], c.[[name]], c.[[description]], c.[[public]], c.[[createdBy]], COALESCE(c.[[feedOwner]], '') AS [[feed]],
-		(SELECT COUNT(*) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]) AS [[subscribers]],
+		c.[[memberCount]] AS [[subscribers]],
 		EXISTS (SELECT 1 FROM {{_im_members}} q WHERE q.[[conversation]] = c.[[id]] AND q.[[user]] = {:me}) AS [[subscribed]],
 		c.[[lastSeq]],
 		` + `COALESCE(to_char(c.[[lastAt]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[lastAt]],
@@ -351,7 +351,7 @@ func (s *Service) Subscribe(user, ref, code string) (*Conversation, error) {
 		return nil, err
 	}
 	var count, mine int
-	_ = s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_members}} WHERE [[conversation]] = {:c}`).Bind(dbx.Params{"c": id}).Row(&count)
+	_ = s.db().NewQuery(`SELECT COALESCE((SELECT [[memberCount]] FROM {{_im_conversations}} WHERE [[id]] = {:c}), 0)`).Bind(dbx.Params{"c": id}).Row(&count)
 	if count >= MaxSubscribers {
 		return nil, newErr(ErrBadRequest, fmt.Sprintf("This channel has reached its limit of %d subscribers.", MaxSubscribers))
 	}
@@ -422,7 +422,7 @@ func (s *Service) Subscribers(user, ref string, limit, offset int) ([]Member, in
 		offset = 0
 	}
 	var total int64
-	_ = s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_members}} WHERE [[conversation]] = {:c}`).Bind(dbx.Params{"c": a.Conv.Id}).Row(&total)
+	_ = s.db().NewQuery(`SELECT COALESCE((SELECT [[memberCount]] FROM {{_im_conversations}} WHERE [[id]] = {:c}), 0)`).Bind(dbx.Params{"c": a.Conv.Id}).Row(&total)
 	var rows []memberRow
 	if err := s.db().NewQuery(`SELECT ` + memberColumns + ` FROM {{_im_members}} WHERE [[conversation]] = {:c} ORDER BY [[joined]] DESC, [[user]] LIMIT {:l} OFFSET {:o}`).
 		Bind(dbx.Params{"c": a.Conv.Id, "l": limit, "o": offset}).All(&rows); err != nil {

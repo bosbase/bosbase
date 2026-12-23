@@ -52,6 +52,7 @@ func imEnvInt(name string, dst *int) {
 }
 
 func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
+	imEnvInt("IM_INBOX_CONCURRENCY", &imsvc.InboxConcurrency) // read when the service is created
 	imEnvInt("IM_SEND_PER_MINUTE", &imsvc.SendPerMinute)
 	imEnvInt("IM_CONVERSATION_PER_SECOND", &imsvc.ConversationPerSecond)
 	imEnvInt("IM_REACT_PER_MINUTE", &imsvc.ReactPerMinute)
@@ -79,6 +80,17 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 		return true
 	})
 
+	app.Store().GetOrSet(imImHooksStoreKey+"Collections", func() any {
+		drop := func(e *core.CollectionEvent) error {
+			svc.DropAuthCache()
+			return e.Next()
+		}
+		app.OnCollectionAfterCreateSuccess().BindFunc(drop)
+		app.OnCollectionAfterUpdateSuccess().BindFunc(drop)
+		app.OnCollectionAfterDeleteSuccess().BindFunc(drop)
+		return true
+	})
+
 	// server wide announcements: published by the superusers, read by the users
 	ann := rg.Group("/im/announcements").Bind(RequireAuth())
 	ann.GET("", imAnnouncementList)
@@ -97,9 +109,10 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 
 	bindImSupport(app, svc, rg)
 
-	sub := rg.Group("/im").Bind(RequireAuth(), imUsersOnly())
+	// thousands of agents poll: a log row per successful chat request would be most of the writes of the server
+	sub := rg.Group("/im").Bind(RequireAuth(), imUsersOnly(), SkipSuccessActivityLog())
 
-	sub.GET("/ws", imConnect).Bind(SkipSuccessActivityLog())
+	sub.GET("/ws", imConnect)
 
 	sub.GET("/conversations", imConversationList)
 	sub.POST("/conversations", imConversationOpen)
@@ -207,7 +220,7 @@ func imError(e *core.RequestEvent, err error) error {
 			e.Response.Header().Set("Retry-After", "1")
 			return e.TooManyRequestsError(ie.Msg, nil)
 		case imsvc.ErrBusy:
-			e.Response.Header().Set("Retry-After", "1")
+			e.Response.Header().Set("Retry-After", strconv.Itoa(max(ie.RetryAfter, 1)))
 			return router.NewApiError(http.StatusServiceUnavailable, ie.Msg, nil)
 		default:
 			return e.BadRequestError(ie.Msg, nil)
@@ -589,13 +602,13 @@ func imAnnouncementRead(e *core.RequestEvent) error {
 	return e.NoContent(http.StatusNoContent)
 }
 
-// imEventWaiter is a temporary subscriber that wakes up the long polling inbox.
-type imEventWaiter struct{ ch chan struct{} }
+// imEventWaiter is a temporary subscriber that wakes up the long polling inbox with the first new message.
+type imEventWaiter struct{ ch chan imsvc.Event }
 
 func (w *imEventWaiter) Push(ev imsvc.Event) {
 	if t, _ := ev["type"].(string); t == "message" {
 		select {
-		case w.ch <- struct{}{}:
+		case w.ch <- ev:
 		default:
 		}
 	}
@@ -605,36 +618,35 @@ func (w *imEventWaiter) Push(ev imsvc.Event) {
 func imUnread(e *core.RequestEvent) error {
 	svc := imsvc.For(e.App)
 	user := e.Auth.Id
-	wait := int(imQueryInt(e, "wait"))
-	if wait > imMaxUnreadWaitS {
-		wait = imMaxUnreadWaitS
-	}
+	wait := min(int(imQueryInt(e, "wait")), imMaxUnreadWaitS)
 	per := int(imQueryInt(e, "limit"))
 
-	w := &imEventWaiter{ch: make(chan struct{}, 1)}
+	// a few events: the first ones can be system messages or messages of an archived conversation
+	w := &imEventWaiter{ch: make(chan imsvc.Event, 8)}
 	if wait > 0 {
 		defer svc.Watch(user, w)()
 	}
-	for {
-		items, err := svc.Unread(user, per)
-		if err != nil {
-			return imError(e, err)
-		}
-		if len(items) > 0 || wait <= 0 {
-			return e.JSON(http.StatusOK, map[string]any{"items": items})
-		}
-		timer := time.NewTimer(time.Duration(wait) * time.Second)
-		select {
-		case <-w.ch:
-			timer.Stop()
-		case <-timer.C:
-			return e.JSON(http.StatusOK, map[string]any{"items": items})
-		case <-e.Request.Context().Done():
-			timer.Stop()
-			return e.JSON(http.StatusOK, map[string]any{"items": items})
-		}
-		wait = 0 // one more look after the wake-up, then answer
+	items, err := svc.Unread(user, per)
+	if err != nil {
+		return imError(e, err)
 	}
+	if len(items) == 0 && wait > 0 {
+		timer := time.NewTimer(time.Duration(wait) * time.Second)
+		defer timer.Stop()
+		for len(items) == 0 {
+			select {
+			case ev := <-w.ch:
+				if found, ok := svc.UnreadFromEvent(user, ev); ok {
+					items = found
+				}
+			case <-timer.C:
+				return e.JSON(http.StatusOK, map[string]any{"items": items})
+			case <-e.Request.Context().Done():
+				return e.JSON(http.StatusOK, map[string]any{"items": items})
+			}
+		}
+	}
+	return e.JSON(http.StatusOK, map[string]any{"items": items})
 }
 
 // ---- end to end encryption: key directory --------------------------------------------------------------------

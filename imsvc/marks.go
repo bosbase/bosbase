@@ -1,9 +1,11 @@
 package imsvc
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"dbx"
@@ -31,6 +33,9 @@ type marks struct {
 	published map[string]markVal // conversation -> the group wide watermarks the members were told
 	stop      chan struct{}
 	wg        sync.WaitGroup
+
+	flushMu sync.Mutex
+	started atomic.Uint64 // flushes that took the pending watermarks
 }
 
 func newMarks(s *Service) *marks {
@@ -76,9 +81,18 @@ func (s *Service) noteMark(conv, user string, delivered, read int64) {
 	m.mu.Unlock()
 }
 
-// FlushMarks writes the pending watermarks and publishes the group wide watermarks that moved.
+// FlushMarks writes the pending watermarks and publishes the group wide watermarks that moved. Everything noted
+// before the call is written when it returns. Concurrent callers share a flush instead of queueing one each.
 func (s *Service) FlushMarks() {
 	m := s.mq
+	ticket := m.started.Load()
+	m.flushMu.Lock()
+	defer m.flushMu.Unlock()
+	if m.started.Load() > ticket {
+		return // a flush that started after this call has finished
+	}
+	m.started.Add(1)
+
 	m.mu.Lock()
 	pending := m.pending
 	m.pending = map[markKey]markVal{}
@@ -98,23 +112,29 @@ func (s *Service) FlushMarks() {
 		if end > len(keys) {
 			end = len(keys)
 		}
-		params := dbx.Params{}
-		values := make([]string, 0, end-start)
-		for i, k := range keys[start:end] {
-			v := pending[k]
-			values = append(values, fmt.Sprintf("({:c%[1]d}::text, {:u%[1]d}::text, {:d%[1]d}::bigint, {:r%[1]d}::bigint)", i))
-			params[fmt.Sprintf("c%d", i)] = k.conv
-			params[fmt.Sprintf("u%d", i)] = k.user
-			params[fmt.Sprintf("d%d", i)] = v.delivered
-			params[fmt.Sprintf("r%d", i)] = v.read
+		type mark struct {
+			C string `json:"c"`
+			U string `json:"u"`
+			D int64  `json:"d"`
+			R int64  `json:"r"`
 		}
-		// LEAST(.., lastSeq): a client can't confirm a message that doesn't exist
-		_, err := s.db().NewQuery(`UPDATE {{_im_members}} AS m SET
-				[[delivered]] = GREATEST(m.[[delivered]], LEAST(v.d, c.[[lastSeq]])),
-				[[read]]      = GREATEST(m.[[read]], LEAST(v.r, c.[[lastSeq]]))
-			FROM (VALUES ` + strings.Join(values, ", ") + `) AS v(cv, uv, d, r)
-			JOIN {{_im_conversations}} c ON c.[[id]] = v.cv
-			WHERE m.[[conversation]] = v.cv AND m.[[user]] = v.uv`).Bind(params).Execute()
+		chunk := make([]mark, 0, end-start)
+		for _, k := range keys[start:end] {
+			chunk = append(chunk, mark{C: k.conv, U: k.user, D: pending[k].delivered, R: pending[k].read})
+		}
+		// one JSON parameter: the text of the statement never changes, so it is parsed once
+		raw, err := json.Marshal(chunk)
+		if err == nil {
+			// LEAST(.., lastSeq): a client can't confirm a message that doesn't exist. The conversation is looked up
+			// with a subquery: joined in FROM, the planner can use only the conversation of the primary key of the
+			// members and then reads every member of a large channel for every row
+			const last = `(SELECT c.[[lastSeq]] FROM {{_im_conversations}} c WHERE c.[[id]] = v.c)`
+			_, err = s.db().NewQuery(`UPDATE {{_im_members}} AS m SET
+					[[delivered]] = GREATEST(m.[[delivered]], LEAST(v.d, ` + last + `)),
+					[[read]]      = GREATEST(m.[[read]], LEAST(v.r, ` + last + `))
+				FROM jsonb_to_recordset({:v}::jsonb) AS v(c text, u text, d bigint, r bigint)
+				WHERE m.[[conversation]] = v.c AND m.[[user]] = v.u`).Bind(dbx.Params{"v": string(raw)}).Execute()
+		}
 		if err != nil {
 			// put them back, they are tried again with the next flush
 			m.mu.Lock()
@@ -148,8 +168,10 @@ func (s *Service) FlushMarks() {
 		Delivered    int64  `db:"delivered"`
 		Read         int64  `db:"read"`
 	}
-	if err := s.db().NewQuery(`SELECT [[conversation]], MIN([[delivered]]) AS [[delivered]], MIN([[read]]) AS [[read]] FROM {{_im_members}}
-		WHERE [[conversation]] IN (` + strings.Join(holders, ",") + `) GROUP BY [[conversation]]`).Bind(params).All(&rows); err != nil {
+	// channels have no receipts: the watermark of thousands of subscribers is not computed
+	if err := s.db().NewQuery(`SELECT m.[[conversation]], MIN(m.[[delivered]]) AS [[delivered]], MIN(m.[[read]]) AS [[read]] FROM {{_im_conversations}} c
+		JOIN {{_im_members}} m ON m.[[conversation]] = c.[[id]]
+		WHERE c.[[id]] IN (` + strings.Join(holders, ",") + `) AND NOT c.[[channel]] GROUP BY m.[[conversation]]`).Bind(params).All(&rows); err != nil {
 		return
 	}
 	for _, r := range rows {
