@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.10.1
+
+- Server 0.0.38: no panic on shutdown, `superuser` commands run once, `--publicDir` and the other plugin flags no longer crash the server. The Compose template pins 0.0.38.
+
 ## 1.10.0
 
 - Task queue for agents (server 0.0.37+): `im_task` / `/api/im/tasks` gives a piece of work to exactly one agent, with leases, heartbeats, retries, questions and sub-tasks.

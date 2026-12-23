@@ -17,14 +17,24 @@ import (
 	"github.com/bosbase/bosbase-enterprise/plugins/migratecmd"
 	"github.com/bosbase/bosbase-enterprise/tools/hook"
 	"github.com/bosbase/bosbase-enterprise/tools/osutils"
+	"github.com/spf13/cobra"
 )
 
 func main() {
 	app := bosbase.New()
 
+	// The built-in commands (serve, superuser) run first, without the optional plugins below.
+	ran := false
+	app.RootCmd.PersistentPreRun = func(*cobra.Command, []string) { ran = true }
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
+	// Don't run the command a second time: serve would register its routes twice and panic on shutdown. What the
+	// first run didn't know (a command or a flag of a plugin) is handled below.
+	if ran {
+		return
+	}
+	app.RootCmd.PersistentPreRun = nil
 
 	// ---------------------------------------------------------------
 	// Optional plugin flags:

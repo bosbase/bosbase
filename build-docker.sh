@@ -187,3 +187,10 @@ docker tag bosbase:0.0.37 bosbase/bosbase:0.0.37
 docker tag bosbase:0.0.37 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.37
 docker push bosbase/bosbase:latest
+
+# 0.0.38: no panic on shutdown or with plugin flags (--publicDir...), built-in commands run once
+docker build -t bosbase:0.0.38 -f docker/Dockerfile .
+docker tag bosbase:0.0.38 bosbase/bosbase:0.0.38
+docker tag bosbase:0.0.38 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.38
+docker push bosbase/bosbase:latest

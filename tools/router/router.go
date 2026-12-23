@@ -161,6 +161,11 @@ func (r *Router[T]) loadMux(mux *http.ServeMux, group *RouterGroup[T], parents [
 						continue
 					}
 					m := method
+					// "GET /" and "GET /{path...}" are the same pattern for the mux: the catch-all leaves the methods
+					// that have a wildcard route of their own (eg. the static files of --publicDir) to it
+					if pathPattern == "/" && r.HasRoute(m, "/{path...}") {
+						continue
+					}
 					mux.HandleFunc(m+" "+pathPattern, h)
 				}
 			}

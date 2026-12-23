@@ -14,6 +14,8 @@ async function api(method, path, token, body, headers = {}) {
   return { status: r.status, data };
 }
 const b64u = (b) => Buffer.from(b).toString("base64url");
+// the server caches the keys of a provider by its URL and fetches them again at most every few seconds
+const JWKS = "http://127.0.0.1:9921/jwks?run=" + Date.now().toString(36);
 function sign(alg, key, claims, kid = "k1") {
   const head = b64u(JSON.stringify({ alg, typ: "JWT", kid })), pay = b64u(JSON.stringify(claims)), data = `${head}.${pay}`;
   let sig;
@@ -29,7 +31,10 @@ const rsa2 = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 let jwks = { keys: [{ ...rsa.publicKey.export({ format: "jwk" }), kid: "k1", use: "sig" }, { ...ec.publicKey.export({ format: "jwk" }), kid: "e1", use: "sig" }] };
 const idp = http.createServer((req, res) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(jwks)); }).listen(9921, "127.0.0.1");
 const now = Math.floor(Date.now() / 1000);
-const claims = (o = {}) => ({ iss: "https://idp.example", aud: "bosbase", sub: "ext-1", email: "Carol@Example.com", email_verified: true, name: "Carol", iat: now, exp: now + 600, ...o });
+// emails of this run only: the server must not find a user with the same address from another test or an earlier run
+const mail = (name) => `${name}-${Date.now().toString(36)}@example.com`;
+const emails = Object.fromEntries(["dora", "other", "erin", "new", "Carol", "ed", "hs", "rot"].map((n) => [n, mail(n)]));
+const claims = (o = {}) => ({ iss: "https://idp.example", aud: "bosbase", sub: "ext-1", email: emails.Carol, email_verified: true, name: "Carol", iat: now, exp: now + 600, ...o });
 
 try {
   // ---- administration
@@ -44,15 +49,15 @@ try {
   check(!JSON.stringify((await api("GET", "/api/sso/apps", admin)).data).includes(KEY), "the key is never listed again");
 
   // ---- server to server
-  const t1 = await api("POST", "/api/sso/token", null, { externalId: "u-100", email: "dora@example.com", name: "Dora" }, { Authorization: "Bearer " + KEY });
-  check(t1.status === 200 && t1.data.created === true && t1.data.token && t1.data.email === "dora@example.com", "first sign-in creates the user", JSON.stringify(t1.data));
+  const t1 = await api("POST", "/api/sso/token", null, { externalId: "u-100", email: emails.dora, name: "Dora" }, { Authorization: "Bearer " + KEY });
+  check(t1.status === 200 && t1.data.created === true && t1.data.token && t1.data.email === emails.dora, "first sign-in creates the user", JSON.stringify(t1.data));
   const me = await api("POST", "/api/collections/users/auth-refresh", t1.data.token);
   check(me.status === 200 && me.data.record.id === t1.data.record.id, "the token works with BosBase (auth-refresh)");
   const im = await api("GET", "/api/im/conversations", t1.data.token);
   check(im.status === 200, "the token works with the chat API");
-  const t2 = await api("POST", "/api/sso/token", null, { externalId: "u-100", email: "other@example.com", name: "Dora D." }, { Authorization: "Bearer " + KEY });
+  const t2 = await api("POST", "/api/sso/token", null, { externalId: "u-100", email: emails.other, name: "Dora D." }, { Authorization: "Bearer " + KEY });
   check(t2.status === 200 && t2.data.created === false && t2.data.record.id === t1.data.record.id, "the same external id is the same user (the email of a link is not changed)");
-  check(t2.data.record.name === "Dora D." && t2.data.email === "dora@example.com", "the name follows the application, the email does not");
+  check(t2.data.record.name === "Dora D." && t2.data.email === emails.dora, "the name follows the application, the email does not");
   const short = await api("POST", "/api/sso/token", null, { externalId: "u-100", tokenSeconds: 120 }, { Authorization: "Bearer " + KEY });
   const exp = JSON.parse(Buffer.from(short.data.token.split(".")[1], "base64url")).exp;
   check(exp - now <= 130, "the caller can ask for a shorter token", String(exp - now));
@@ -61,18 +66,18 @@ try {
   check((await api("POST", "/api/sso/token", null, { externalId: "u-100" })).status === 400, "no credentials is a bad request");
 
   // an existing user with the same email is not taken over
-  const reg = await api("POST", "/api/admin/users", admin, { email: "erin@example.com", password: "Passw0rd!234", passwordConfirm: "Passw0rd!234", name: "Erin" });
-  const clash = await api("POST", "/api/sso/token", null, { externalId: "u-200", email: "erin@example.com" }, { Authorization: "Bearer " + KEY });
+  const reg = await api("POST", "/api/admin/users", admin, { email: emails.erin, password: "Passw0rd!234", passwordConfirm: "Passw0rd!234", name: "Erin" });
+  const clash = await api("POST", "/api/sso/token", null, { externalId: "u-200", email: emails.erin }, { Authorization: "Bearer " + KEY });
   check(clash.status === 409, "an existing BosBase user is not taken over (409)", String(clash.status));
   const link = await api("PATCH", `/api/sso/apps/${shop.data.id}`, admin, { linkExisting: true });
   check(link.status === 200 && link.data.linkExisting, "linkExisting can be turned on");
-  const clash2 = await api("POST", "/api/sso/token", null, { externalId: "u-200", email: "erin@example.com" }, { Authorization: "Bearer " + KEY });
+  const clash2 = await api("POST", "/api/sso/token", null, { externalId: "u-200", email: emails.erin }, { Authorization: "Bearer " + KEY });
   check(clash2.status === 200 && clash2.data.record.id === reg.data.id && clash2.data.created === false, "with linkExisting the existing user is linked");
-  const unverified = await api("POST", "/api/sso/token", null, { externalId: "u-201", email: "erin@example.com", emailVerified: false }, { Authorization: "Bearer " + KEY });
+  const unverified = await api("POST", "/api/sso/token", null, { externalId: "u-201", email: emails.erin, emailVerified: false }, { Authorization: "Bearer " + KEY });
   check(unverified.status === 409, "an unverified email never links an existing user");
   check((await api("GET", `/api/sso/apps/${shop.data.id}/links`, admin)).data.items.length >= 2, "the links can be listed");
   await api("PATCH", `/api/sso/apps/${shop.data.id}`, admin, { allowCreate: false });
-  check((await api("POST", "/api/sso/token", null, { externalId: "u-300", email: "new@example.com" }, { Authorization: "Bearer " + KEY })).status === 403, "allowCreate=false refuses unknown users");
+  check((await api("POST", "/api/sso/token", null, { externalId: "u-300", email: emails.new }, { Authorization: "Bearer " + KEY })).status === 403, "allowCreate=false refuses unknown users");
   await api("PATCH", `/api/sso/apps/${shop.data.id}`, admin, { allowCreate: true, enabled: false });
   check((await api("POST", "/api/sso/token", null, { externalId: "u-100" }, { Authorization: "Bearer " + KEY })).status === 401, "a disabled application is refused");
   await api("PATCH", `/api/sso/apps/${shop.data.id}`, admin, { enabled: true });
@@ -81,13 +86,13 @@ try {
   check((await api("POST", "/api/sso/token", null, { externalId: "u-100" }, { Authorization: "Bearer " + KEY })).status === 401, "the old key stops working");
 
   // ---- external JWT
-  const idpApp = await api("POST", "/api/sso/apps", admin, { name: "idp-" + now, jwksUrl: "http://127.0.0.1:9921/jwks", issuer: "https://idp.example", audience: "bosbase", hmacSecret: "s".repeat(40), apiKey: false });
+  const idpApp = await api("POST", "/api/sso/apps", admin, { name: "idp-" + now, jwksUrl: JWKS, issuer: "https://idp.example", audience: "bosbase", hmacSecret: "s".repeat(40), apiKey: false });
   check(idpApp.status === 200, "an application with a JWKS URL and a shared secret", JSON.stringify(idpApp.data));
   const jwt = (j) => api("POST", "/api/sso/token", null, { app: idpApp.data.name, jwt: j });
   const j1 = await jwt(sign("RS256", rsa.privateKey, claims()));
-  check(j1.status === 200 && j1.data.created && j1.data.email === "carol@example.com" && j1.data.record.name === "Carol", "a RS256 JWT signs the user in (created, email lowercased)", JSON.stringify(j1.data));
-  check((await jwt(sign("ES256", ec.privateKey, claims({ sub: "ext-2", email: "ed@example.com" }), "e1"))).status === 200, "an ES256 JWT works");
-  check((await jwt(sign("HS256", "s".repeat(40), claims({ sub: "ext-3", email: "hs@example.com" })))).status === 200, "an HS256 JWT works with the shared secret");
+  check(j1.status === 200 && j1.data.created && j1.data.email === emails.Carol.toLowerCase() && j1.data.record.name === "Carol", "a RS256 JWT signs the user in (created, email lowercased)", JSON.stringify(j1.data));
+  check((await jwt(sign("ES256", ec.privateKey, claims({ sub: "ext-2", email: emails.ed }), "e1"))).status === 200, "an ES256 JWT works");
+  check((await jwt(sign("HS256", "s".repeat(40), claims({ sub: "ext-3", email: emails.hs })))).status === 200, "an HS256 JWT works with the shared secret");
   const j1b = await jwt(sign("RS256", rsa.privateKey, claims()));
   check(j1b.status === 200 && j1b.data.record.id === j1.data.record.id, "the same sub is the same user");
   check((await jwt(sign("RS256", rsa2.privateKey, claims()))).status === 401, "a JWT signed by another key is refused");
@@ -99,14 +104,14 @@ try {
   check((await jwt(noneTok)).status === 401, "alg none is refused");
   const confusion = sign("HS256", rsa.publicKey.export({ type: "spki", format: "pem" }), claims({ sub: "ext-9" }));
   check((await jwt(confusion)).status === 401, "HS256 signed with the public key (algorithm confusion) is refused");
-  const taken = await jwt(sign("RS256", rsa.privateKey, claims({ sub: "ext-5", email: "erin@example.com" })));
+  const taken = await jwt(sign("RS256", rsa.privateKey, claims({ sub: "ext-5", email: emails.erin })));
   check(taken.status === 409, "a JWT cannot take over an existing user unless linkExisting is on");
   check((await api("POST", "/api/sso/token", null, { app: "nope", jwt: sign("RS256", rsa.privateKey, claims()) })).status === 401, "an unknown application gives the same 401");
   // key rotation of the identity provider: a new kid is fetched on demand
   const fresh = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
   jwks = { keys: [...jwks.keys, { ...fresh.publicKey.export({ format: "jwk" }), kid: "k2", use: "sig" }] };
   await new Promise((r) => setTimeout(r, 31000)); // the refetch cooldown
-  check((await jwt(sign("RS256", fresh.privateKey, claims({ sub: "ext-6", email: "rot@example.com" }), "k2"))).status === 200, "a new signing key of the provider is picked up");
+  check((await jwt(sign("RS256", fresh.privateKey, claims({ sub: "ext-6", email: emails.rot }), "k2"))).status === 200, "a new signing key of the provider is picked up");
 
   // ---- personal API keys: an AI acts as the user
   const withKey = await api("POST", "/api/sso/token", null, { externalId: "u-100", apiKey: "my agent" }, { Authorization: "Bearer " + rot.data.apiKey });
