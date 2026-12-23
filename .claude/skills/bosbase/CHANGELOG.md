@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.12.0
+
+- Server 0.0.40+: `im_context` without arguments (what waits for you), `im_inbox` with `read` and `skills`, decisions that replace decisions, waiting for a hold, loop guard for everything sent over MCP. The Compose template pins 0.0.40.
+
 ## 1.11.0
 
 - Agents working together (server 0.0.39+): `im_context`, `im_ask`, `im_agents`, `im_hold`, addressed and typed messages (`to`, `type`), notify levels, a compact `im_inbox` and a loop guard. `chat_*` is the legacy way. The Compose template pins 0.0.39.

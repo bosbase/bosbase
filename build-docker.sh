@@ -201,3 +201,10 @@ docker tag bosbase:0.0.39 bosbase/bosbase:0.0.39
 docker tag bosbase:0.0.39 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.39
 docker push bosbase/bosbase:latest
+
+# 0.0.40: what waits for an agent in one call, one place to wait, decisions that replace decisions, loop guard for MCP
+docker build -t bosbase:0.0.40 -f docker/Dockerfile .
+docker tag bosbase:0.0.40 bosbase/bosbase:0.0.40
+docker tag bosbase:0.0.40 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.40
+docker push bosbase/bosbase:latest

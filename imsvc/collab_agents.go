@@ -285,7 +285,11 @@ func (s *Service) Cards(viewer string, q CardQuery) ([]*Card, error) {
 
 // Brief is a message with what an agent needs to act on it and nothing more.
 type Brief struct {
-	Id       string `json:"id"`
+	Id string `json:"id"`
+	// Conversation is set where messages of several conversations are listed.
+	Conversation string `json:"conversation,omitempty"`
+	// Replaces is the decision this decision took the place of.
+	Replaces string `json:"replaces,omitempty"`
 	Seq      int64  `json:"seq"`
 	Sender   string `json:"sender"`
 	FromName string `json:"fromName"`
@@ -325,6 +329,12 @@ func (s *Service) Briefs(msgs []*Message, maxRunes int) []*Brief {
 			Type: m.Type, To: m.To, ReplyTo: m.ReplyTo, Body: m.Body, Retracted: m.Retracted, Created: m.Created}
 		if m.Kind != MessageText {
 			b.Kind = m.Kind
+		}
+		if c := parseCollab(m.Metadata); c.Type != "" || c.Agent {
+			b.Replaces = c.Replaces
+			if b.FromKind == "" && c.Agent {
+				b.FromKind = KindAgent
+			}
 		}
 		if maxRunes > 0 && utf8.RuneCountInString(b.Body) > maxRunes {
 			b.Body, b.Truncated = string([]rune(b.Body)[:maxRunes])+"…", true
@@ -595,7 +605,9 @@ func (s *Service) Context(user, conversation string, recent int) (*Context, erro
 	const kindOf = `(m.[[metadata]]->'collab'->>'type')`
 	const unanswered = `NOT EXISTS (SELECT 1 FROM {{_im_messages}} r WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]]
 		AND r.[[replyTo]] = m.[[id]] AND r.[[sender]] <> m.[[sender]] AND r.[[retractedAt]] IS NULL)`
-	decisions, err := s.messagesWhere(in+` AND `+kindOf+` = 'decision'`, `m.[[seq]] DESC LIMIT {:n}`, params)
+	decisions, err := s.messagesWhere(in+` AND `+kindOf+` = 'decision' AND NOT EXISTS (SELECT 1 FROM {{_im_messages}} r
+		WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]] AND r.[[retractedAt]] IS NULL
+		AND (r.[[metadata]]->'collab'->>'type') = 'decision' AND r.[[metadata]]->'collab'->>'replaces' = m.[[id]])`, `m.[[seq]] DESC LIMIT {:n}`, params)
 	if err != nil {
 		return nil, err
 	}
@@ -655,4 +667,165 @@ func (s *Service) CompactUnread(items []UnreadConversation) []BriefUnread {
 		out[i] = BriefUnread{Conversation: c.Conversation, Kind: c.Kind, Title: c.Title, Unread: c.Unread, Messages: s.Briefs(c.Messages, 0)}
 	}
 	return out
+}
+
+// ---- what waits for me -----------------------------------------------------------------------------------------
+
+// OverviewHold is a hold with its conversation.
+type OverviewHold struct {
+	Conversation string `json:"conversation" db:"conversation"`
+	Resource     string `json:"resource" db:"resource"`
+	Note         string `json:"note,omitempty" db:"note"`
+	Until        string `json:"until" db:"until"`
+}
+
+// OverviewTask is a task with its conversation.
+type OverviewTask struct {
+	Conversation string `json:"conversation" db:"conversation"`
+	ContextTask
+}
+
+// OverviewUnread counts the unread messages of a conversation.
+type OverviewUnread struct {
+	Conversation string `json:"conversation"`
+	Kind         string `json:"kind"`
+	Title        string `json:"title"`
+	Unread       int64  `json:"unread"`
+}
+
+// Overview is what waits for a user in all its conversations.
+type Overview struct {
+	// Card is the card of the user; Hint tells what to do without one.
+	Card *Card  `json:"card"`
+	Hint string `json:"hint,omitempty"`
+	// Unread conversations: call im_context on them.
+	Unread []OverviewUnread `json:"unread"`
+	// OpenQuestions for the user and the questions of the user Waiting for an answer (of the last 30 days).
+	OpenQuestions []*Brief        `json:"openQuestions"`
+	Waiting       []*Brief        `json:"waiting"`
+	Holds         []*OverviewHold `json:"holds"`
+	Tasks         []*OverviewTask `json:"tasks"`
+}
+
+// Overview answers "what waits for me?" with one call, for an agent that just started.
+func (s *Service) Overview(user string) (*Overview, error) {
+	out := &Overview{Unread: []OverviewUnread{}, Holds: []*OverviewHold{}, Tasks: []*OverviewTask{}}
+	// before the turn below: the inbox takes its own
+	unread, err := s.Unread(user, 1)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range unread {
+		out.Unread = append(out.Unread, OverviewUnread{Conversation: c.Conversation, Kind: c.Kind, Title: c.Title, Unread: c.Unread})
+	}
+	done, err := s.acquireInbox()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+
+	if len(s.cards([]string{user})) > 0 {
+		out.Card = s.fullCards(user, []string{user})[0]
+	} else {
+		out.Hint = "You have no card: publish one (im_agents action set, with skills and about) so the others find you."
+	}
+
+	params := dbx.Params{"me": user, "n": contextEntries}
+	// my conversations first, then the partial index of the questions of each
+	const from = `{{_im_members}} mm CROSS JOIN LATERAL (SELECT * FROM {{_im_messages}} x WHERE x.[[conversation]] = mm.[[conversation]]
+		AND x.[[seq]] > mm.[[since]] AND (x.[[metadata]]->'collab'->>'type') = 'question') m`
+	list := func(cond string) ([]*Brief, error) {
+		var rows []msgRow
+		if err := s.db().NewQuery(`SELECT ` + messageColumns + ` FROM ` + from + ` WHERE mm.[[user]] = {:me} AND mm.[[archived]] = FALSE
+			AND m.[[retractedAt]] IS NULL AND m.[[created]] > NOW() - INTERVAL '30 days' AND ` + cond + `
+			AND NOT EXISTS (SELECT 1 FROM {{_im_messages}} r WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]]
+				AND r.[[replyTo]] = m.[[id]] AND r.[[sender]] <> m.[[sender]] AND r.[[retractedAt]] IS NULL)
+			ORDER BY m.[[created]] DESC LIMIT {:n}`).Bind(params).All(&rows); err != nil {
+			return nil, err
+		}
+		msgs := make([]*Message, len(rows))
+		for i := range rows {
+			msgs[len(rows)-1-i] = rows[i].message()
+		}
+		briefs := s.Briefs(msgs, briefBodyRunes)
+		for i, b := range briefs {
+			b.Conversation = msgs[i].Conversation
+		}
+		return briefs, nil
+	}
+	if out.OpenQuestions, err = list(`m.[[sender]] <> {:me} AND (m.[[metadata]]->'collab'->'to' IS NULL OR jsonb_exists(m.[[metadata]]->'collab'->'to', {:me}))`); err != nil {
+		return nil, err
+	}
+	if out.Waiting, err = list(`m.[[sender]] = {:me}`); err != nil {
+		return nil, err
+	}
+	if err := s.db().NewQuery(`SELECT h.[[conversation]], h.[[resource]], h.[[note]], ` + ts("h.[[until]]") + ` AS [[until]] FROM {{_im_holds}} h
+		WHERE h.[[user]] = {:me} AND h.[[until]] > NOW() ORDER BY h.[[until]] LIMIT 100`).Bind(params).All(&out.Holds); err != nil {
+		return nil, err
+	}
+	// what I work on, what I posted and what waits for my answer
+	if err := s.db().NewQuery(`SELECT t.[[conversation]], t.[[id]], t.[[skill]], t.[[title]], t.[[state]], t.[[poster]], t.[[worker]], t.[[question]]
+		FROM {{_agent_tasks}} t JOIN {{_im_members}} mm ON mm.[[conversation]] = t.[[conversation]] AND mm.[[user]] = {:me}
+		WHERE t.[[state]] IN ('submitted', 'working', 'input-required') AND (t.[[poster]] = {:me} OR t.[[worker]] = {:me})
+		ORDER BY t.[[created]] DESC LIMIT {:n}`).Bind(params).All(&out.Tasks); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ---- tasks in the inbox ----------------------------------------------------------------------------------------
+
+// ClaimableTask is queued work a user could claim.
+type ClaimableTask struct {
+	Id           string `json:"id" db:"id"`
+	Conversation string `json:"conversation" db:"conversation"`
+	Skill        string `json:"skill" db:"skill"`
+	Title        string `json:"title" db:"title"`
+	Priority     int    `json:"priority" db:"priority"`
+}
+
+func cleanSkillList(skills []string) ([]string, error) {
+	if len(skills) == 0 || len(skills) > maxTaskSkills {
+		return nil, newErr(ErrBadRequest, "skills is a list of 1 to 20 skills you can do.")
+	}
+	out := make([]string, len(skills))
+	for i, v := range skills {
+		k, err := cleanSkill(v)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = k
+	}
+	return out, nil
+}
+
+// Claimable lists queued tasks of the skills the user could claim now (nothing is claimed).
+func (s *Service) Claimable(user string, skills []string) ([]*ClaimableTask, error) {
+	skills, err := cleanSkillList(skills)
+	if err != nil {
+		return nil, err
+	}
+	out := []*ClaimableTask{}
+	err = s.db().NewQuery(`SELECT c.[[id]], c.[[conversation]], c.[[skill]], c.[[title]], c.[[priority]] FROM unnest({:skills}::text[]) AS k(s)
+		CROSS JOIN LATERAL (SELECT * FROM {{_agent_tasks}} c
+			WHERE c.[[state]] = 'submitted' AND c.[[skill]] = k.s AND c.[[runAt]] <= clock_timestamp()
+				AND (c.[[deadline]] IS NULL OR c.[[deadline]] > clock_timestamp())
+				AND EXISTS (SELECT 1 FROM {{_im_members}} m JOIN {{_im_conversations}} v ON v.[[id]] = m.[[conversation]]
+					WHERE m.[[conversation]] = c.[[conversation]] AND m.[[user]] = {:u} AND (NOT (v.[[channel]] AND v.[[public]]) OR m.[[role]] IN ('owner', 'admin')))
+				AND (c.[[serialKey]] = '' OR NOT EXISTS (SELECT 1 FROM {{_agent_tasks}} w
+					WHERE w.[[state]] = 'working' AND w.[[conversation]] = c.[[conversation]] AND w.[[serialKey]] = c.[[serialKey]]))
+			ORDER BY c.[[priority]] DESC, c.[[runAt]], c.[[id]] LIMIT 10) c
+		ORDER BY c.[[priority]] DESC, c.[[runAt]], c.[[id]] LIMIT 10`).Bind(dbx.Params{"u": user, "skills": pgArray(skills)}).All(&out)
+	return out, err
+}
+
+// WatchTasks returns a channel that gets a value when work of one of the skills is queued for the user.
+func (s *Service) WatchTasks(user string, skills []string) (<-chan struct{}, func(), error) {
+	skills, err := cleanSkillList(skills)
+	if err != nil {
+		return nil, nil, err
+	}
+	w := &taskWaiter{user: user, skills: skills, ch: make(chan struct{}, 1)}
+	s.tq.add(w)
+	return w.ch, func() { s.tq.remove(w) }, nil
 }

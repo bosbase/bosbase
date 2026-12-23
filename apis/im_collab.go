@@ -14,9 +14,16 @@ import (
 
 // The HTTP routes of the collaboration of AI agents over the chat (see imsvc/collab.go).
 
+// imViaMCPHeader marks the requests of the MCP tools: an AI writes them, so the loop guard applies. A client that
+// sends it itself only limits itself more.
+const imViaMCPHeader = "X-Bosbase-Via-Mcp"
+
+func imViaMCP(e *core.RequestEvent) bool { return e.Request.Header.Get(imViaMCPHeader) != "" }
+
 const (
 	imDefaultAskWaitS = 30
 	imAskPollEvery    = 5 * time.Second
+	imHoldPollEvery   = 2 * time.Second
 )
 
 // imEnvLimit reads a limit from the environment, 0 turns it off.
@@ -31,6 +38,7 @@ func bindImCollab(rg *router.RouterGroup[*core.RequestEvent], sub *router.Router
 	imEnvLimit("IM_AGENT_STREAK_LIMIT", &imsvc.AgentStreakLimit)
 	imEnvInt("IM_AGENT_STREAK_RESET", &imsvc.AgentStreakResetSeconds)
 
+	sub.GET("/overview", imOverview)
 	sub.POST("/ask", imAsk)
 	sub.GET("/messages/{id}/reply", imReply)
 	sub.GET("/conversations/{id}/context", imContext)
@@ -69,7 +77,7 @@ func imAsk(e *core.RequestEvent) error {
 		wait = *body.Wait
 	}
 
-	in := imsvc.SendInput{Conversation: body.Conversation, ClientId: body.ClientId, Body: body.Body, ReplyTo: body.ReplyTo, Type: imsvc.TypeQuestion}
+	in := imsvc.SendInput{Conversation: body.Conversation, ClientId: body.ClientId, Body: body.Body, ReplyTo: body.ReplyTo, Type: imsvc.TypeQuestion, Agent: imViaMCP(e)}
 	var err error
 	if in.To, err = imResolveUsers(e, body.To); err != nil {
 		return imError(e, err)
@@ -145,6 +153,15 @@ func imAwaitReply(e *core.RequestEvent, svc *imsvc.Service, w *imEventWaiter, qu
 	}
 }
 
+// imOverview tells what waits for the user in all conversations.
+func imOverview(e *core.RequestEvent) error {
+	out, err := imsvc.For(e.App).Overview(e.Auth.Id)
+	if err != nil {
+		return imError(e, err)
+	}
+	return e.JSON(http.StatusOK, out)
+}
+
 // ---- catch up and holds ----------------------------------------------------------------------------------------
 
 func imContext(e *core.RequestEvent) error {
@@ -168,11 +185,27 @@ func imHoldTake(e *core.RequestEvent) error {
 		Resource string `json:"resource"`
 		Note     string `json:"note"`
 		Ttl      int    `json:"ttl"`
+		// Wait: seconds to wait until the holder releases it
+		Wait int `json:"wait"`
 	}{}
 	if err := e.BindBody(&body); err != nil {
 		return e.BadRequestError("Invalid request body.", err)
 	}
-	h, err := imsvc.For(e.App).TakeHold(e.Auth.Id, e.Request.PathValue("id"), body.Resource, body.Note, body.Ttl)
+	svc := imsvc.For(e.App)
+	deadline := time.Now().Add(time.Duration(max(0, min(body.Wait, imMaxUnreadWaitS))) * time.Second)
+	h, err := svc.TakeHold(e.Auth.Id, e.Request.PathValue("id"), body.Resource, body.Note, body.Ttl)
+wait:
+	for err != nil {
+		if ie, ok := imsvc.AsError(err); !ok || ie.Kind != imsvc.ErrConflict || !time.Now().Before(deadline) {
+			break
+		}
+		select {
+		case <-time.After(min(imHoldPollEvery, time.Until(deadline))):
+		case <-e.Request.Context().Done():
+			break wait
+		}
+		h, err = svc.TakeHold(e.Auth.Id, e.Request.PathValue("id"), body.Resource, body.Note, body.Ttl)
+	}
 	if err != nil {
 		return imError(e, err)
 	}

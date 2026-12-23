@@ -416,6 +416,7 @@ func mcpApiDispatch(e *core.RequestEvent, call *mcpApiCall) (map[string]any, err
 	for k, v := range call.Headers {
 		req.Header.Set(k, v)
 	}
+	req.Header.Set(imViaMCPHeader, "1")
 	if req.Header.Get("Authorization") == "" {
 		if token := getAuthTokenFromRequest(e); token != "" {
 			req.Header.Set("Authorization", token)

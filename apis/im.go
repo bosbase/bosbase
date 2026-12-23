@@ -307,7 +307,7 @@ func imConversationUpdate(e *core.RequestEvent) error {
 		}
 	}
 	if body.AgentStreakLimit != nil {
-		if err := svc.SetStreakLimit(e.Auth.Id, id, *body.AgentStreakLimit); err != nil {
+		if err := svc.SetStreakLimit(e.Auth.Id, id, *body.AgentStreakLimit, imViaMCP(e)); err != nil {
 			return imError(e, err)
 		}
 	}
@@ -454,6 +454,7 @@ type imSendBody struct {
 	Metadata  map[string]any `json:"metadata"`
 	To        []string       `json:"to"`
 	Type      string         `json:"type"`
+	Replaces  string         `json:"replaces"`
 }
 
 // imMessageSend handles POST /conversations/{id}/messages and POST /send (to a peer, the conversation is created).
@@ -475,7 +476,7 @@ func imMessageSend(e *core.RequestEvent) error {
 	if err != nil {
 		return imError(e, err)
 	}
-	in.To, in.Type = to, body.Type
+	in.To, in.Type, in.Replaces, in.Agent = to, body.Type, body.Replaces, imViaMCP(e)
 	m, err := svc.Send(e.Auth.Id, in)
 	if err != nil {
 		return imError(e, err)
@@ -661,15 +662,39 @@ func imUnread(e *core.RequestEvent) error {
 	if wait > 0 {
 		defer svc.Watch(user, w)()
 	}
+	// with skills, queued work of the task queue ends the wait too: one place to wait for both
+	var skills []string
+	for _, v := range strings.Split(e.Request.URL.Query().Get("skills"), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			skills = append(skills, v)
+		}
+	}
+	var queued <-chan struct{}
+	var tasks []*imsvc.ClaimableTask
+	if len(skills) > 0 {
+		ch, stop, err := svc.WatchTasks(user, skills)
+		if err != nil {
+			return imError(e, err)
+		}
+		defer stop()
+		queued = ch
+		if tasks, err = svc.Claimable(user, skills); err != nil {
+			return imError(e, err)
+		}
+	}
 	items, err := svc.Unread(user, per)
 	if err != nil {
 		return imError(e, err)
 	}
-	if len(items) == 0 && wait > 0 {
+	if len(items) == 0 && len(tasks) == 0 && wait > 0 {
 		timer := time.NewTimer(time.Duration(wait) * time.Second)
 		defer timer.Stop()
-		for len(items) == 0 {
+		for len(items) == 0 && len(tasks) == 0 {
 			select {
+			case <-queued:
+				if tasks, err = svc.Claimable(user, skills); err != nil {
+					return imError(e, err)
+				}
 			case ev := <-w.ch:
 				if found, ok := svc.UnreadFromEvent(user, ev); ok {
 					items = found
@@ -679,21 +704,25 @@ func imUnread(e *core.RequestEvent) error {
 					}
 				}
 			case <-timer.C:
-				return imInbox(e, svc, items)
+				return imInbox(e, svc, items, tasks)
 			case <-e.Request.Context().Done():
-				return imInbox(e, svc, items)
+				return imInbox(e, svc, items, tasks)
 			}
 		}
 	}
-	return imInbox(e, svc, items)
+	return imInbox(e, svc, items, tasks)
 }
 
 // imInbox writes the inbox, with compact=true in the form made for agents.
-func imInbox(e *core.RequestEvent, svc *imsvc.Service, items []imsvc.UnreadConversation) error {
+func imInbox(e *core.RequestEvent, svc *imsvc.Service, items []imsvc.UnreadConversation, tasks []*imsvc.ClaimableTask) error {
+	out := map[string]any{"items": items}
 	if e.Request.URL.Query().Get("compact") == "true" {
-		return e.JSON(http.StatusOK, map[string]any{"items": svc.CompactUnread(items)})
+		out["items"] = svc.CompactUnread(items)
 	}
-	return e.JSON(http.StatusOK, map[string]any{"items": items})
+	if tasks != nil {
+		out["tasks"] = tasks
+	}
+	return e.JSON(http.StatusOK, out)
 }
 
 // ---- end to end encryption: key directory --------------------------------------------------------------------
@@ -1018,6 +1047,7 @@ type imFrame struct {
 	Data        json.RawMessage `json:"data"`
 	Recipients  []string        `json:"recipients"`  // "to" is the target of a call signal
 	MessageType string          `json:"messageType"` // "type" is the type of the frame
+	Replaces    string          `json:"replaces"`
 }
 
 func (s *imSession) reply(ref string, ev imsvc.Event) {
@@ -1062,7 +1092,7 @@ func (s *imSession) handle(app core.App, payload []byte) {
 			s.reply(f.Ref, imsvc.Event{"type": "error", "code": imsvc.ErrForbidden, "message": "A support chat visitor can only use its own conversation."})
 			return
 		}
-		in := imsvc.SendInput{Conversation: f.Conversation, Encrypted: f.Encrypted, ClientId: f.ClientId, Body: f.Body, ReplyTo: f.ReplyTo, Metadata: f.Metadata, Type: f.MessageType, To: f.Recipients}
+		in := imsvc.SendInput{Conversation: f.Conversation, Encrypted: f.Encrypted, ClientId: f.ClientId, Body: f.Body, ReplyTo: f.ReplyTo, Metadata: f.Metadata, Type: f.MessageType, To: f.Recipients, Replaces: f.Replaces}
 		if in.Conversation == "" {
 			var peer string
 			if peer, _, err = s.svc.ResolveUser(s.user, f.Peer); err == nil {

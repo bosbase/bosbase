@@ -877,6 +877,10 @@ type SendInput struct {
 	// Type is question, answer, decision, result, notice or empty. To addresses the message to members.
 	Type string
 	To   []string
+	// Replaces is the id of the decision this decision takes the place of.
+	Replaces string
+	// Agent is set when an AI writes (the request came over MCP).
+	Agent bool
 }
 
 func cleanBody(body string) (string, error) {
@@ -979,6 +983,12 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	if in.Type != "" && !slices.Contains(messageTypes, in.Type) {
 		return nil, newErr(ErrBadRequest, "type must be "+strings.Join(messageTypes, ", ")+" or empty.")
 	}
+	if in.Replaces != "" {
+		if in.Type != "" && in.Type != TypeDecision {
+			return nil, newErr(ErrBadRequest, "Only a decision can replace a decision.")
+		}
+		in.Type = TypeDecision
+	}
 	// metadata.collab is written by the server only
 	if _, ok := in.Metadata["collab"]; ok {
 		in.Metadata = maps.Clone(in.Metadata)
@@ -1034,7 +1044,17 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 			return nil, newErr(ErrBadRequest, "The message you reply to is not in this conversation.")
 		}
 	}
-	collab := collabMeta{Type: in.Type}
+	collab := collabMeta{Type: in.Type, Replaces: in.Replaces}
+	if in.Replaces != "" {
+		var n int
+		if err := s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_messages}} WHERE [[id]] = {:id} AND [[conversation]] = {:c} AND [[seq]] > {:since}
+			AND ([[metadata]]->'collab'->>'type') = 'decision'`).Bind(dbx.Params{"id": in.Replaces, "c": conversation, "since": a.Me.Since}).Row(&n); err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, newErr(ErrBadRequest, "The message you replace is not a decision of this conversation.")
+		}
+	}
 	if collab.To, err = recipients(a, user, in.To); err != nil {
 		return nil, err
 	}
@@ -1047,7 +1067,8 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 		}
 	}
 	// nobody can answer a channel post, so a channel has no loops to guard against
-	agent := !a.Conv.Channel && s.isAgent(user)
+	agent := !a.Conv.Channel && (in.Agent || s.isAgent(user))
+	collab.Agent = agent && !a.Conv.Encrypted
 	if agent {
 		// a retry of a stored message is not a new one
 		var stored *Message
@@ -1064,7 +1085,7 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 			collab.Hop = 0
 		}
 	}
-	if collab.Type != "" || len(collab.To) > 0 || collab.Hop > 0 {
+	if collab.Type != "" || len(collab.To) > 0 || collab.Agent {
 		merged := maps.Clone(in.Metadata)
 		if merged == nil {
 			merged = map[string]any{}

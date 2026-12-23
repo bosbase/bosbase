@@ -224,8 +224,60 @@ try {
     check(!(await mcp(coder, "im_hold", { action: "release", conversation: team, resource: "deploy" })).error, "MCP im_hold release");
     m = await mcp(writer, "im_conversations", { action: "set_notify", id: team, notify: "all" });
     check(!m.error && m.data.notify === "all", "MCP set_notify", m.text);
-    m = await mcp(lead, "im_conversations", { action: "set_agent_limit", id: bots, limit_agents: 0 });
-    check(!m.error && (await send(coder, bots, "unlimited")).status === 200, "MCP set_agent_limit", m.text);
+    check((await api("PATCH", `/api/im/conversations/${bots}`, lead.token, { agentStreakLimit: 0 })).status === 200 && (await send(coder, bots, "unlimited")).status === 200, "a human lifts the limit");
+
+    // ---- what waits for me ----
+    const newbie = await user("newbie");
+    let o = await mcp(newbie, "im_context", {});
+    check(!o.error && o.data.card === null && o.data.hint && o.data.unread.length === 0, "without a card, the overview says to publish one", o.text);
+    await read(coder, team);
+    await send(lead, team, "coder: which version do we ship?", { type: "question", to: [coder.id] });
+    await api("POST", `/api/im/conversations/${team}/holds`, coder.token, { resource: "release notes" });
+    await api("POST", "/api/im/tasks", coder.token, { conversation: team, skill: "review", title: "Review the notes", quiet: true });
+    o = await mcp(coder, "im_context", {});
+    check(o.data.card?.user === coder.id && o.data.openQuestions.some((x) => x.conversation === team && x.body.includes("which version"))
+        && o.data.holds.some((h) => h.resource === "release notes") && o.data.tasks.some((x) => x.title === "Review the notes" && x.conversation === team)
+        && o.data.unread.some((x) => x.conversation === team && x.unread > 0), "the overview has questions, holds, tasks and unread of all conversations", o.text);
+
+    // ---- superseded decisions ----
+    const d1 = (await send(lead, team, "Deploy on Fridays.", { type: "decision" })).data;
+    const d2 = (await send(coder, team, "Never deploy on Fridays.", { replaces: d1.id })).data;
+    c = await context(lead, team);
+    check(d2.type === "decision" && c.decisions.some((x) => x.id === d2.id && x.replaces === d1.id) && !c.decisions.some((x) => x.id === d1.id), "a replaced decision is gone from the context", show(c.decisions));
+    check((await send(lead, team, "x", { replaces: q.id })).status === 400, "only a decision can be replaced");
+    await api("DELETE", `/api/im/messages/${d2.id}`, coder.token);
+    check((await context(lead, team)).decisions.some((x) => x.id === d1.id), "a retracted replacement brings the old one back");
+
+    // ---- one place to wait ----
+    for (const x of await inbox(tester)) await read(tester, x.conversation);
+    waiting = mcp(tester, "im_inbox", { wait: 20, skills: ["testing"], read: true });
+    await sleep(900);
+    t = Date.now();
+    await api("POST", "/api/im/tasks", lead.token, { conversation: team, skill: "testing", title: "Run the tests", quiet: true });
+    m = await waiting;
+    check(Date.now() - t < 3000 && m.data.tasks?.[0]?.title === "Run the tests", "a queued task ends the wait of the inbox", m.text);
+    await send(lead, team, "tester: report when done", { to: [tester.id] });
+    m = await mcp(tester, "im_inbox", { read: true });
+    check(m.data.items?.[0]?.messages[0]?.body === "tester: report when done" && (await inbox(tester)).length === 0, "im_inbox read marks what it returned", m.text);
+
+    // ---- waiting for a hold ----
+    await api("POST", `/api/im/conversations/${team}/holds`, coder.token, { resource: "main" });
+    const taking = api("POST", `/api/im/conversations/${team}/holds`, tester.token, { resource: "main", wait: 20 });
+    await sleep(1000);
+    t = Date.now();
+    await rm(coder, "main");
+    r = await taking;
+    check(r.status === 200 && r.data.user === tester.id && Date.now() - t < 4000, "a waiting take gets the released resource", show(r));
+
+    // ---- an AI without a card is guarded too ----
+    const [plain, plain2] = [await user("plain"), await user("plaintwo")];
+    const pp = (await api("POST", "/api/im/conversations", plain.token, { peer: plain2.id })).data.id;
+    let prev = (await mcp(plain, "im_send", { conversation: pp, body: "hi" })).data, n = 0, stop = null;
+    for (let i = 0; i < HOPS + 3 && !stop; i++) {
+        m = await mcp(i % 2 ? plain : plain2, "im_send", { conversation: pp, body: "thanks " + i, replyTo: prev.id });
+        if (m.error) stop = m; else prev = m.data, n++;
+    }
+    check(n === HOPS && /loop guard/i.test(stop?.text), "replies over MCP are limited without any card", show([n, stop?.text]));
 
     // ---- leaving ----
     await api("POST", `/api/im/conversations/${team}/holds`, writer.token, { resource: "guide" });

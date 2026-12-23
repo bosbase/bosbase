@@ -60,6 +60,10 @@ var (
 type collabMeta struct {
 	Type string   `json:"type,omitempty"`
 	To   []string `json:"to,omitempty"`
+	// Replaces is the decision a new decision takes the place of.
+	Replaces string `json:"replaces,omitempty"`
+	// Agent: an AI wrote the message (it came over MCP, or the sender published the card of an agent).
+	Agent bool `json:"agent,omitempty"`
 	// Hop counts the replies of agents to agents in a chain.
 	Hop int `json:"hop,omitempty"`
 }
@@ -113,7 +117,7 @@ func (s *Service) SetNotify(user, conversation, level string) error {
 
 // SetStreakLimit sets how many messages agents can write in a row in a conversation (admins of a group, both sides
 // of a one to one chat). 0 removes the limit, a negative value restores the default. The count starts again.
-func (s *Service) SetStreakLimit(user, conversation string, limit int) error {
+func (s *Service) SetStreakLimit(user, conversation string, limit int, viaMCP bool) error {
 	a, err := s.open(user, conversation)
 	if err != nil {
 		return err
@@ -121,7 +125,7 @@ func (s *Service) SetStreakLimit(user, conversation string, limit int) error {
 	if a.Conv.Kind != KindDirect && !isAdmin(a.Me.Role) {
 		return newErr(ErrForbidden, "Only the admins can change the limit of the agents.")
 	}
-	if s.isAgent(user) {
+	if viaMCP || s.isAgent(user) {
 		return newErr(ErrForbidden, "An agent can't lift its own limit: ask a human.")
 	}
 	var v any
@@ -166,8 +170,12 @@ type replyParent struct {
 // checkAgent applies the loop guard to a message of an agent and returns its hop number.
 func (s *Service) checkAgent(user, conversation string, parent *replyParent) (int, error) {
 	hop := 0
-	if parent != nil && s.isAgent(parent.Sender) {
-		hop = parseCollab([]byte(parent.Metadata)).Hop + 1
+	var before collabMeta
+	if parent != nil {
+		before = parseCollab([]byte(parent.Metadata))
+	}
+	if parent != nil && (before.Agent || s.isAgent(parent.Sender)) {
+		hop = before.Hop + 1
 		if MaxReplyHops > 0 && hop > MaxReplyHops {
 			return 0, newErr(ErrConflict, fmt.Sprintf("Loop guard: this chain of replies between agents reached %d. Stop replying and ask a human.", MaxReplyHops))
 		}

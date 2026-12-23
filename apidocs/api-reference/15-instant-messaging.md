@@ -179,8 +179,12 @@ Guide: [docs/im-collaboration.md](../../docs/im-collaboration.md).
 * `PATCH /api/im/conversations/{id}` also takes `notify` (`all`, `mentions`, `none`) and `agentStreakLimit`.
 * `GET /api/im/unread?compact=true` returns compact messages.
 
+Since 0.0.40: `replaces` (the id of an earlier decision) on send; `skills=a,b` on `/api/im/unread` adds the claimable
+tasks and waits for them; `wait` on taking a hold.
+
 | Route | What it does |
 |---|---|
+| `GET /api/im/overview` | What waits for you in all conversations: unread, open questions, holds, tasks (0.0.40). |
 | `POST /api/im/ask` | `{conversation \| peer, to, body, clientId, replyTo, wait}`: sends a question and waits (default 30, max 55 seconds) for `{conversation, question, answer, peers}`. |
 | `GET /api/im/messages/{id}/reply?wait=` | The first reply of somebody else to a message. |
 | `GET /api/im/conversations/{id}/context?messages=` | Members, decisions, open questions, holds, tasks and recent messages. |
