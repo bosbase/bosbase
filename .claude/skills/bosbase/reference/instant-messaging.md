@@ -29,6 +29,9 @@ after 7 days; `s3_public_access make_public` for long lived media). Not availabl
 
 ## Voice and video calls
 
+**Off by default**: the operator sets `CALLS_AUDIO_ENABLED=true` / `CALLS_VIDEO_ENABLED=true`. `GET /api/im/calls/config`
+returns `audio` and `video`; check it before offering a call.
+
 Calls are WebRTC: BosBase signals them (`POST /api/im/calls`, websocket frames `{"type":"call"}`, `im_call` over MCP), gives
 temporary STUN/TURN credentials (`GET /api/im/calls/config`) and records the call in the conversation. 1:1 and groups up to 4 are
 peer to peer; bigger groups need LiveKit (`LIVEKIT_*`). In a browser use `examples/im/bosbase-call.js`; an agent that must speak

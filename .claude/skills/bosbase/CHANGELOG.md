@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.6.0
+
+- Voice and video calls are off by default: `CALLS_AUDIO_ENABLED`, `CALLS_VIDEO_ENABLED`; `calls/config` returns `audio` and `video`.
+
 ## 1.5.0
 
 - Team memory: the memories of your shared spaces are listed at the start of every session (`teamIndex`) with author and last change.

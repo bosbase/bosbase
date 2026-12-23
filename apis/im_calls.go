@@ -169,11 +169,14 @@ func imCallConfigFromEnv() (imsvc.CallConfig, *imsvc.TURNConfig) {
 		LiveKitKey:    os.Getenv("LIVEKIT_API_KEY"),
 		LiveKitSecret: os.Getenv("LIVEKIT_API_SECRET"),
 	}
+	cfg.AudioEnabled, _ = strconv.ParseBool(strings.TrimSpace(os.Getenv("CALLS_AUDIO_ENABLED")))
+	cfg.VideoEnabled, _ = strconv.ParseBool(strings.TrimSpace(os.Getenv("CALLS_VIDEO_ENABLED")))
 	if n, err := strconv.Atoi(os.Getenv("CALLS_TURN_TTL_SECONDS")); err == nil && n > 0 {
 		cfg.TURNTTL = time.Duration(n) * time.Second
 	}
 	listen := strings.TrimSpace(os.Getenv("CALLS_TURN_LISTEN"))
-	if listen == "" {
+	// no TURN server while both kinds of calls are off
+	if listen == "" || (!cfg.AudioEnabled && !cfg.VideoEnabled) {
 		return cfg, nil
 	}
 	if cfg.TURNSecret == "" { // no secret configured: random, valid for this process (a single node)

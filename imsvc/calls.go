@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,12 +42,60 @@ var (
 
 // CallConfig is the ICE / TURN / SFU configuration handed to the clients.
 type CallConfig struct {
+	// voice and video calls are opt-in (CALLS_AUDIO_ENABLED, CALLS_VIDEO_ENABLED)
+	AudioEnabled, VideoEnabled bool
+
 	STUNURLs   []string // stun:host:port
 	TURNURLs   []string // turn:host:port?transport=udp (the embedded server and / or an external coturn)
 	TURNSecret string   // shared secret of the TURN REST API (coturn use-auth-secret)
 	TURNTTL    time.Duration
 
 	LiveKitURL, LiveKitKey, LiveKitSecret string
+}
+
+// allows refuses a call whose media is not enabled on the server.
+func (c CallConfig) allows(media string) error {
+	if media == "audio" && !c.AudioEnabled {
+		return newErr(ErrForbidden, "Voice calls are not enabled on this server.")
+	}
+	if media == "video" && !c.VideoEnabled {
+		return newErr(ErrForbidden, "Video calls are not enabled on this server.")
+	}
+	return nil
+}
+
+// offersVideo tells whether a signaling message holds an SDP with an active video stream.
+func offersVideo(data json.RawMessage) bool {
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return false
+	}
+	var walk func(any) bool
+	walk = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			for _, line := range strings.Split(x, "\n") {
+				// a port of 0 means that the stream is refused or removed
+				if f := strings.Fields(line); len(f) > 1 && f[0] == "m=video" && f[1] != "0" {
+					return true
+				}
+			}
+		case map[string]any:
+			for _, item := range x {
+				if walk(item) {
+					return true
+				}
+			}
+		case []any:
+			for _, item := range x {
+				if walk(item) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return walk(v)
 }
 
 // Call states.
@@ -151,6 +200,8 @@ type ICEServer struct {
 
 // CallSettings is the answer of GET /api/im/calls/config.
 type CallSettings struct {
+	Audio       bool        `json:"audio"` // voice calls are enabled
+	Video       bool        `json:"video"` // video calls are enabled
 	ICEServers  []ICEServer `json:"iceServers"`
 	MeshMax     int         `json:"meshMax"`
 	SFU         bool        `json:"sfu"`
@@ -163,7 +214,12 @@ type CallSettings struct {
 // credential stops working by itself).
 func (s *Service) CallSettings(user string) (*CallSettings, error) {
 	cfg := s.cl.config()
-	out := &CallSettings{ICEServers: []ICEServer{}, MeshMax: CallMeshMax, SFU: cfg.LiveKitURL != "", RingSeconds: CallRingSeconds}
+	out := &CallSettings{ICEServers: []ICEServer{}, MeshMax: CallMeshMax, SFU: cfg.LiveKitURL != "", RingSeconds: CallRingSeconds,
+		Audio: cfg.AudioEnabled, Video: cfg.VideoEnabled}
+	if !cfg.AudioEnabled && !cfg.VideoEnabled {
+		out.SFU = false // no TURN credentials either
+		return out, nil
+	}
 	if len(cfg.STUNURLs) > 0 {
 		out.ICEServers = append(out.ICEServers, ICEServer{URLs: cfg.STUNURLs})
 	}
@@ -240,6 +296,9 @@ type StartCallInput struct {
 func (s *Service) StartCall(user string, in StartCallInput) (*CallInfo, error) {
 	if in.Media != "audio" && in.Media != "video" {
 		return nil, newErr(ErrBadRequest, `media must be "audio" or "video".`)
+	}
+	if err := s.cl.config().allows(in.Media); err != nil {
+		return nil, err
 	}
 	if err := s.limit(user, "call_start", CallStartPerMinute, time.Minute); err != nil {
 		return nil, err
@@ -578,6 +637,10 @@ func (s *Service) CallSignal(user, id, to string, data json.RawMessage) error {
 	if !json.Valid(data) {
 		return newErr(ErrBadRequest, "data must be JSON.")
 	}
+	// the server can't see the media, but a video track (camera or screen) has to be negotiated here
+	if !s.cl.config().VideoEnabled && offersVideo(data) {
+		return newErr(ErrForbidden, "Video calls are not enabled on this server.")
+	}
 	c := s.cl
 	c.mu.Lock()
 	k, err := c.get(id)
@@ -686,10 +749,14 @@ func (s *Service) CallSFU(user, id string) (*SFUAccess, error) {
 		return nil, newErr(ErrBadRequest, "This call is peer to peer.")
 	}
 	c.mu.Unlock()
+	grant := map[string]any{"room": id, "roomJoin": true, "canPublish": true, "canSubscribe": true}
+	if !cfg.VideoEnabled {
+		grant["canPublishSources"] = []string{"microphone"}
+	}
 	now := time.Now()
 	claims := map[string]any{
 		"iss": cfg.LiveKitKey, "sub": user, "nbf": now.Unix(), "exp": now.Add(2 * time.Hour).Unix(), "name": s.UserName(user),
-		"video": map[string]any{"room": id, "roomJoin": true, "canPublish": true, "canSubscribe": true},
+		"video": grant,
 	}
 	tok, err := hs256(claims, cfg.LiveKitSecret)
 	if err != nil {

@@ -200,7 +200,7 @@ func TestMediaMetadata(t *testing.T) {
 
 func TestCallSettingsAndSFUToken(t *testing.T) {
 	s := &Service{cl: &calls{}}
-	s.SetCallConfig(CallConfig{STUNURLs: []string{"stun:s:3478"}, TURNURLs: []string{"turn:t:3478"}, TURNSecret: "sec"})
+	s.SetCallConfig(CallConfig{AudioEnabled: true, STUNURLs: []string{"stun:s:3478"}, TURNURLs: []string{"turn:t:3478"}, TURNSecret: "sec"})
 	cs, err := s.CallSettings("u1")
 	if err != nil || len(cs.ICEServers) != 2 {
 		t.Fatalf("settings: %v %v", cs, err)
@@ -211,6 +211,10 @@ func TestCallSettingsAndSFUToken(t *testing.T) {
 	}
 	if cs.SFU {
 		t.Error("no SFU configured")
+	}
+	s.SetCallConfig(CallConfig{STUNURLs: []string{"stun:s:3478"}, TURNURLs: []string{"turn:t:3478"}, TURNSecret: "sec"})
+	if cs, err := s.CallSettings("u1"); err != nil || len(cs.ICEServers) != 0 || cs.Audio || cs.Video {
+		t.Errorf("calls off: no ICE servers: %+v %v", cs, err)
 	}
 	tok, err := hs256(map[string]any{"iss": "k"}, "secret")
 	if err != nil || strings.Count(tok, ".") != 2 {

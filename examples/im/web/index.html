@@ -203,6 +203,8 @@ function setupCalls() {
   };
   $("callaudio").onclick = () => place("audio");
   $("callvideo").onclick = () => place("video");
+  // calls are opt-in on the server: hide the buttons of the ones that are off
+  im.api("GET", "/api/im/calls/config").then((c) => { $("callaudio").hidden = !c.audio; $("callvideo").hidden = !c.video; }).catch(() => {});
 }
 
 function showAnn(a) {

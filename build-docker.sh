@@ -151,3 +151,10 @@ docker tag bosbase:0.0.32 bosbase/bosbase:0.0.32
 docker tag bosbase:0.0.32 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.32
 docker push bosbase/bosbase:latest
+
+# 0.0.33: voice and video calls are opt-in (CALLS_AUDIO_ENABLED, CALLS_VIDEO_ENABLED)
+docker build -t bosbase:0.0.33 -f docker/Dockerfile .
+docker tag bosbase:0.0.33 bosbase/bosbase:0.0.33
+docker tag bosbase:0.0.33 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.33
+docker push bosbase/bosbase:latest

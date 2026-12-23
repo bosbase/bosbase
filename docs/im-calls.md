@@ -19,6 +19,12 @@ and keeps the call state.
 | NAT traversal | STUN plus TURN with **ephemeral credentials** (the TURN REST API, `username = <expiry>:<user>`, `credential = HMAC-SHA1(secret, username)`) | The coturn `use-auth-secret` scheme: a leaked credential expires by itself and no user database is needed. An embedded TURN server ([pion/turn](https://github.com/pion/turn)) works out of the box, or point to a coturn. |
 | State | In memory, per node; only the call records are stored | A call lasts minutes. A restart ends the calls (the clients see the websocket close). |
 
+## Enable the calls
+
+Voice and video calls are **off by default**. Set `CALLS_AUDIO_ENABLED=true` and / or `CALLS_VIDEO_ENABLED=true` and
+restart. `GET /api/im/calls/config` tells a client what is on (`audio`, `video`), so it can hide the buttons. While both
+are off no TURN credentials are given and the embedded TURN server does not start.
+
 ## Concepts
 
 * A **call** belongs to a conversation: a direct conversation (1:1 call) or a group (every member is rung).
@@ -135,6 +141,8 @@ About one call in five needs a relay (symmetric NATs, corporate firewalls), so r
 
 | Variable | Default | |
 |---|---|---|
+| `CALLS_AUDIO_ENABLED` | `false` | Voice calls. While off, starting one is refused (403). |
+| `CALLS_VIDEO_ENABLED` | `false` | Video calls. While off, starting one is refused and no video (camera or screen) can be negotiated in a voice call. |
 | `CALLS_RING_SECONDS` | `45` | How long a call rings before it is missed. |
 | `CALLS_MAX_MINUTES` | `240` | Hard limit of a call. |
 | `CALLS_GRACE_SECONDS` | `20` | A participant without any connection for that long is dropped (`left`, `disconnected`). |
@@ -197,5 +205,5 @@ ring people and end calls without any media stack.
 * `examples/im/calls/`: the Pion client and the end to end test of the feature: `go run . -base http://127.0.0.1:8099`
   (also `-relay` to force the TURN relay, and `-only sfu` against a server with `LIVEKIT_*`). It needs the users
   alice, bob, carol, dave and erin@example.com (password `Passw0rd!234`) and a server started with
-  `CALLS_RING_SECONDS=5 CALLS_GRACE_SECONDS=3 CALLS_TURN_LISTEN=127.0.0.1:3478 CALLS_TURN_PUBLIC_IP=127.0.0.1
+  `CALLS_AUDIO_ENABLED=true CALLS_VIDEO_ENABLED=true CALLS_RING_SECONDS=5 CALLS_GRACE_SECONDS=3 CALLS_TURN_LISTEN=127.0.0.1:3478 CALLS_TURN_PUBLIC_IP=127.0.0.1
   CALLS_TURN_ALLOW_PRIVATE=true`.

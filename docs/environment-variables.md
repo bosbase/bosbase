@@ -182,6 +182,9 @@ Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
 
 ## Voice and video calls
 
+Both are **off by default**: set `CALLS_AUDIO_ENABLED=true` (voice calls) and / or `CALLS_VIDEO_ENABLED=true` (video calls),
+then restart. Other settings:
+
 `CALLS_RING_SECONDS`, `CALLS_MAX_MINUTES`, `CALLS_GRACE_SECONDS`, `CALLS_MESH_MAX`, `CALLS_START_PER_MINUTE`, `CALLS_STUN_URLS`,
 `CALLS_TURN_LISTEN`, `CALLS_TURN_PUBLIC_IP`, `CALLS_TURN_MIN_PORT`, `CALLS_TURN_MAX_PORT`, `CALLS_TURN_ALLOW_PRIVATE`,
 `CALLS_TURN_URLS`, `CALLS_TURN_SECRET`, `CALLS_TURN_TTL_SECONDS`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`:

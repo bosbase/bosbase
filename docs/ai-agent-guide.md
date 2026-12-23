@@ -107,6 +107,8 @@ upgrade fails loudly instead of creating an empty database. Take a `pg_dump` fir
 
 ### Voice and video calls need a TURN server
 
+Both are off by default: set `CALLS_AUDIO_ENABLED=true` and / or `CALLS_VIDEO_ENABLED=true` first.
+
 Calls work between users on the same network without it. About one call in five (symmetric NATs, firewalls) needs a relay.
 Run coturn **on the host network** (the relay does not work behind the Docker port proxy), then give BosBase the URL and
 the shared secret:

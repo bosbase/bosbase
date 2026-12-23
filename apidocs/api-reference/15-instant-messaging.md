@@ -301,6 +301,9 @@ Superusers. Withdraws an announcement (connected clients get `announcement_remov
 
 ## Voice and video calls
 
+Off by default (`CALLS_AUDIO_ENABLED`, `CALLS_VIDEO_ENABLED`): starting a call that is off answers 403, and
+`GET /api/im/calls/config` returns `audio` and `video`.
+
 Calls are signaled through the same websocket and routes (`GET /api/im/calls/config`, `POST /api/im/calls`,
 `GET /api/im/calls`, `GET /api/im/calls/{id}`, `POST /api/im/calls/{id}/ringing|accept|reject|end|invite|signal`,
 `GET /api/im/calls/{id}/sfu`) and the websocket frames `{"type": "call", ...}`. The media is peer to peer WebRTC (a
