@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -138,6 +139,7 @@ type Service struct {
 	authCols atomic.Pointer[authCache]
 	push     *pusher
 	tq       *taskQueue
+	ak       agentKinds
 	// OnMessage, when set, is called (in the ingest worker, so it must not block) for every stored text message.
 	OnMessage func(conversation string, m *Message, members []string)
 }
@@ -223,10 +225,13 @@ type Message struct {
 	Body         string          `json:"body"`
 	ReplyTo      string          `json:"replyTo,omitempty"`
 	Metadata     json.RawMessage `json:"metadata"`
-	EditedAt     string          `json:"editedAt,omitempty"`
-	Retracted    bool            `json:"retracted"`
-	RetractedAt  string          `json:"retractedAt,omitempty"`
-	Reactions    []Reaction      `json:"reactions"`
+	// Type and To come from metadata.collab (see collab.go).
+	Type        string     `json:"type,omitempty"`
+	To          []string   `json:"to,omitempty"`
+	EditedAt    string     `json:"editedAt,omitempty"`
+	Retracted   bool       `json:"retracted"`
+	RetractedAt string     `json:"retractedAt,omitempty"`
+	Reactions   []Reaction `json:"reactions"`
 	// Status is set on the messages you sent: sent, delivered or read.
 	Status  string `json:"status,omitempty"`
 	Created string `json:"created"`
@@ -283,8 +288,10 @@ type Conversation struct {
 	ReadSeq      int64    `json:"readSeq"`
 	Muted        bool     `json:"muted"`
 	Archived     bool     `json:"archived"`
-	Blocked      bool     `json:"blocked"`
-	Created      string   `json:"created"`
+	// Notify is what you are notified about in a group: all, mentions or none.
+	Notify  string `json:"notify,omitempty"`
+	Blocked bool   `json:"blocked"`
+	Created string `json:"created"`
 	// Channel conversations (kind "channel"): only the publishers (owner, admins) post, the members are subscribers.
 	Channel bool   `json:"channel"`
 	Slug    string `json:"slug,omitempty"`
@@ -328,6 +335,8 @@ func (r *msgRow) message() *Message {
 	}
 	if strings.TrimSpace(r.Metadata) != "" && json.Valid([]byte(r.Metadata)) {
 		m.Metadata = json.RawMessage(r.Metadata)
+		c := parseCollab(m.Metadata)
+		m.Type, m.To = c.Type, c.To
 	}
 	return m
 }
@@ -444,9 +453,10 @@ type memberRow struct {
 	Muted        bool   `db:"muted"`
 	Archived     bool   `db:"archived"`
 	Joined       string `db:"joined"`
+	Notify       string `db:"notify"`
 }
 
-const memberColumns = `[[conversation]], [[user]], [[role]], [[since]], [[delivered]], [[read]], [[muted]], [[archived]], ` +
+const memberColumns = `[[conversation]], [[user]], [[role]], [[since]], [[delivered]], [[read]], [[muted]], [[archived]], [[notify]], ` +
 	`COALESCE(to_char([[joined]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[joined]]`
 
 type convInfo struct {
@@ -567,6 +577,7 @@ type convRow struct {
 	DeliveredSq int64  `db:"deliveredSeq"`
 	ReadSq      int64  `db:"readSeq"`
 	Unread      int64  `db:"unread"`
+	Notify      string `db:"notify"`
 	Channel     bool   `db:"channel"`
 	Slug        string `db:"slug"`
 	Public      bool   `db:"public"`
@@ -582,7 +593,7 @@ type convRow struct {
 	LmCreated   string `db:"lmCreated"`
 }
 
-const convSelect = `
+var convSelect = `
 	SELECT c.[[id]], c.[[kind]], c.[[name]], c.[[description]], c.[[announcement]], c.[[encrypted]], c.[[lastSeq]],
 		` + `COALESCE(to_char(c.[[lastAt]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[lastAt]],
 		` + `COALESCE(to_char(c.[[created]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[created]],
@@ -593,7 +604,8 @@ const convSelect = `
 		CASE WHEN c.[[channel]] THEN 0 ELSE COALESCE((SELECT MIN(p.[[read]]) FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]]), 0) END AS [[readSeq]],
 		c.[[channel]], COALESCE(c.[[slug]], '') AS [[slug]], c.[[public]], COALESCE(c.[[feedOwner]], '') AS [[feed]],
 		(SELECT COUNT(*) FROM {{_im_messages}} x WHERE x.[[conversation]] = c.[[id]] AND x.[[seq]] > mm.[[read]]
-			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL) AS [[unread]],
+			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL AND ` + visibleSQL("c.[[kind]]", "mm.[[notify]]", "x") + `) AS [[unread]],
+		mm.[[notify]],
 		COALESCE(lm.[[id]], '') AS [[lmId]], COALESCE(lm.[[seq]], 0) AS [[lmSeq]], COALESCE(lm.[[sender]], '') AS [[lmSender]], COALESCE(lm.[[kind]], '') AS [[lmKind]], COALESCE(lm.[[body]], '') AS [[lmBody]],
 		COALESCE(lm.[[metadata]]->'attachments'->0->>'type', CASE WHEN lm.[[metadata]] ? 'sticker' THEN 'sticker' END, '') AS [[lmMedia]],
 		` + `COALESCE(to_char(lm.[[retractedAt]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[lmRetracted]],
@@ -612,7 +624,7 @@ func previewOf(body string) string {
 
 func (s *Service) conversationFromRow(me string, r *convRow, blocked map[string]bool) *Conversation {
 	c := &Conversation{
-		Id: r.Id, Kind: r.Kind, Description: r.Description, Announcement: r.Announce, Encrypted: r.Encrypted, MyRole: r.Role, MemberCount: r.MemberCount,
+		Id: r.Id, Kind: r.Kind, Description: r.Description, Announcement: r.Announce, Encrypted: r.Encrypted, MyRole: r.Role, MemberCount: r.MemberCount, Notify: r.Notify,
 		LastSeq: r.LastSeq, LastAt: r.LastAt, Unread: r.Unread, MyRead: r.MyRead,
 		DeliveredSeq: r.DeliveredSq, ReadSeq: r.ReadSq, Muted: r.Muted, Archived: r.Archived, Created: r.Created,
 	}
@@ -696,23 +708,30 @@ func (s *Service) open2(user, peer string, encrypted, checkApproval bool) (*Conv
 	return s.Conversation(user, id)
 }
 
-// Conversation returns a conversation of the user; for groups with the list of the members.
-func (s *Service) Conversation(user, id string) (*Conversation, error) {
+func (s *Service) conversationWithoutMembers(user, id string) (*Conversation, error) {
 	var r convRow
 	err := s.db().NewQuery(convSelect + ` WHERE c.[[id]] = {:id}`).Bind(dbx.Params{"me": user, "id": id}).One(&r)
 	if err != nil {
 		return nil, newErr(ErrNotFound, "Conversation not found.")
 	}
-	c := s.conversationFromRow(user, &r, s.blockedSet(user))
+	return s.conversationFromRow(user, &r, s.blockedSet(user)), nil
+}
+
+// Conversation returns a conversation of the user; for groups with the list of the members.
+func (s *Service) Conversation(user, id string) (*Conversation, error) {
+	c, err := s.conversationWithoutMembers(user, id)
+	if err != nil {
+		return nil, err
+	}
 	switch {
 	case c.Channel:
 		// subscribers are not listed to each other: everybody sees the publishers, the publishers can page the rest
-		c.Members = s.Publishers(r.Id)
-		if isAdmin(r.Role) {
-			_ = s.db().NewQuery(`SELECT [[inviteCode]] FROM {{_im_conversations}} WHERE [[id]] = {:c} AND [[inviteCode]] IS NOT NULL`).Bind(dbx.Params{"c": r.Id}).Row(&c.InviteCode)
+		c.Members = s.Publishers(c.Id)
+		if isAdmin(c.MyRole) {
+			_ = s.db().NewQuery(`SELECT [[inviteCode]] FROM {{_im_conversations}} WHERE [[id]] = {:c} AND [[inviteCode]] IS NOT NULL`).Bind(dbx.Params{"c": c.Id}).Row(&c.InviteCode)
 		}
 	case c.Kind == KindGroup:
-		c.Members = s.Members(r.Id)
+		c.Members = s.Members(c.Id)
 	}
 	return c, nil
 }
@@ -855,6 +874,9 @@ type SendInput struct {
 	Body     string
 	ReplyTo  string
 	Metadata map[string]any
+	// Type is question, answer, decision, result, notice or empty. To addresses the message to members.
+	Type string
+	To   []string
 }
 
 func cleanBody(body string) (string, error) {
@@ -954,6 +976,14 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	if len(in.ClientId) > 100 {
 		return nil, newErr(ErrBadRequest, "clientId is too long (max 100).")
 	}
+	if in.Type != "" && !slices.Contains(messageTypes, in.Type) {
+		return nil, newErr(ErrBadRequest, "type must be "+strings.Join(messageTypes, ", ")+" or empty.")
+	}
+	// metadata.collab is written by the server only
+	if _, ok := in.Metadata["collab"]; ok {
+		in.Metadata = maps.Clone(in.Metadata)
+		delete(in.Metadata, "collab")
+	}
 	meta := "{}"
 	if len(in.Metadata) > 0 {
 		raw, err := json.Marshal(in.Metadata)
@@ -989,20 +1019,62 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 		if err := ValidateEnvelope(body); err != nil {
 			return nil, err
 		}
-		if len(in.Metadata) > 0 {
-			return nil, newErr(ErrBadRequest, "metadata is not allowed in an encrypted conversation: put it inside the encrypted payload.")
+		if len(in.Metadata) > 0 || in.Type != "" || len(in.To) > 0 {
+			return nil, newErr(ErrBadRequest, "metadata, type and to are not allowed in an encrypted conversation: put it inside the encrypted payload.")
 		}
 	}
 
 	// no lookup of the clientId here: the insert skips a message that was stored already (unique index) and the
 	// answer is then the stored message, so the hot path has no extra query
+	var parent *replyParent
 	if in.ReplyTo != "" {
-		var n int
-		_ = s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_messages}} WHERE [[id]] = {:id} AND [[conversation]] = {:c} AND [[seq]] > {:since}`).
-			Bind(dbx.Params{"id": in.ReplyTo, "c": conversation, "since": a.Me.Since}).Row(&n)
-		if n == 0 {
+		parent = &replyParent{}
+		if err := s.db().NewQuery(`SELECT [[sender]], [[metadata]]::text AS [[metadata]] FROM {{_im_messages}} WHERE [[id]] = {:id} AND [[conversation]] = {:c} AND [[seq]] > {:since}`).
+			Bind(dbx.Params{"id": in.ReplyTo, "c": conversation, "since": a.Me.Since}).One(parent); err != nil {
 			return nil, newErr(ErrBadRequest, "The message you reply to is not in this conversation.")
 		}
+	}
+	collab := collabMeta{Type: in.Type}
+	if collab.To, err = recipients(a, user, in.To); err != nil {
+		return nil, err
+	}
+	// a reply to a question is its answer and goes back to who asked
+	if parent != nil && parent.Sender != user && collab.Type == "" && !a.Conv.Encrypted && !a.Conv.Channel &&
+		parseCollab([]byte(parent.Metadata)).Type == TypeQuestion {
+		collab.Type = TypeAnswer
+		if len(collab.To) == 0 && slices.Contains(a.Members, parent.Sender) {
+			collab.To = []string{parent.Sender}
+		}
+	}
+	// nobody can answer a channel post, so a channel has no loops to guard against
+	agent := !a.Conv.Channel && s.isAgent(user)
+	if agent {
+		// a retry of a stored message is not a new one
+		var stored *Message
+		if in.ClientId != "" {
+			stored, _ = s.byClientId(conversation, user, in.ClientId)
+		}
+		if stored != nil {
+			return s.withStatus(user, stored), nil
+		}
+		if collab.Hop, err = s.checkAgent(user, conversation, parent); err != nil {
+			return nil, err
+		}
+		if a.Conv.Encrypted {
+			collab.Hop = 0
+		}
+	}
+	if collab.Type != "" || len(collab.To) > 0 || collab.Hop > 0 {
+		merged := maps.Clone(in.Metadata)
+		if merged == nil {
+			merged = map[string]any{}
+		}
+		merged["collab"] = collab
+		raw, err := json.Marshal(merged)
+		if err != nil {
+			return nil, newErr(ErrBadRequest, "Invalid metadata.")
+		}
+		meta = string(raw)
 	}
 	if err := s.limit(user, "send", SendPerMinute, time.Minute); err != nil {
 		return nil, err
@@ -1012,7 +1084,7 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 		return nil, newErr(ErrRateLimited, "This conversation is too busy, slow down.")
 	}
 	// the message is stored by the group commit worker, which also pushes it to the members
-	msg, err := s.ing.submit(&sendReq{conv: conversation, sender: user, clientId: in.ClientId, body: body, replyTo: in.ReplyTo, meta: meta, members: a.Members})
+	msg, err := s.ing.submit(&sendReq{conv: conversation, sender: user, clientId: in.ClientId, body: body, replyTo: in.ReplyTo, meta: meta, members: a.Members, collab: collab, agent: agent})
 	if err != nil {
 		if in.ClientId != "" {
 			if _, ok := AsError(err); !ok {
@@ -1233,8 +1305,9 @@ func (s *Service) MarkRead(user, conversation string, upTo int64) (int64, error)
 		return 0, nil
 	}
 	var unread int64
-	_ = s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_messages}} WHERE [[conversation]] = {:c} AND [[seq]] > {:seq} AND [[sender]] <> {:u}
-		AND [[kind]] = 'text' AND [[retractedAt]] IS NULL`).Bind(dbx.Params{"c": conversation, "seq": upTo, "u": user}).Row(&unread)
+	_ = s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_messages}} x WHERE x.[[conversation]] = {:c} AND x.[[seq]] > {:seq} AND x.[[sender]] <> {:me}
+		AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL AND ` + visibleSQL("{:kind}::text", "{:notify}::text", "x")).
+		Bind(dbx.Params{"c": conversation, "seq": upTo, "me": user, "kind": a.Conv.Kind, "notify": a.Me.Notify}).Row(&unread)
 	return unread, nil
 }
 
@@ -1503,6 +1576,8 @@ func (s *Service) PurgeUser(user string) error {
 			`DELETE FROM {{_im_presence}} WHERE [[user]] = {:u}`,
 			`DELETE FROM {{_im_announcement_reads}} WHERE [[user]] = {:u}`,
 			`DELETE FROM {{_im_push_devices}} WHERE [[user]] = {:u}`,
+			`DELETE FROM {{_im_agents}} WHERE [[user]] = {:u}`,
+			`DELETE FROM {{_im_holds}} WHERE [[user]] = {:u} OR [[conversation]] NOT IN (SELECT [[id]] FROM {{_im_conversations}})`,
 		}
 		if err := s.purgeE2EE(tx, user); err != nil {
 			return err

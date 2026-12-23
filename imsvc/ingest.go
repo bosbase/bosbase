@@ -43,6 +43,8 @@ type sendRes struct {
 type sendReq struct {
 	conv, sender, clientId, body, replyTo, meta string
 	members                                     []string
+	collab                                      collabMeta
+	agent                                       bool
 	done                                        chan sendRes
 }
 
@@ -151,9 +153,12 @@ func (in *ingest) flush(batch []*sendReq) {
 	rows := map[string]insertedRow{} // conv|seq -> row
 
 	// the statements take the batch as one JSON parameter: their text never changes, so they are parsed once
+	// H: somebody who is not an agent wrote, A: the messages of agents after the last one of them
 	type convRange struct {
 		C string `json:"c"`
 		N int    `json:"n"`
+		H bool   `json:"h"`
+		A int    `json:"a"`
 	}
 	type newMessage struct {
 		C string `json:"c"`
@@ -167,6 +172,13 @@ func (in *ingest) flush(batch []*sendReq) {
 	ranges := make([]convRange, len(convs))
 	for i, c := range convs {
 		ranges[i] = convRange{C: c, N: len(byConv[c])}
+		for _, r := range byConv[c] {
+			if r.agent {
+				ranges[i].A++
+			} else {
+				ranges[i].H, ranges[i].A = true, 0
+			}
+		}
 	}
 	rangesJSON, err := json.Marshal(ranges)
 	if err != nil {
@@ -185,9 +197,10 @@ func (in *ingest) flush(batch []*sendReq) {
 			Id      string `db:"id"`
 			LastSeq int64  `db:"lastSeq"`
 		}
-		if err := tx.DB().NewQuery(`UPDATE {{_im_conversations}} AS c SET [[lastSeq]] = c.[[lastSeq]] + v.n, [[lastAt]] = NOW()
-			FROM jsonb_to_recordset({:v}::jsonb) AS v(c text, n bigint) WHERE c.[[id]] = v.c RETURNING c.[[id]], c.[[lastSeq]]`).
-			Bind(dbx.Params{"v": string(rangesJSON)}).All(&reserved); err != nil {
+		if err := tx.DB().NewQuery(`UPDATE {{_im_conversations}} AS c SET [[lastSeq]] = c.[[lastSeq]] + v.n, [[lastAt]] = NOW(),
+			[[agentStreak]] = CASE WHEN v.h OR c.[[lastAt]] < NOW() - make_interval(secs => {:reset}) THEN v.a ELSE c.[[agentStreak]] + v.a END
+			FROM jsonb_to_recordset({:v}::jsonb) AS v(c text, n bigint, h boolean, a bigint) WHERE c.[[id]] = v.c RETURNING c.[[id]], c.[[lastSeq]]`).
+			Bind(dbx.Params{"v": string(rangesJSON), "reset": AgentStreakResetSeconds}).All(&reserved); err != nil {
 			return err
 		}
 		if len(reserved) != len(convs) {
@@ -247,7 +260,7 @@ func (in *ingest) flush(batch []*sendReq) {
 				meta = json.RawMessage(r.meta)
 			}
 			m := &Message{Rev: row.Rev, Id: row.Id, Conversation: c, Seq: seq, Sender: r.sender, Kind: MessageText, ClientId: r.clientId,
-				Body: r.body, ReplyTo: r.replyTo, Metadata: meta, Reactions: []Reaction{}, Status: StatusSent, Created: row.Created}
+				Body: r.body, ReplyTo: r.replyTo, Metadata: meta, Type: r.collab.Type, To: r.collab.To, Reactions: []Reaction{}, Status: StatusSent, Created: row.Created}
 			// the sender has obviously received and read what they sent (written behind, see marks.go)
 			s.noteMark(c, r.sender, seq, seq)
 			s.Hub.Publish(r.members, Event{"type": "message", "message": m})

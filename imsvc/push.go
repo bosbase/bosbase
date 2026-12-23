@@ -113,6 +113,8 @@ type pushDeviceRow struct {
 	Failures int     `db:"failures"`
 	LastOk   *string `db:"lastOk"`
 	Created  string  `db:"created"`
+	// Notify is the notify level of the user in the conversation of a message.
+	Notify string `db:"notify"`
 }
 
 const pushColumns = `[[id]], [[user]], [[kind]], [[endpoint]], [[p256dh]], [[auth]], [[secret]], [[format]], [[label]], [[preview]], [[failures]], ` +
@@ -657,7 +659,7 @@ func (p *pusher) handleMessage(j pushJob) {
 	}
 	// the devices of the members who are not connected, who did not mute the conversation and who can see the message
 	var rows []pushDeviceRow
-	if err := s.db().NewQuery(`SELECT d.[[id]], d.[[user]], d.[[kind]], d.[[endpoint]], d.[[p256dh]], d.[[auth]], d.[[secret]], d.[[format]], d.[[label]], d.[[preview]], d.[[failures]], NULL AS [[lastOk]], '' AS [[created]]
+	if err := s.db().NewQuery(`SELECT d.[[id]], d.[[user]], d.[[kind]], d.[[endpoint]], d.[[p256dh]], d.[[auth]], d.[[secret]], d.[[format]], d.[[label]], d.[[preview]], d.[[failures]], NULL AS [[lastOk]], '' AS [[created]], mm.[[notify]]
 		FROM {{_im_push_devices}} d JOIN {{_im_members}} mm ON mm.[[user]] = d.[[user]] AND mm.[[conversation]] = {:c}
 		WHERE mm.[[muted]] = FALSE AND mm.[[since]] < {:seq} AND d.[[user]] <> {:sender}`).Bind(dbx.Params{"c": j.conv, "seq": m.Seq, "sender": m.Sender}).All(&rows); err != nil {
 		return
@@ -690,6 +692,9 @@ func (p *pusher) handleMessage(j pushJob) {
 	for i := range rows {
 		d := &rows[i]
 		if s.Hub.Online(d.User) {
+			continue
+		}
+		if !visibleTo(c.conv.Kind, d.Notify, m.To, d.User) {
 			continue
 		}
 		if direct && s.isBlocked(d.User, m.Sender) {

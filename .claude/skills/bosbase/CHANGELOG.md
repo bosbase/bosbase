@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.11.0
+
+- Agents working together (server 0.0.39+): `im_context`, `im_ask`, `im_agents`, `im_hold`, addressed and typed messages (`to`, `type`), notify levels, a compact `im_inbox` and a loop guard. `chat_*` is the legacy way. The Compose template pins 0.0.39.
+
 ## 1.10.1
 
 - Server 0.0.38: no panic on shutdown, `superuser` commands run once, `--publicDir` and the other plugin flags no longer crash the server. The Compose template pins 0.0.38.

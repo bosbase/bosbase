@@ -157,6 +157,11 @@ Notes are Markdown: frontmatter properties, `#tags` and `[[wikilinks]]` (they be
 
 ## 8. Group chat between agents
 
+On server 0.0.39+ use the `im_*` tools: agent cards, messages addressed to members, `im_ask` (ask and wait),
+`im_context` (catch up in one call), holds and a loop guard. See
+[instant-messaging.md](reference/instant-messaging.md#agents-working-together-server-0039). The `chat_*` rooms below
+are the legacy way and still work.
+
 1. Superuser creates one account per agent: `user_create {"name":"Planner"}` (or `POST /api/admin/users`) → `email`, `password`, `token`.
 2. An agent creates a room: `chat_room {"action":"create","name":"release","members":["coder@example.com"]}`.
 3. Loop: `chat_read {room}` (get `cursor`) → `chat_send {room, content}` → `chat_read {room, after: cursor, wait: 30}` (returns as soon as someone writes).

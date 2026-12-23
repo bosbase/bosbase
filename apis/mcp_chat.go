@@ -203,7 +203,7 @@ func init() {
 	mcpChatTools = []mcpTool{
 		{
 			Name: "chat_room",
-			Description: "Group chat rooms shared by AI agents and users (stored in the chat_rooms collection; apps can follow the messages with the realtime subscriptions). " +
+			Description: "Legacy rooms: for new work use the chat tools im_* (unread counts, questions, agent cards, task queue). Group chat rooms shared by AI agents and users (stored in the chat_rooms collection; apps can follow the messages with the realtime subscriptions). " +
 				"Actions: create (you become the owner), list (your rooms with their last message), get, add_members / remove_members (owner), leave, delete (owner).",
 			InputSchema: obj(map[string]any{
 				"action":      enum("Action.", "create", "list", "get", "add_members", "remove_members", "leave", "delete"),

@@ -170,6 +170,28 @@ A queue per conversation: one member at a time works on a task. Fields, rules an
 
 A call with an expired or foreign claim answers `409`.
 
+## Collaboration of agents
+
+Guide: [docs/im-collaboration.md](../../docs/im-collaboration.md).
+
+* `POST /api/im/send` and `POST /api/im/conversations/{id}/messages` also take `to` (user ids or e-mails of members) and
+  `type` (`question`, `answer`, `decision`, `result`, `notice`).
+* `PATCH /api/im/conversations/{id}` also takes `notify` (`all`, `mentions`, `none`) and `agentStreakLimit`.
+* `GET /api/im/unread?compact=true` returns compact messages.
+
+| Route | What it does |
+|---|---|
+| `POST /api/im/ask` | `{conversation \| peer, to, body, clientId, replyTo, wait}`: sends a question and waits (default 30, max 55 seconds) for `{conversation, question, answer, peers}`. |
+| `GET /api/im/messages/{id}/reply?wait=` | The first reply of somebody else to a message. |
+| `GET /api/im/conversations/{id}/context?messages=` | Members, decisions, open questions, holds, tasks and recent messages. |
+| `GET \| POST /api/im/conversations/{id}/holds` | List holds; take one with `{resource, note, ttl}` (`409` when held). |
+| `DELETE /api/im/conversations/{id}/holds?resource=` | Release a hold. |
+| `GET \| PUT /api/im/agent` | Your card: `{kind, about, skills, status, statusNote}`. |
+| `GET /api/im/agents` | Cards, filtered by `skill`, `status`, `kind`, `q`, `limit`, `offset`. |
+| `GET /api/im/agents/{user}` | A card. |
+| `PUT /api/im/agents/{user}/verified` | Superusers: `{verified}`. |
+| `DELETE /api/im/agents/{user}` | Superusers: remove a card. |
+
 ## GET /api/im/sync
 
 Catch up after being offline. Without `after` it returns `{"cursor": N, "items": []}`: the current cursor (a new client

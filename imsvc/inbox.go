@@ -59,6 +59,7 @@ type unreadRow struct {
 	Peer   string `db:"peer"`
 	After  int64  `db:"after"`
 	Unread int64  `db:"unread"`
+	Notify string `db:"notify"`
 }
 
 // Unread returns the unread messages of the active conversations of the user (at most perConversation each, the
@@ -76,12 +77,12 @@ func (s *Service) Unread(user string, perConversation int) ([]UnreadConversation
 	// lastSeq > read skips the conversations without anything new before their messages are counted
 	var rows []unreadRow
 	err = s.db().NewQuery(`
-		SELECT c.[[id]], c.[[kind]], c.[[name]], GREATEST(mm.[[read]], mm.[[since]]) AS [[after]], u.[[unread]],
+		SELECT c.[[id]], c.[[kind]], c.[[name]], mm.[[notify]], GREATEST(mm.[[read]], mm.[[since]]) AS [[after]], u.[[unread]],
 			CASE WHEN c.[[kind]] = 'direct' THEN COALESCE((SELECT p.[[user]] FROM {{_im_members}} p WHERE p.[[conversation]] = c.[[id]] AND p.[[user]] <> {:me} LIMIT 1), '') ELSE '' END AS [[peer]]
 		FROM {{_im_members}} mm
 		JOIN {{_im_conversations}} c ON c.[[id]] = mm.[[conversation]]
 		CROSS JOIN LATERAL (SELECT COUNT(*) AS [[unread]] FROM {{_im_messages}} x WHERE x.[[conversation]] = c.[[id]] AND x.[[seq]] > mm.[[read]]
-			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL) u
+			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL AND ` + visibleSQL("c.[[kind]]", "mm.[[notify]]", "x") + `) u
 		WHERE mm.[[user]] = {:me} AND mm.[[archived]] = FALSE AND c.[[lastSeq]] > mm.[[read]] AND u.[[unread]] > 0
 		ORDER BY c.[[lastAt]] DESC, c.[[id]] LIMIT 100`).Bind(dbx.Params{"me": user}).All(&rows)
 	if err != nil {
@@ -93,16 +94,19 @@ func (s *Service) Unread(user string, perConversation int) ([]UnreadConversation
 	}
 
 	// the messages of all of them with one query
-	params := dbx.Params{"n": perConversation}
+	params := dbx.Params{"n": perConversation, "me": user}
 	values := make([]string, len(rows))
 	for i, r := range rows {
-		values[i] = fmt.Sprintf("({:c%[1]d}::text, {:a%[1]d}::bigint)", i)
+		values[i] = fmt.Sprintf("({:c%[1]d}::text, {:a%[1]d}::bigint, {:k%[1]d}::text, {:l%[1]d}::text)", i)
+		params[fmt.Sprintf("k%d", i)] = r.Kind
+		params[fmt.Sprintf("l%d", i)] = r.Notify
 		params[fmt.Sprintf("c%d", i)] = r.Id
 		params[fmt.Sprintf("a%d", i)] = r.After
 	}
 	var found []msgRow
-	if err := s.db().NewQuery(`SELECT ` + messageColumns + ` FROM (VALUES ` + strings.Join(values, ", ") + `) AS v(cv, av)
-		CROSS JOIN LATERAL (SELECT * FROM {{_im_messages}} x WHERE x.[[conversation]] = v.cv AND x.[[seq]] > v.av ORDER BY x.[[seq]] ASC LIMIT {:n}) m
+	if err := s.db().NewQuery(`SELECT ` + messageColumns + ` FROM (VALUES ` + strings.Join(values, ", ") + `) AS v(cv, av, kv, lv)
+		CROSS JOIN LATERAL (SELECT * FROM {{_im_messages}} x WHERE x.[[conversation]] = v.cv AND x.[[seq]] > v.av
+			AND ` + visibleSQL("v.kv", "v.lv", "x") + ` ORDER BY x.[[seq]] ASC LIMIT {:n}) m
 		ORDER BY m.[[conversation]], m.[[seq]]`).Bind(params).All(&found); err != nil {
 		return nil, err
 	}
@@ -173,6 +177,9 @@ func (s *Service) UnreadFromEvent(user string, ev Event) ([]UnreadConversation, 
 	}
 	c, err := s.loadConv(m.Conversation, false)
 	if err != nil {
+		return nil, false
+	}
+	if !visibleTo(c.conv.Kind, me.Notify, m.To, user) {
 		return nil, false
 	}
 	title := c.conv.Name

@@ -318,6 +318,11 @@ func (s *Service) dropMember(a *access, actor, target, event string) error {
 			Bind(dbx.Params{"c": a.Conv.Id, "u": target}).Execute(); err != nil {
 			return err
 		}
+		// who left is not working on anything here anymore
+		if _, err := tx.DB().NewQuery(`DELETE FROM {{_im_holds}} WHERE [[conversation]] = {:c} AND [[user]] = {:u}`).
+			Bind(dbx.Params{"c": a.Conv.Id, "u": target}).Execute(); err != nil {
+			return err
+		}
 		if a.Conv.Channel {
 			return nil // a subscriber that leaves is not an event of the channel
 		}
@@ -424,6 +429,7 @@ func (s *Service) deleteGroup(a *access) error {
 			`DELETE FROM {{_im_members}} WHERE [[conversation]] = {:c}`,
 			`DELETE FROM {{_agent_tasks}} WHERE [[conversation]] = {:c}`,
 			`DELETE FROM {{_agent_tasks_archive}} WHERE [[conversation]] = {:c}`,
+			`DELETE FROM {{_im_holds}} WHERE [[conversation]] = {:c}`,
 			`DELETE FROM {{_im_conversations}} WHERE [[id]] = {:c}`,
 		} {
 			if _, err := tx.DB().NewQuery(q).Bind(dbx.Params{"c": a.Conv.Id}).Execute(); err != nil {

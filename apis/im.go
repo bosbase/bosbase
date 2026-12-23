@@ -11,9 +11,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bosbase/bosbase-enterprise/core"
@@ -115,6 +117,7 @@ func bindImApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub.GET("/ws", imConnect)
 
 	bindImTasks(sub)
+	bindImCollab(rg, sub)
 
 	sub.GET("/conversations", imConversationList)
 	sub.POST("/conversations", imConversationOpen)
@@ -286,6 +289,9 @@ func imConversationUpdate(e *core.RequestEvent) error {
 		Name         *string `json:"name"`
 		Description  *string `json:"description"`
 		Announcement *string `json:"announcement"`
+		Notify       *string `json:"notify"`
+		// AgentStreakLimit: how many messages agents can write in a row (negative = the default)
+		AgentStreakLimit *int `json:"agentStreakLimit"`
 	}{}
 	if err := e.BindBody(&body); err != nil {
 		return e.BadRequestError("Invalid request body.", err)
@@ -294,6 +300,16 @@ func imConversationUpdate(e *core.RequestEvent) error {
 	id := e.Request.PathValue("id")
 	if err := svc.SetFlags(e.Auth.Id, id, body.Muted, body.Archived); err != nil {
 		return imError(e, err)
+	}
+	if body.Notify != nil {
+		if err := svc.SetNotify(e.Auth.Id, id, *body.Notify); err != nil {
+			return imError(e, err)
+		}
+	}
+	if body.AgentStreakLimit != nil {
+		if err := svc.SetStreakLimit(e.Auth.Id, id, *body.AgentStreakLimit); err != nil {
+			return imError(e, err)
+		}
 	}
 	if body.Name != nil || body.Description != nil || body.Announcement != nil {
 		c, err := svc.UpdateGroup(e.Auth.Id, id, imsvc.GroupUpdate{Name: body.Name, Description: body.Description, Announcement: body.Announcement})
@@ -436,6 +452,8 @@ type imSendBody struct {
 	ClientId  string         `json:"clientId"`
 	ReplyTo   string         `json:"replyTo"`
 	Metadata  map[string]any `json:"metadata"`
+	To        []string       `json:"to"`
+	Type      string         `json:"type"`
 }
 
 // imMessageSend handles POST /conversations/{id}/messages and POST /send (to a peer, the conversation is created).
@@ -453,6 +471,11 @@ func imMessageSend(e *core.RequestEvent) error {
 		}
 		in.Peer = peer
 	}
+	to, err := imResolveUsers(e, body.To)
+	if err != nil {
+		return imError(e, err)
+	}
+	in.To, in.Type = to, body.Type
 	m, err := svc.Send(e.Auth.Id, in)
 	if err != nil {
 		return imError(e, err)
@@ -605,13 +628,23 @@ func imAnnouncementRead(e *core.RequestEvent) error {
 }
 
 // imEventWaiter is a temporary subscriber that wakes up the long polling inbox with the first new message.
-type imEventWaiter struct{ ch chan imsvc.Event }
+type imEventWaiter struct {
+	ch chan imsvc.Event
+	// user skips the messages addressed to other members
+	user string
+	// lost is set when an event didn't fit: the inbox has to be read again
+	lost atomic.Bool
+}
 
 func (w *imEventWaiter) Push(ev imsvc.Event) {
 	if t, _ := ev["type"].(string); t == "message" {
+		if m, _ := ev["message"].(*imsvc.Message); m != nil && w.user != "" && len(m.To) > 0 && !slices.Contains(m.To, w.user) {
+			return
+		}
 		select {
 		case w.ch <- ev:
 		default:
+			w.lost.Store(true)
 		}
 	}
 }
@@ -624,7 +657,7 @@ func imUnread(e *core.RequestEvent) error {
 	per := int(imQueryInt(e, "limit"))
 
 	// a few events: the first ones can be system messages or messages of an archived conversation
-	w := &imEventWaiter{ch: make(chan imsvc.Event, 8)}
+	w := &imEventWaiter{ch: make(chan imsvc.Event, 8), user: user}
 	if wait > 0 {
 		defer svc.Watch(user, w)()
 	}
@@ -640,13 +673,25 @@ func imUnread(e *core.RequestEvent) error {
 			case ev := <-w.ch:
 				if found, ok := svc.UnreadFromEvent(user, ev); ok {
 					items = found
+				} else if w.lost.Swap(false) {
+					if items, err = svc.Unread(user, per); err != nil {
+						return imError(e, err)
+					}
 				}
 			case <-timer.C:
-				return e.JSON(http.StatusOK, map[string]any{"items": items})
+				return imInbox(e, svc, items)
 			case <-e.Request.Context().Done():
-				return e.JSON(http.StatusOK, map[string]any{"items": items})
+				return imInbox(e, svc, items)
 			}
 		}
+	}
+	return imInbox(e, svc, items)
+}
+
+// imInbox writes the inbox, with compact=true in the form made for agents.
+func imInbox(e *core.RequestEvent, svc *imsvc.Service, items []imsvc.UnreadConversation) error {
+	if e.Request.URL.Query().Get("compact") == "true" {
+		return e.JSON(http.StatusOK, map[string]any{"items": svc.CompactUnread(items)})
 	}
 	return e.JSON(http.StatusOK, map[string]any{"items": items})
 }
@@ -965,12 +1010,14 @@ type imFrame struct {
 	Metadata     map[string]any `json:"metadata"`
 
 	// call frames
-	Action string          `json:"action"`
-	Media  string          `json:"media"`
-	Sid    string          `json:"sid"`
-	To     string          `json:"to"`
-	Users  []string        `json:"users"`
-	Data   json.RawMessage `json:"data"`
+	Action      string          `json:"action"`
+	Media       string          `json:"media"`
+	Sid         string          `json:"sid"`
+	To          string          `json:"to"`
+	Users       []string        `json:"users"`
+	Data        json.RawMessage `json:"data"`
+	Recipients  []string        `json:"recipients"`  // "to" is the target of a call signal
+	MessageType string          `json:"messageType"` // "type" is the type of the frame
 }
 
 func (s *imSession) reply(ref string, ev imsvc.Event) {
@@ -1015,7 +1062,7 @@ func (s *imSession) handle(app core.App, payload []byte) {
 			s.reply(f.Ref, imsvc.Event{"type": "error", "code": imsvc.ErrForbidden, "message": "A support chat visitor can only use its own conversation."})
 			return
 		}
-		in := imsvc.SendInput{Conversation: f.Conversation, Encrypted: f.Encrypted, ClientId: f.ClientId, Body: f.Body, ReplyTo: f.ReplyTo, Metadata: f.Metadata}
+		in := imsvc.SendInput{Conversation: f.Conversation, Encrypted: f.Encrypted, ClientId: f.ClientId, Body: f.Body, ReplyTo: f.ReplyTo, Metadata: f.Metadata, Type: f.MessageType, To: f.Recipients}
 		if in.Conversation == "" {
 			var peer string
 			if peer, _, err = s.svc.ResolveUser(s.user, f.Peer); err == nil {

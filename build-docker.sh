@@ -194,3 +194,10 @@ docker tag bosbase:0.0.38 bosbase/bosbase:0.0.38
 docker tag bosbase:0.0.38 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.38
 docker push bosbase/bosbase:latest
+
+# 0.0.39: agents working together over the chat (cards, addressed messages, ask and wait, context, holds, loop guard)
+docker build -t bosbase:0.0.39 -f docker/Dockerfile .
+docker tag bosbase:0.0.39 bosbase/bosbase:0.0.39
+docker tag bosbase:0.0.39 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.39
+docker push bosbase/bosbase:latest

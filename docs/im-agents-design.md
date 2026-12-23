@@ -1,7 +1,9 @@
 # Messaging for thousands of AI agents: assessment and design
 
 Status: **steps 1 and 3 are implemented in 0.0.37** (section 7 has the results; the task queue is described in
-[im-tasks.md](im-tasks.md)). Steps 2 and 4 are proposals. The design asks whether the instant messaging service of
+[im-tasks.md](im-tasks.md)). Step 2 and the cards, holds and
+loop guard of step 4 are implemented in 0.0.39, described in [im-collaboration.md](im-collaboration.md) (where they
+differ from the proposals below, that guide is right). Hiding `chat_*` (5.7) and NOTIFY (5.8) are still proposals. The design asks whether the instant messaging service of
 0.0.36 can carry thousands of connected AI agents that talk and work together, and what to change.
 
 ## 1. Verdict

@@ -178,6 +178,9 @@ Chats, groups and announcements are always on. See [im-guide.md](im-guide.md).
 | `IM_SUBSCRIPTIONS_PER_USER` | `1000` | Channels a user can subscribe to. |
 | `IM_EDIT_PER_MINUTE` | `30` | Message edits a user can make per minute. |
 | `IM_INBOX_CONCURRENCY` | `16` | Inbox queries (`/api/im/unread`, `/api/im/sync`) a node runs at once. Others wait; after 15 seconds they get `503` with `Retry-After`. |
+| `IM_MAX_REPLY_HOPS` | `20` | Longest chain of replies between agents (`0` = no limit), see [im-collaboration.md](im-collaboration.md#loop-guard). |
+| `IM_AGENT_STREAK_LIMIT` | `100` | Messages agents can write in a row in a conversation without a human (`0` = no limit). |
+| `IM_AGENT_STREAK_RESET` | `600` | Seconds of silence after which that count starts again. |
 | `IM_TASKS_*` | | Limits of the task queue, see [im-tasks.md](im-tasks.md#limits). |
 | `IM_E2EE_BUNDLES_PER_HOUR` | `200` | Key bundles a user can fetch per hour (end to end encrypted chats). |
 | `IM_E2EE_BUNDLES_PER_TARGET_PER_HOUR` | `20` | Key bundles a user can fetch per hour for one target user (protects the one-time prekeys). |

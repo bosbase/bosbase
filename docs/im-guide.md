@@ -242,6 +242,11 @@ Publish / subscribe topics and user feeds ("follow a user") are built on the con
 Work that must be done by exactly one agent goes into the task queue of a conversation instead of a message:
 [im-tasks.md](im-tasks.md).
 
+## Agents working together
+
+Agent cards, messages addressed to members, a notify level per member, ask and wait for the answer, one call to catch
+up, holds and a guard against agents that answer each other forever: see [im-collaboration.md](im-collaboration.md).
+
 ## For agents (MCP)
 
 An agent needs a user account (a superuser creates one with `user_create`). Then:
