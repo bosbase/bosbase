@@ -3,10 +3,12 @@ package validators
 import (
 	"database/sql"
 	"errors"
+	"regexp"
 	"strings"
 
 	"dbx"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // UniqueId checks whether a field string id already exists in the specified table.
@@ -54,6 +56,14 @@ func NormalizeUniqueIndexError(err error, tableOrAlias string, fieldNames []stri
 		return err
 	}
 
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && strings.EqualFold(pgErr.TableName, tableOrAlias) {
+		if normalizedErrs := pgUniqueErrors(pgErr.Detail, fieldNames); len(normalizedErrs) > 0 {
+			return normalizedErrs
+		}
+		return err
+	}
+
 	msg := strings.ToLower(err.Error())
 
 	// check for unique constraint failure
@@ -77,4 +87,32 @@ func NormalizeUniqueIndexError(err error, tableOrAlias string, fieldNames []stri
 	}
 
 	return err
+}
+
+var (
+	// eg. `Key (lower(email::text), "createdBy")=(a@b.c, x) already exists.`
+	pgUniqueKeyRegex = regexp.MustCompile(`^Key \((.+?)\)=\(`)
+	// casts and functions of expression indexes, which are not column names
+	pgExpressionRegex = regexp.MustCompile(`::\w+|\w+\(`)
+	pgWordRegex       = regexp.MustCompile(`\w+`)
+)
+
+// pgUniqueErrors returns the field errors of a PostgreSQL unique violation detail.
+func pgUniqueErrors(detail string, fieldNames []string) validation.Errors {
+	result := validation.Errors{}
+
+	matches := pgUniqueKeyRegex.FindStringSubmatch(detail)
+	if matches == nil {
+		return result
+	}
+
+	for _, column := range pgWordRegex.FindAllString(pgExpressionRegex.ReplaceAllString(matches[1], " "), -1) {
+		for _, name := range fieldNames {
+			if strings.EqualFold(column, name) {
+				result[name] = validation.NewError("validation_not_unique", "Value must be unique")
+			}
+		}
+	}
+
+	return result
 }

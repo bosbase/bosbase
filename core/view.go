@@ -40,6 +40,12 @@ func (app *BaseApp) SaveView(name string, selectQuery string) error {
 	defer invalidateTableExistsCache(app, name)
 
 	return app.RunInTransaction(func(txApp App) error {
+		// the views that select from this one have to be recreated after it
+		restoreViews, err := suspendDependentViews(txApp, name)
+		if err != nil {
+			return err
+		}
+
 		// delete old view (if exists)
 		if err := txApp.DeleteView(name); err != nil {
 			return err
@@ -73,7 +79,7 @@ func (app *BaseApp) SaveView(name string, selectQuery string) error {
 			return err
 		}
 
-		return nil
+		return restoreViews()
 	})
 }
 
@@ -184,7 +190,7 @@ func (app *BaseApp) FindRecordByViewFile(viewCollectionModelOrIdentifier any, fi
 		query.AndWhere(dbx.HashExp{cleanFieldName: filename})
 	} else {
 		query.InnerJoin(
-			fmt.Sprintf(`%s as {{_je_file}}`, dbutils.JSONEach(cleanFieldName)),
+			fmt.Sprintf(`LATERAL %s as {{_je_file}}`, dbutils.JSONEach(cleanFieldName)),
 			dbx.HashExp{"_je_file.value": filename},
 		)
 	}

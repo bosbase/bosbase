@@ -218,8 +218,8 @@ func TestIndexBuild(t *testing.T) {
 				},
 				Where: "test = 1 OR test = 2",
 			},
-			// PostgreSQL has no NOCASE collation so it is omitted
-			"CREATE UNIQUE INDEX IF NOT EXISTS \"schema\".\"index\" ON \"table\" (\n  \"col1\" ASC,\n  \"col2\" DESC,\n  " + `json_extract("col3", "$.a")` + "\n) WHERE test = 1 OR test = 2",
+			// the stored definition keeps NOCASE, only the executed statement translates it
+			"CREATE UNIQUE INDEX IF NOT EXISTS \"schema\".\"index\" ON \"table\" (\n  \"col1\" COLLATE NOCASE ASC,\n  \"col2\" DESC,\n  " + `json_extract("col3", "$.a")` + " COLLATE NOCASE\n) WHERE test = 1 OR test = 2",
 		},
 	}
 
@@ -230,6 +230,16 @@ func TestIndexBuild(t *testing.T) {
 				t.Fatalf("Expected \n%v \ngot \n%v", s.expected, result)
 			}
 		})
+	}
+}
+
+func TestIndexBuildForDriverPostgres(t *testing.T) {
+	index := dbutils.ParseIndex("CREATE UNIQUE INDEX idx ON test (`email` COLLATE nocase) WHERE `email` != '' AND note != '`'")
+
+	expected := `CREATE UNIQUE INDEX "idx" ON "test" (LOWER(("email")::text)) WHERE "email" != '' AND note != ''` + "`'"
+
+	if result := index.BuildForDriver("pgx"); result != expected {
+		t.Fatalf("Expected\n%s\ngot\n%s", expected, result)
 	}
 }
 

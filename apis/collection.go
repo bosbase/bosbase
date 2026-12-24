@@ -176,6 +176,11 @@ func collectionDelete(e *core.RequestEvent) error {
 				msg += " probably due to existing reference in " + strings.Join(names, ", ")
 			}
 
+			// PostgreSQL "dependent objects still exist"
+			if strings.Contains(err.Error(), "2BP01") {
+				msg += ". Delete or change the view collections that select from it first"
+			}
+
 			return e.BadRequestError(msg, err)
 		}
 

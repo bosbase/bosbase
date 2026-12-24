@@ -19,6 +19,10 @@ type IndexColumn struct {
 	Sort    string `json:"sort"`
 }
 
+// backtickIdentifierRegex matches string literals and quoted identifiers, so that
+// backticks inside of literals are left untouched.
+var backtickIdentifierRegex = regexp.MustCompile("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|`[^`]*`")
+
 // Index represents a single parsed SQL CREATE INDEX expression.
 type Index struct {
 	SchemaName string        `json:"schemaName"`
@@ -39,11 +43,18 @@ func (idx Index) IsValid() bool {
 //
 // Returns empty string if idx.IsValid() is false.
 // This project uses PostgreSQL exclusively.
+// The result is the definition to store in the collection: it keeps
+// "COLLATE NOCASE", which BuildForDriver translates for PostgreSQL.
 func (idx Index) Build() string {
-	return idx.BuildForDriver("pgx")
+	return idx.build("pgx", false)
 }
 
+// BuildForDriver returns the "CREATE INDEX" statement to execute with the driver.
 func (idx Index) BuildForDriver(driver string) string {
+	return idx.build(driver, true)
+}
+
+func (idx Index) build(driver string, execute bool) string {
 	if !idx.IsValid() {
 		return ""
 	}
@@ -110,18 +121,26 @@ func (idx Index) BuildForDriver(driver string) string {
 			str.WriteString(",\n  ")
 		}
 
-		if strings.Contains(trimmedColName, "(") || strings.Contains(trimmedColName, " ") || strings.HasPrefix(trimmedColName, "[[") {
-			str.WriteString(trimmedColName)
-		} else {
-			str.WriteString(quoteIdentifier(trimmedColName))
+		// PostgreSQL has no NOCASE collation: index the lower cased value instead,
+		// which is also how the case insensitive lookups compare it
+		nocase := isPostgres && strings.EqualFold(col.Collate, "nocase")
+		if nocase && !execute {
+			nocase = false
 		}
 
+		expr := trimmedColName
+		if !strings.Contains(expr, "(") && !strings.Contains(expr, " ") && !strings.HasPrefix(expr, "[[") {
+			expr = quoteIdentifier(expr)
+		}
+		if nocase {
+			expr = "LOWER((" + expr + ")::text)"
+		}
+		str.WriteString(expr)
+
 		if col.Collate != "" {
-			if isPostgres && strings.EqualFold(col.Collate, "nocase") {
-				// handled via LOWER() expressions elsewhere
-			} else {
+			if !nocase {
 				str.WriteString(" COLLATE ")
-				if isPostgres {
+				if isPostgres && !strings.EqualFold(col.Collate, "nocase") {
 					str.WriteString(quoteIdentifier(col.Collate))
 				} else {
 					str.WriteString(col.Collate)
@@ -145,7 +164,16 @@ func (idx Index) BuildForDriver(driver string) string {
 
 	if idx.Where != "" {
 		str.WriteString(" WHERE ")
-		str.WriteString(idx.Where)
+		if isPostgres {
+			str.WriteString(backtickIdentifierRegex.ReplaceAllStringFunc(idx.Where, func(m string) string {
+				if m[0] != '`' {
+					return m // string literal or already double quoted identifier
+				}
+				return `"` + strings.ReplaceAll(m[1:len(m)-1], `"`, `""`) + `"`
+			}))
+		} else {
+			str.WriteString(idx.Where)
+		}
 	}
 
 	return str.String()

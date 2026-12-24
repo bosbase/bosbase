@@ -229,3 +229,10 @@ docker tag bosbase:0.0.43 bosbase/bosbase:0.0.43
 docker tag bosbase:0.0.43 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.43
 docker push bosbase/bosbase:latest
+
+# 0.0.44: case-insensitive unique indexes, unique errors per field and fixes around view collections
+docker build -t bosbase:0.0.44 -f docker/Dockerfile .
+docker tag bosbase:0.0.44 bosbase/bosbase:0.0.44
+docker tag bosbase:0.0.44 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.44
+docker push bosbase/bosbase:latest

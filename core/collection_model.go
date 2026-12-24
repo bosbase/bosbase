@@ -928,8 +928,9 @@ func onCollectionSaveExecute(e *CollectionEvent) error {
 				return err
 			}
 
-			// delete old renamed view
-			if oldCollection != nil {
+			// delete old renamed view (with an unchanged name SaveView replaces
+			// it and keeps the views that select from it)
+			if oldCollection != nil && oldCollection.Name != e.Collection.Name {
 				if err := e.App.DeleteView(oldCollection.Name); err != nil {
 					return err
 				}

@@ -159,6 +159,8 @@ func normalizeSingleVsMultipleFieldChanges(app App, newCollection *Collection, o
 	}
 
 	return app.RunInTransaction(func(txApp App) error {
+		var restoreViews func() error
+
 		for _, newField := range newCollection.Fields {
 			var err error
 			// allow to continue even if there is no old field for the cases
@@ -177,6 +179,13 @@ func normalizeSingleVsMultipleFieldChanges(app App, newCollection *Collection, o
 
 			if isOldMultiple == isNewMultiple {
 				continue // no change
+			}
+
+			if restoreViews == nil {
+				restoreViews, err = suspendDependentViews(txApp, newCollection.Name)
+				if err != nil {
+					return err
+				}
 			}
 
 			// -------------------------------------------------------
@@ -247,6 +256,10 @@ func normalizeSingleVsMultipleFieldChanges(app App, newCollection *Collection, o
 			if err != nil {
 				return err
 			}
+		}
+
+		if restoreViews != nil {
+			return restoreViews()
 		}
 
 		return nil

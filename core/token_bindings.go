@@ -245,6 +245,9 @@ func setupTokenBindingsSchema(app App) error {
 		}
 	}
 
+	// the "no such table" result of the check above could still be cached
+	invalidateTableExistsCache(app, TokenBindingsTableName)
+
 	return nil
 }
 

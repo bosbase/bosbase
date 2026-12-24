@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.16.0
+
+- Server 0.0.44+: a `COLLATE NOCASE` unique index is enforced case-insensitively, a duplicate value returns `validation_not_unique` on its field, and fields and views that other views select from can be changed. The Compose template pins 0.0.44.
+
 ## 1.15.0
 
 - Server 0.0.43+: application backups include the database and can be restored (archives of older servers don't contain it). Script execution permissions work for regular users and guests; only functions defined in the script can be called. The Compose template pins 0.0.43.
