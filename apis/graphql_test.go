@@ -18,8 +18,8 @@ func TestGraphQLRecordsQuery(t *testing.T) {
 	t.Parallel()
 
 	query := `
-		query RecordById($id: String!) {
-			records(collection: "demo1", filter: "id = $id", expand: ["rel_many"], perPage: 2) {
+		query RecordById($filter: String!) {
+			records(collection: "demo1", filter: $filter, expand: ["rel_many"], perPage: 2) {
 				totalItems
 				items { id data }
 			}
@@ -29,7 +29,7 @@ func TestGraphQLRecordsQuery(t *testing.T) {
 		Name:   "GraphQL records filtered with expand",
 		Method: http.MethodPost,
 		URL:    "/api/graphql",
-		Body:   newGraphqlBody(t, query, map[string]any{"id": "al1h9ijdeojtsjy"}),
+		Body:   newGraphqlBody(t, query, map[string]any{"filter": "id = 'al1h9ijdeojtsjy'"}),
 		Headers: map[string]string{
 			"Content-Type":  "application/json",
 			"Authorization": superuserToken,
@@ -39,7 +39,8 @@ func TestGraphQLRecordsQuery(t *testing.T) {
 			`"totalItems":1`,
 			`"id":"al1h9ijdeojtsjy"`,
 			`"text":"test2"`,
-			`"rel_many":[{"id":"bgs820n361vj1qd"`,
+			`"rel_many":[{`,
+			`"id":"bgs820n361vj1qd"`,
 		},
 	}
 

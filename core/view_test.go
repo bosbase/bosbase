@@ -42,7 +42,8 @@ func TestDeleteView(t *testing.T) {
 		{"", true},
 		{"demo1", true},    // not a view table
 		{"missing", false}, // missing or already deleted
-		{"view1", false},   // existing
+		{"view1", true},    // another view selects from it
+		{"view2", false},   // existing
 		{"VieW1", false},   // view names are case insensitives
 	}
 
@@ -130,7 +131,7 @@ func TestSaveView(t *testing.T) {
 		{
 			"simple select query (+ trimmed semicolon)",
 			"123Test",
-			";select *, count(id) as c  from " + core.CollectionNameSuperusers + ";",
+			";select *, count(id) as c  from " + core.CollectionNameSuperusers + " group by id;",
 			false,
 			[]string{
 				"id", "created", "updated",
@@ -278,20 +279,20 @@ func TestCreateViewFields(t *testing.T) {
 					"id",
 					"created",
 					"updated",
-					[text],
-					` + "`bool`" + `,
+					"text",
+					"bool",
 					"url",
 					"select_one",
 					"select_many",
 					"file_one",
 					"demo1"."file_many",
-					` + "`demo1`." + "`number`" + ` number_alias,
+					"demo1"."number" number_alias,
 					"email",
 					"datetime",
 					"json",
 					"rel_one",
 					"rel_many",
-					'single_quoted_custom_literal' as 'single_quoted_column'
+					'single_quoted_custom_literal' as "single_quoted_column"
 				from demo1
 			`,
 			false,
@@ -317,7 +318,7 @@ func TestCreateViewFields(t *testing.T) {
 		},
 		{
 			"query with indirect relations fields",
-			"select a.id, b.id as bid, b.created from demo1 as a left join demo2 b",
+			"select a.id, b.id as bid, b.created from demo1 as a left join demo2 b on true",
 			false,
 			map[string]string{
 				"id":      core.FieldTypeText,
@@ -337,11 +338,11 @@ func TestCreateViewFields(t *testing.T) {
 					` + core.CollectionNameSuperusers + `.id as eid,
 					` + core.CollectionNameSuperusers + `.email
 				from demo1 a, demo2 as b
-				left join demo3 lj on lj.id = 123
-				inner join demo4 as ij on ij.id = 123
-				join ` + core.CollectionNameSuperusers + `
+				left join demo3 lj on lj.id = '123'
+				inner join demo4 as ij on ij.id = '123'
+				join ` + core.CollectionNameSuperusers + ` on true
 				where 1=1
-				group by a.id
+				group by a.id, b.id, lj.id, ij.id, ` + core.CollectionNameSuperusers + `.id
 				limit 10
 			`,
 			false,
@@ -368,17 +369,16 @@ func TestCreateViewFields(t *testing.T) {
 				cast(a.id as text) cast_text,
 				cast(a.id as bool) cast_bool,
 				cast(a.id as boolean) cast_boolean,
-				avg(a.id) avg,
-				sum(a.id) sum,
-				total(a.id) total,
-				min(a.id) min,
-				max(a.id) max
-			from demo1 a`,
+				avg(a.number) avg,
+				sum(a.number) sum,
+				min(a.number) min,
+				max(a.number) max
+			from demo1 a
+			group by a.id`,
 			false,
 			map[string]string{
 				"id":           core.FieldTypeText,
 				"count":        core.FieldTypeNumber,
-				"total":        core.FieldTypeNumber,
 				"cast_int":     core.FieldTypeNumber,
 				"cast_integer": core.FieldTypeNumber,
 				"cast_real":    core.FieldTypeNumber,
@@ -407,7 +407,8 @@ func TestCreateViewFields(t *testing.T) {
 						end
 					) as int
 				) as cast_int
-			from demo1 a`,
+			from demo1 a
+			group by a.id`,
 			false,
 			map[string]string{
 				"id":       core.FieldTypeText,
@@ -433,11 +434,11 @@ func TestCreateViewFields(t *testing.T) {
 					a.id,
 					a.username,
 					a.email,
-					a.emailVisibility,
+					a."emailVisibility",
 					a.verified,
 					demo1.id relid
 				from users a
-				left join demo1
+				left join demo1 on true
 			`,
 			false,
 			map[string]string{
@@ -498,7 +499,7 @@ func TestCreateViewFields(t *testing.T) {
 				b.text as alias3,
 				b.text as alias4
 			from demo1 a
-			left join demo1 as b`,
+			left join demo1 as b on true`,
 			false,
 			map[string]string{
 				"id":     core.FieldTypeText,

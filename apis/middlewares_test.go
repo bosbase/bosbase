@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bosbase/bosbase-enterprise/apis"
 	"github.com/bosbase/bosbase-enterprise/core"
@@ -273,6 +274,9 @@ func TestActivityLoggerStoresSuccessRequestsAboveMinLevel(t *testing.T) {
 		ExpectedStatus:  http.StatusOK,
 		ExpectedContent: []string{"ok"},
 		AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+			// the middleware writes the log in the background
+			time.Sleep(500 * time.Millisecond)
+
 			handler, ok := app.Logger().Handler().(*logger.BatchHandler)
 			if !ok {
 				t.Fatalf("expected BatchHandler, got %T", app.Logger().Handler())
@@ -351,6 +355,9 @@ func TestActivityLoggerStoresPostBody(t *testing.T) {
 		ExpectedStatus:  http.StatusOK,
 		ExpectedContent: []string{},
 		AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+			// the middleware writes the log in the background
+			time.Sleep(500 * time.Millisecond)
+
 			handler, ok := app.Logger().Handler().(*logger.BatchHandler)
 			if !ok {
 				t.Fatalf("expected BatchHandler, got %T", app.Logger().Handler())
@@ -425,9 +432,12 @@ func TestActivityLoggerSkipsHealthEndpoint(t *testing.T) {
 		},
 		ExpectedStatus: http.StatusOK,
 		ExpectedContent: []string{
-			`"status":"ok"`,
+			`"message":"API is healthy."`,
 		},
 		AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+			// the middleware writes the log in the background
+			time.Sleep(500 * time.Millisecond)
+
 			handler, ok := app.Logger().Handler().(*logger.BatchHandler)
 			if !ok {
 				t.Fatalf("expected BatchHandler, got %T", app.Logger().Handler())

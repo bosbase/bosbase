@@ -118,7 +118,7 @@ func TestCollectionsRegisterSQLTables(t *testing.T) {
 			},
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
-				`"message":"Failed to register SQL tables: table invalid_projects id column must be a TEXT primary key"`,
+				`"message":"Failed to register SQL tables: failed to build collection for invalid_projects: table invalid_projects id column must be a TEXT primary key."`,
 			},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {
 				if c, _ := app.FindCollectionByNameOrId("invalid_projects"); c != nil {

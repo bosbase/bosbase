@@ -46,8 +46,8 @@ func TestNewCollection(t *testing.T) {
 				`"listRule":""`,
 				`"viewRule":""`,
 				`"createRule":"@request.auth.id != ''"`,
-				`"updateRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
-				`"deleteRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
+				`"updateRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
+				`"deleteRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
 			},
 		},
 		{
@@ -70,8 +70,8 @@ func TestNewCollection(t *testing.T) {
 				`"listRule":""`,
 				`"viewRule":""`,
 				`"createRule":"@request.auth.id != ''"`,
-				`"updateRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
-				`"deleteRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
+				`"updateRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
+				`"deleteRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
 			},
 		},
 		{
@@ -91,8 +91,8 @@ func TestNewCollection(t *testing.T) {
 				`"listRule":""`,
 				`"viewRule":""`,
 				`"createRule":"@request.auth.id != ''"`,
-				`"updateRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
-				`"deleteRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
+				`"updateRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
+				`"deleteRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
 			},
 		},
 		{
@@ -202,20 +202,11 @@ func TestCollectionIdFieldDefaultsAfterLoad(t *testing.T) {
 		t.Fatalf("expected updated field OnCreate=true and OnUpdate=true, got %v/%v", updatedField.OnCreate, updatedField.OnUpdate)
 	}
 
-	createdByField, _ := collection.Fields.GetByName(core.FieldNameCreatedBy).(*core.TextField)
-	if createdByField == nil {
-		t.Fatal("createdBy field not found")
-	}
-	if !createdByField.System || createdByField.Hidden {
-		t.Fatalf("expected createdBy field to be system and visible, got %v/%v", createdByField.System, createdByField.Hidden)
-	}
-
-	updatedByField, _ := collection.Fields.GetByName(core.FieldNameUpdatedBy).(*core.TextField)
-	if updatedByField == nil {
-		t.Fatal("updatedBy field not found")
-	}
-	if !updatedByField.System || updatedByField.Hidden {
-		t.Fatalf("expected updatedBy field to be system and visible, got %v/%v", updatedByField.System, updatedByField.Hidden)
+	// the audit user fields are added only to new collections
+	for _, name := range []string{core.FieldNameCreatedBy, core.FieldNameUpdatedBy} {
+		if collection.Fields.GetByName(name) != nil {
+			t.Fatalf("didn't expect %s to be added to an existing collection", name)
+		}
 	}
 }
 
@@ -242,8 +233,8 @@ func TestNewBaseCollection(t *testing.T) {
 				`"listRule":""`,
 				`"viewRule":""`,
 				`"createRule":"@request.auth.id != ''"`,
-				`"updateRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
-				`"deleteRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
+				`"updateRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
+				`"deleteRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
 			},
 		},
 		{
@@ -262,8 +253,8 @@ func TestNewBaseCollection(t *testing.T) {
 				`"listRule":""`,
 				`"viewRule":""`,
 				`"createRule":"@request.auth.id != ''"`,
-				`"updateRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
-				`"deleteRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
+				`"updateRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
+				`"deleteRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
 			},
 		},
 	}
@@ -862,7 +853,7 @@ func TestCollectionDBExport(t *testing.T) {
 		},
 		{
 			core.CollectionTypeBase,
-			`{"createRule":"1=3","created":"2024-07-01 01:02:03.456Z","deleteRule":"1=5","fields":[{"hidden":false,"id":"f1_id","name":"f1","presentable":false,"required":false,"system":true,"type":"bool"},{"hidden":false,"id":"f2_id","name":"f2","presentable":false,"required":true,"system":false,"type":"bool"}],"id":"test_id","indexes":["CREATE INDEX idx1 on test_name(id)","CREATE INDEX idx2 on test_name(id)"],"listRule":"1=1","name":"test_name","options":"{}","system":true,"type":"base","updateRule":"1=4","updated":"2024-07-01 01:02:03.456Z","viewRule":"1=7"}`,
+			`{"createRule":"1=3","created":"2024-07-01 01:02:03.456Z","deleteRule":"1=5","fields":[{"hidden":false,"id":"f1_id","name":"f1","presentable":false,"required":false,"system":true,"type":"bool"},{"hidden":false,"id":"f2_id","name":"f2","presentable":false,"required":true,"system":false,"type":"bool"}],"id":"test_id","indexes":["CREATE INDEX idx1 on test_name(id)","CREATE INDEX idx2 on test_name(id)"],"listRule":"1=1","name":"test_name","options":{},"system":true,"type":"base","updateRule":"1=4","updated":"2024-07-01 01:02:03.456Z","viewRule":"1=7"}`,
 		},
 		{
 			core.CollectionTypeView,
@@ -991,7 +982,7 @@ func TestCollectionDelete(t *testing.T) {
 			name:                   "base with references with disabled integrity checks",
 			collection:             "demo1",
 			disableIntegrityChecks: true,
-			expectError:            false,
+			expectError:            true, // PostgreSQL keeps the dependency of the views
 		},
 		{
 			name:        "base without references",
@@ -1007,7 +998,7 @@ func TestCollectionDelete(t *testing.T) {
 			name:                   "view with references with disabled integrity checks",
 			collection:             "view1",
 			disableIntegrityChecks: true,
-			expectError:            false,
+			expectError:            true, // PostgreSQL keeps the dependency of the views
 		},
 		{
 			name:                   "view without references",
@@ -1382,6 +1373,7 @@ func TestCollectionSaveModel(t *testing.T) {
 			expectError: false,
 			expectColumns: []string{
 				"id", "example",
+				"created", "updated", "createdBy", "updatedBy",
 			},
 		},
 		{
@@ -1398,6 +1390,7 @@ func TestCollectionSaveModel(t *testing.T) {
 			expectColumns: []string{
 				"id", "email", "tokenKey", "password",
 				"verified", "emailVisibility", "example",
+				"created", "updated",
 			},
 		},
 		{
@@ -1479,6 +1472,7 @@ func TestCollectionSaveModel(t *testing.T) {
 			expectError: false,
 			expectColumns: []string{
 				"id", "email", "emailVisibility", "password", "tokenKey", "verified",
+				"created", "updated",
 			},
 		},
 	}
@@ -1542,8 +1536,13 @@ func TestCollectionSaveModel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(indexes) != len(collection.Indexes) {
-				t.Fatalf("Expected %d indexes, got %d", len(collection.Indexes), len(indexes))
+			// besides the collection indexes there is the one of the primary key
+			expectedIndexes := len(collection.Indexes)
+			if !collection.IsView() {
+				expectedIndexes++
+			}
+			if len(indexes) != expectedIndexes {
+				t.Fatalf("Expected %d indexes, got %d", expectedIndexes, len(indexes))
 			}
 			for _, idx := range collection.Indexes {
 				parsed := dbutils.ParseIndex(idx)
@@ -1625,67 +1624,128 @@ func TestCollectionSaveViewWrapping(t *testing.T) {
 		{
 			"no wrapping - text field",
 			"select text as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select text as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT demo1.text AS id,
+            demo1.bool
+           FROM demo1) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - id field",
 			"select text as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select text as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT demo1.text AS id,
+            demo1.bool
+           FROM demo1) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - relation field",
 			"select rel_one as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select rel_one as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT demo1.rel_one AS id,
+            demo1.bool
+           FROM demo1) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - select field",
 			"select select_many as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select select_many as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT unnamed_subquery_1.id::text AS id,
+            unnamed_subquery_1.bool
+           FROM ( SELECT demo1.select_many AS id,
+                    demo1.bool
+                   FROM demo1) unnamed_subquery_1) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - email field",
 			"select email as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select email as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT demo1.email AS id,
+            demo1.bool
+           FROM demo1) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - datetime field",
 			"select datetime as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select datetime as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT demo1.datetime AS id,
+            demo1.bool
+           FROM demo1) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - url field",
 			"select url as id, bool from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select url as id, bool from demo1)",
+			` SELECT id,
+    bool
+   FROM ( SELECT demo1.url AS id,
+            demo1.bool
+           FROM demo1) unnamed_subquery;`,
 		},
 		{
 			"wrapping - bool field",
 			"select bool as id, text as txt, url from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (SELECT CAST(`id` as TEXT) `id`,`txt`,`url` FROM (select bool as id, text as txt, url from demo1))",
+			` SELECT id,
+    txt,
+    url
+   FROM ( SELECT unnamed_subquery_1.id::text AS id,
+            unnamed_subquery_1.txt,
+            unnamed_subquery_1.url
+           FROM ( SELECT demo1.bool AS id,
+                    demo1.text AS txt,
+                    demo1.url
+                   FROM demo1) unnamed_subquery_1) unnamed_subquery;`,
 		},
 		{
 			"wrapping - bool field (different order)",
 			"select text as txt, url, bool as id from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (SELECT `txt`,`url`,CAST(`id` as TEXT) `id` FROM (select text as txt, url, bool as id from demo1))",
+			` SELECT txt,
+    url,
+    id
+   FROM ( SELECT unnamed_subquery_1.txt,
+            unnamed_subquery_1.url,
+            unnamed_subquery_1.id::text AS id
+           FROM ( SELECT demo1.text AS txt,
+                    demo1.url,
+                    demo1.bool AS id
+                   FROM demo1) unnamed_subquery_1) unnamed_subquery;`,
 		},
 		{
 			"wrapping - json field",
 			"select json as id, text, url from demo1",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (SELECT CAST(`id` as TEXT) `id`,`text`,`url` FROM (select json as id, text, url from demo1))",
+			` SELECT id,
+    text,
+    url
+   FROM ( SELECT unnamed_subquery_1.id::text AS id,
+            unnamed_subquery_1.text,
+            unnamed_subquery_1.url
+           FROM ( SELECT demo1."json" AS id,
+                    demo1.text,
+                    demo1.url
+                   FROM demo1) unnamed_subquery_1) unnamed_subquery;`,
 		},
 		{
 			"wrapping - numeric id",
 			"select 1 as id",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (SELECT CAST(`id` as TEXT) `id` FROM (select 1 as id))",
+			` SELECT id
+   FROM ( SELECT unnamed_subquery_1.id::text AS id
+           FROM ( SELECT 1 AS id) unnamed_subquery_1) unnamed_subquery;`,
 		},
 		{
 			"wrapping - expresion",
 			"select ('test') as id",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (SELECT CAST(`id` as TEXT) `id` FROM (select ('test') as id))",
+			` SELECT id
+   FROM ( SELECT 'test'::text AS id) unnamed_subquery;`,
 		},
 		{
 			"no wrapping - cast as text",
 			"select cast('test' as text) as id",
-			"CREATE VIEW `test_wrapping` AS SELECT * FROM (select cast('test' as text) as id)",
+			` SELECT id
+   FROM ( SELECT 'test'::text AS id) unnamed_subquery;`,
 		},
 	}
 
@@ -1705,9 +1765,7 @@ func TestCollectionSaveViewWrapping(t *testing.T) {
 			var sql string
 
 			rowErr := app.ConcurrentDB().NewQuery(`
-				SELECT pg_get_viewdef(oid, true) AS sql 
-				FROM pg_catalog.pg_views 
-				WHERE schemaname = current_schema() AND viewname = {:name}
+				SELECT pg_get_viewdef(to_regclass(quote_ident({:name})), true) AS sql
 			`).Bind(dbx.Params{"name": viewName}).Row(&sql)
 			if rowErr != nil {
 				t.Fatalf("Failed to retrieve view sql: %v", rowErr)

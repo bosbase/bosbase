@@ -55,8 +55,8 @@ func TestSyncRecordTableSchema(t *testing.T) {
 			"new base collection",
 			baseCol,
 			nil,
-			[]string{"id", "test"},
-			0,
+			[]string{"id", "test", "created", "updated", "createdBy", "updatedBy"},
+			1, // the primary key
 		},
 		{
 			"new auth collection",
@@ -64,23 +64,23 @@ func TestSyncRecordTableSchema(t *testing.T) {
 			nil,
 			[]string{
 				"id", "test", "email", "verified",
-				"emailVisibility", "tokenKey", "password",
+				"emailVisibility", "tokenKey", "password", "created", "updated",
 			},
-			3,
+			4, // including the primary key
 		},
 		{
 			"no changes",
 			oldCollection,
 			oldCollection,
 			[]string{"id", "created", "updated", "title", "active"},
-			3,
+			4,
 		},
 		{
 			"renamed table, deleted column, renamed columnd and new column",
 			updatedCollection,
 			oldCollection,
 			[]string{"id", "created", "updated", "title_renamed", "new_field"},
-			1,
+			2,
 		},
 	}
 
@@ -179,13 +179,13 @@ func TestSingleVsMultipleValuesNormalization(t *testing.T) {
 	}
 
 	tableInfoExpectations := map[string]string{
-		"select_one":   `'[]'`,
-		"select_many":  `''`,
-		"file_one":     `'[]'`,
-		"file_many":    `''`,
-		"rel_one":      `'[]'`,
-		"rel_many":     `''`,
-		"new_multiple": `'[]'`,
+		"select_one":   `'[]'::jsonb`,
+		"select_many":  `''::text`,
+		"file_one":     `'[]'::jsonb`,
+		"file_many":    `''::text`,
+		"rel_one":      `'[]'::jsonb`,
+		"rel_many":     `''::text`,
+		"new_multiple": `'[]'::jsonb`,
 	}
 	for col, dflt := range tableInfoExpectations {
 		t.Run("check default for "+col, func(t *testing.T) {

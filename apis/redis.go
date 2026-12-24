@@ -128,6 +128,10 @@ func (s *redisService) getClient() (rueidis.Client, error) {
 		opts.Password = s.password
 	}
 
+	// client side caching isn't used, and without it servers that don't
+	// support CLIENT TRACKING work too
+	opts.DisableCache = true
+
 	client, err := rueidis.NewClient(opts)
 	if err != nil {
 		return nil, err

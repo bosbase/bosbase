@@ -53,6 +53,13 @@ func (r *logsFieldResolver) Resolve(field string) (*search.ResolverResult, error
 	return r.base.Resolve(field)
 }
 
+// textLevelFilter makes the "contains" operators of the numeric level field
+// compare its text representation.
+func textLevelFilter(filter string) string {
+	filter = strings.ReplaceAll(filter, "level~", levelTextField+"~")
+	return strings.ReplaceAll(filter, "level!~", levelTextField+"!~")
+}
+
 func logsList(e *core.RequestEvent) error {
 	fieldResolver := newLogsFieldResolver(logFilterFields...)
 
@@ -62,9 +69,7 @@ func logsList(e *core.RequestEvent) error {
 	values := e.Request.URL.Query()
 
 	if filter := values.Get(search.FilterQueryParam); filter != "" {
-		replaced := strings.ReplaceAll(filter, "level~", levelTextField+"~")
-		replaced = strings.ReplaceAll(replaced, "level!~", levelTextField+"!~")
-		if replaced != filter {
+		if replaced := textLevelFilter(filter); replaced != filter {
 			values.Set(search.FilterQueryParam, replaced)
 		}
 	}
@@ -92,7 +97,7 @@ func logsList(e *core.RequestEvent) error {
 func logsStats(e *core.RequestEvent) error {
 	fieldResolver := newLogsFieldResolver(logFilterFields...)
 
-	filter := e.Request.URL.Query().Get(search.FilterQueryParam)
+	filter := textLevelFilter(e.Request.URL.Query().Get(search.FilterQueryParam))
 
 	var expr dbx.Expression
 	if filter != "" {

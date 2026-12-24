@@ -32,6 +32,10 @@ type TestApp struct {
 	TestMailer *TestMailer
 
 	schemaCleanups []func()
+
+	// DBConnect opens the databases of this app. Set it on another app
+	// instance to make the two share the data.
+	DBConnect core.DBConnectFunc
 }
 
 // Cleanup resets the test application state and removes the test
@@ -124,62 +128,14 @@ func NewTestAppWithConfig(config core.BaseAppConfig) (_ *TestApp, err error) {
 		}
 	}
 
-	var schemaCleanups []func()
+	cleanupSchemas := func() {}
 	if config.DBConnect == nil {
-		type schemaHandle struct {
-			dsn     string
-			cleanup func()
-		}
-
-		prefix := SanitizeSchemaName(fmt.Sprintf("pbapp_%d", time.Now().UnixNano()))
-		if prefix == "" {
-			prefix = fmt.Sprintf("pbapp_%d", time.Now().UnixNano())
-		}
-
-		var (
-			schemaMu    sync.Mutex
-			schemaCache = make(map[string]*schemaHandle)
-		)
-
-		config.DBConnect = func(dbPath string) (*dbx.DB, error) {
-			base := filepath.Base(dbPath)
-			schema := SanitizeSchemaName(fmt.Sprintf("%s_%s", prefix, base))
-			if schema == "" {
-				schema = SanitizeSchemaName(fmt.Sprintf("%s_%d", prefix, time.Now().UnixNano()))
-			}
-
-			schemaMu.Lock()
-			handle := schemaCache[schema]
-			schemaMu.Unlock()
-
-			if handle == nil {
-				dsn, cleanup, err := PrepareTestSchema(schema)
-				if err != nil {
-					return nil, err
-				}
-
-				handle = &schemaHandle{dsn: dsn, cleanup: cleanup}
-
-				schemaMu.Lock()
-				schemaCache[schema] = handle
-				schemaCleanups = append(schemaCleanups, cleanup)
-				schemaMu.Unlock()
-			}
-
-			conn, err := dbx.Open("pgx", handle.dsn)
-			if err != nil {
-				return nil, err
-			}
-
-			return conn, nil
-		}
+		config.DBConnect, cleanupSchemas = SchemaDBConnect()
 	}
 
 	defer func() {
 		if err != nil {
-			for _, cleanup := range schemaCleanups {
-				cleanup()
-			}
+			cleanupSchemas()
 		}
 	}()
 
@@ -203,6 +159,10 @@ func NewTestAppWithConfig(config core.BaseAppConfig) (_ *TestApp, err error) {
 		return nil, err
 	}
 
+	if err := loadFixture(app); err != nil {
+		return nil, err
+	}
+
 	// force disable request logs because the logs db call execute in a separate
 	// go routine and it is possible to panic due to earlier api test completion.
 	app.Settings().Logs.MaxDays = 0
@@ -211,11 +171,10 @@ func NewTestAppWithConfig(config core.BaseAppConfig) (_ *TestApp, err error) {
 		BaseApp:    app,
 		EventCalls: make(map[string]int),
 		TestMailer: &TestMailer{},
+		DBConnect:  config.DBConnect,
 	}
 
-	if len(schemaCleanups) > 0 {
-		t.schemaCleanups = append([]func(){}, schemaCleanups...)
-	}
+	t.schemaCleanups = append(t.schemaCleanups, cleanupSchemas)
 
 	t.OnBootstrap().Bind(&hook.Handler[*core.BootstrapEvent]{
 		Func: func(e *core.BootstrapEvent) error {
@@ -988,4 +947,48 @@ func copyFile(src string, dest string) error {
 	}
 
 	return nil
+}
+
+// SchemaDBConnect returns a DB connect function that keeps every database file
+// of an app in its own new Postgres schema, and a function that drops them.
+//
+// Apps that are connected with the same function share the data.
+func SchemaDBConnect() (core.DBConnectFunc, func()) {
+	prefix := SanitizeSchemaName(fmt.Sprintf("pbapp_%d", time.Now().UnixNano()))
+
+	var (
+		mu       sync.Mutex
+		dsns     = map[string]string{}
+		cleanups []func()
+	)
+
+	connect := func(dbPath string) (*dbx.DB, error) {
+		schema := SanitizeSchemaName(fmt.Sprintf("%s_%s", prefix, filepath.Base(dbPath)))
+
+		mu.Lock()
+		defer mu.Unlock()
+
+		dsn, ok := dsns[schema]
+		if !ok {
+			newDSN, cleanup, err := PrepareTestSchema(schema)
+			if err != nil {
+				return nil, err
+			}
+			dsn = newDSN
+			dsns[schema] = dsn
+			cleanups = append(cleanups, cleanup)
+		}
+
+		return dbx.Open("pgx", dsn)
+	}
+
+	cleanup := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range cleanups {
+			c()
+		}
+	}
+
+	return connect, cleanup
 }

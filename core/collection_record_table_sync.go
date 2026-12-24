@@ -163,13 +163,16 @@ func normalizeSingleVsMultipleFieldChanges(app App, newCollection *Collection, o
 
 		for _, newField := range newCollection.Fields {
 			var err error
-			// allow to continue even if there is no old field for the cases
-			// when a new field is added and there are already inserted data
+			// the column of a new field already has its final type and default,
+			// converting it would turn the empty array into ["[]"]
+			oldField := oldCollection.Fields.GetById(newField.GetId())
+			if oldField == nil {
+				continue
+			}
+
 			var isOldMultiple bool
-			if oldField := oldCollection.Fields.GetById(newField.GetId()); oldField != nil {
-				if mv, ok := oldField.(MultiValuer); ok {
-					isOldMultiple = mv.IsMultiple()
-				}
+			if mv, ok := oldField.(MultiValuer); ok {
+				isOldMultiple = mv.IsMultiple()
 			}
 
 			var isNewMultiple bool

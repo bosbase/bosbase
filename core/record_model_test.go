@@ -36,7 +36,7 @@ func TestNewRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	expected := `{"id":"","status":false}`
+	expected := `{"created":"","createdBy":"","id":"","status":false,"updated":"","updatedBy":""}`
 
 	if str := string(rawData); str != expected {
 		t.Fatalf("Expected schema data\n%v\ngot\n%v", expected, str)
@@ -526,7 +526,7 @@ func TestRecordMergeExpand(t *testing.T) {
 	}
 	rawStr := string(raw)
 
-	expected := `{"a":{"collectionId":"_pbc_123","collectionName":"test","expand":{"a1":{"collectionId":"_pbc_123","collectionName":"test","id":"a1"},"a23":[{"collectionId":"_pbc_123","collectionName":"test","id":"a2"},{"collectionId":"_pbc_123","collectionName":"test","expand":{"a31":{"collectionId":"_pbc_123","collectionName":"test","id":"a31"},"a32":[{"collectionId":"_pbc_123","collectionName":"test","id":"a32"},{"collectionId":"_pbc_123","collectionName":"test","id":"a32New"}],"a33New":{"collectionId":"_pbc_123","collectionName":"test","id":"a33New"}},"id":"a3"}]},"id":"a"},"b":[{"collectionId":"_pbc_123","collectionName":"test","expand":{"b1":{"collectionId":"_pbc_123","collectionName":"test","id":"b1"}},"id":"b"},{"collectionId":"_pbc_123","collectionName":"test","id":"bNew"}],"c":[{"collectionId":"_pbc_123","collectionName":"test","id":"c"}],"dNew":{"collectionId":"_pbc_123","collectionName":"test","id":"dNew"}}`
+	expected := `{"a":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","expand":{"a1":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"a1","updated":"","updatedBy":""},"a23":[{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"a2","updated":"","updatedBy":""},{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","expand":{"a31":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"a31","updated":"","updatedBy":""},"a32":[{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"a32","updated":"","updatedBy":""},{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"a32New","updated":"","updatedBy":""}],"a33New":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"a33New","updated":"","updatedBy":""}},"id":"a3","updated":"","updatedBy":""}]},"id":"a","updated":"","updatedBy":""},"b":[{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","expand":{"b1":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"b1","updated":"","updatedBy":""}},"id":"b","updated":"","updatedBy":""},{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"bNew","updated":"","updatedBy":""}],"c":[{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"c","updated":"","updatedBy":""}],"dNew":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"dNew","updated":"","updatedBy":""}}`
 
 	if expected != rawStr {
 		t.Fatalf("Expected \n%v, \ngot \n%v", expected, rawStr)
@@ -547,17 +547,17 @@ func TestRecordMergeExpandNilCheck(t *testing.T) {
 		{
 			"nil expand",
 			nil,
-			`{"collectionId":"_pbc_123","collectionName":"test","id":""}`,
+			`{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"","updated":"","updatedBy":""}`,
 		},
 		{
 			"empty expand",
 			map[string]any{},
-			`{"collectionId":"_pbc_123","collectionName":"test","id":""}`,
+			`{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"","updated":"","updatedBy":""}`,
 		},
 		{
 			"non-empty expand",
 			map[string]any{"test": core.NewRecord(collection)},
-			`{"collectionId":"_pbc_123","collectionName":"test","expand":{"test":{"collectionId":"_pbc_123","collectionName":"test","id":""}},"id":""}`,
+			`{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","expand":{"test":{"collectionId":"_pbc_123","collectionName":"test","created":"","createdBy":"","id":"","updated":"","updatedBy":""}},"id":"","updated":"","updatedBy":""}`,
 		},
 	}
 
@@ -668,7 +668,7 @@ func TestRecordFieldsData(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	expected := `{"email":"test@example.com","emailVisibility":false,"field1":"123","field2":"456","id":"test_id","password":"123","tokenKey":"789","verified":false}`
+	expected := `{"created":"","email":"test@example.com","emailVisibility":false,"field1":"123","field2":"456","id":"test_id","password":"123","tokenKey":"789","updated":"","verified":false}`
 
 	if v := string(raw); v != expected {
 		t.Fatalf("Expected\n%v\ngot\n%v", expected, v)
@@ -1237,11 +1237,11 @@ func TestRecordDBExport(t *testing.T) {
 	}{
 		{
 			colBase,
-			`{"field1":"test","field2":"test.png","field3":["test1","test2"],"field4":["test11","test12"],"id":"test_id"}`,
+			`{"created":"","createdBy":"","field1":"test","field2":"test.png","field3":["test1","test2"],"field4":["test11","test12"],"id":"test_id","updated":"","updatedBy":""}`,
 		},
 		{
 			colAuth,
-			`{"email":"test_email","emailVisibility":true,"field1":"test","field2":"test.png","field3":["test1","test2"],"field4":["test11","test12"],"id":"test_id","password":"_TEST_","tokenKey":"test_tokenKey","verified":false}`,
+			`{"created":"","email":"test_email","emailVisibility":true,"field1":"test","field2":"test.png","field3":["test1","test2"],"field4":["test11","test12"],"id":"test_id","password":"_TEST_","tokenKey":"test_tokenKey","updated":"","verified":false}`,
 		},
 	}
 
@@ -1399,7 +1399,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			false,
 			nil,
 			nil,
-			`{"collectionId":"_pbc_base_123","collectionName":"test_base","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id"}`,
+			`{"collectionId":"_pbc_base_123","collectionName":"test_base","created":"","createdBy":"","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","updated":"","updatedBy":""}`,
 		},
 		{
 			"[base] with email visibility",
@@ -1408,7 +1408,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			false,
 			nil,
 			nil,
-			`{"collectionId":"_pbc_base_123","collectionName":"test_base","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id"}`,
+			`{"collectionId":"_pbc_base_123","collectionName":"test_base","created":"","createdBy":"","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","updated":"","updatedBy":""}`,
 		},
 		{
 			"[base] with custom data",
@@ -1417,7 +1417,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			true,
 			nil,
 			nil,
-			`{"collectionId":"_pbc_base_123","collectionName":"test_base","email":"test_email","emailVisibility":"test_invalid","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","password":"test_passwordHash","tokenKey":"test_tokenKey","unknown":"test_unknown","verified":true}`,
+			`{"collectionId":"_pbc_base_123","collectionName":"test_base","created":"","createdBy":"","email":"test_email","emailVisibility":"test_invalid","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","password":"test_passwordHash","tokenKey":"test_tokenKey","unknown":"test_unknown","updated":"","updatedBy":"","verified":true}`,
 		},
 		{
 			"[base] with explicit hide and unhide fields",
@@ -1426,7 +1426,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			true,
 			[]string{"field3", "field1", "expand", "collectionId", "collectionName", "email", "tokenKey", "unknown"},
 			[]string{"field4", "@pbInternalAbc"},
-			`{"emailVisibility":"test_invalid","field2":"field_2.png","field4":"field_4","id":"test_id","password":"test_passwordHash","verified":true}`,
+			`{"created":"","createdBy":"","emailVisibility":"test_invalid","field2":"field_2.png","field4":"field_4","id":"test_id","password":"test_passwordHash","updated":"","updatedBy":"","verified":true}`,
 		},
 		{
 			"[base] trying to unhide custom fields without explicit WithCustomData",
@@ -1435,7 +1435,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			true,
 			nil,
 			[]string{"field5", "@pbInternalAbc", "email", "tokenKey", "unknown"},
-			`{"collectionId":"_pbc_base_123","collectionName":"test_base","email":"test_email","emailVisibility":"test_invalid","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"field5":"field_5","id":"test_id","password":"test_passwordHash","tokenKey":"test_tokenKey","unknown":"test_unknown","verified":true}`,
+			`{"collectionId":"_pbc_base_123","collectionName":"test_base","created":"","createdBy":"","email":"test_email","emailVisibility":"test_invalid","expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"field5":"field_5","id":"test_id","password":"test_passwordHash","tokenKey":"test_tokenKey","unknown":"test_unknown","updated":"","updatedBy":"","verified":true}`,
 		},
 
 		// auth
@@ -1446,7 +1446,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			false,
 			nil,
 			nil,
-			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","verified":true}`,
+			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","created":"","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","updated":"","verified":true}`,
 		},
 		{
 			"[auth] with email visibility",
@@ -1455,7 +1455,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			false,
 			nil,
 			nil,
-			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","email":"test_email","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","verified":true}`,
+			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","created":"","email":"test_email","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","updated":"","verified":true}`,
 		},
 		{
 			"[auth] with custom data",
@@ -1464,7 +1464,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			true,
 			nil,
 			nil,
-			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","unknown":"test_unknown","verified":true}`,
+			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","created":"","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"id":"test_id","unknown":"test_unknown","updated":"","verified":true}`,
 		},
 		{
 			"[auth] with explicit hide and unhide fields",
@@ -1473,7 +1473,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			true,
 			[]string{"field3", "field1", "expand", "collectionId", "collectionName", "email", "unknown"},
 			[]string{"field4", "@pbInternalAbc"},
-			`{"emailVisibility":false,"field2":"field_2.png","field4":"field_4","id":"test_id","verified":true}`,
+			`{"created":"","emailVisibility":false,"field2":"field_2.png","field4":"field_4","id":"test_id","updated":"","verified":true}`,
 		},
 		{
 			"[auth] trying to unhide custom fields without explicit WithCustomData",
@@ -1482,7 +1482,7 @@ func TestRecordPublicExportAndMarshalJSON(t *testing.T) {
 			true,
 			nil,
 			[]string{"field5", "@pbInternalAbc", "tokenKey", "unknown", "email"}, // emailVisibility:false has higher priority
-			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"field5":"field_5","id":"test_id","unknown":"test_unknown","verified":true}`,
+			`{"collectionId":"_pbc_auth_123","collectionName":"test_auth","created":"","emailVisibility":false,"expand":{"test":123},"field1":"field_1","field2":"field_2.png","field3":["test1","test2"],"field5":"field_5","id":"test_id","unknown":"test_unknown","updated":"","verified":true}`,
 		},
 	}
 
@@ -1651,7 +1651,7 @@ func TestRecordValidate(t *testing.T) {
 	})
 
 	t.Run("satisfying the fields validations", func(t *testing.T) {
-		record.Id = strings.Repeat("b", 15)
+		record.Id = core.GenerateDefaultRandomId()
 		record.Set("f1", "abc")
 		record.Set("f2", 1)
 		tests.TestValidationErrors(t, app.Validate(record), nil)
@@ -2085,6 +2085,14 @@ func TestRecordSave(t *testing.T) {
 	}
 }
 
+func findCollection(t *testing.T, app core.App, name string) *core.Collection {
+	collection, err := app.FindCollectionByNameOrId(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return collection
+}
+
 func TestRecordSaveIdFromOtherCollection(t *testing.T) {
 	t.Parallel()
 
@@ -2094,10 +2102,26 @@ func TestRecordSaveIdFromOtherCollection(t *testing.T) {
 	baseCollection, _ := app.FindCollectionByNameOrId("demo2")
 	authCollection, _ := app.FindCollectionByNameOrId("nologin")
 
+	// ids of records that exist in other collections
+	baseId := core.GenerateDefaultRandomId()
+	other := core.NewRecord(findCollection(t, app, "demo3"))
+	other.Set("id", baseId)
+	if err := app.SaveNoValidate(other); err != nil {
+		t.Fatal(err)
+	}
+	authId := core.GenerateDefaultRandomId()
+	client := core.NewRecord(findCollection(t, app, "clients"))
+	client.Set("id", authId)
+	client.SetEmail("other@example.com")
+	client.SetPassword("1234567890")
+	if err := app.Save(client); err != nil {
+		t.Fatal(err)
+	}
+
 	// base collection test
 	r1 := core.NewRecord(baseCollection)
 	r1.Set("title", "test_new")
-	r1.Set("id", "mk5fmymtx4wsprk") // existing id of demo3 record
+	r1.Set("id", baseId)
 	if err := app.Save(r1); err != nil {
 		t.Fatalf("Expected nil, got error %v", err)
 	}
@@ -2106,7 +2130,7 @@ func TestRecordSaveIdFromOtherCollection(t *testing.T) {
 	r2 := core.NewRecord(authCollection)
 	r2.SetEmail("test_new@example.com")
 	r2.SetPassword("1234567890")
-	r2.Set("id", "gk390qegs4y47wn") // existing id of "clients" record
+	r2.Set("id", authId)
 	if err := app.Save(r2); err == nil {
 		t.Fatal("Expected error, got nil")
 	}
@@ -2280,11 +2304,11 @@ func TestRecordDelete(t *testing.T) {
 	}
 	// ensure that the json rel fields were prefixed
 	joinedQueries := strings.Join(calledQueries, " ")
-	expectedRelManyPart := "SELECT `demo1`.* FROM `demo1` WHERE EXISTS (SELECT 1 FROM (SELECT jsonb_array_elements_text(CASE WHEN [[demo1.rel_many]] IS NULL OR [[demo1.rel_many]]::text = 'null' THEN '[]'::jsonb WHEN jsonb_typeof([[demo1.rel_many]]::jsonb) = 'array' THEN [[demo1.rel_many]]::jsonb ELSE jsonb_build_array([[demo1.rel_many]]::jsonb) END) AS value) {{__je__}} WHERE [[__je__.value]]='"
+	expectedRelManyPart := `SELECT "demo1".* FROM "demo1" WHERE EXISTS (SELECT 1 FROM (SELECT jsonb_array_elements_text(CASE WHEN [[demo1.rel_many]] IS NULL OR [[demo1.rel_many]]::text IN ('', 'null') THEN '[]'::jsonb WHEN jsonb_typeof(to_jsonb([[demo1.rel_many]])) = 'array' THEN to_jsonb([[demo1.rel_many]]) ELSE jsonb_build_array([[demo1.rel_many]]) END) AS value) {{__je__}} WHERE [[__je__.value]]='`
 	if !strings.Contains(joinedQueries, expectedRelManyPart) {
 		t.Fatalf("(rec3) Expected the cascade delete to call the query \n%v, got \n%v", expectedRelManyPart, calledQueries)
 	}
-	expectedRelOnePart := "SELECT `demo1`.* FROM `demo1` WHERE (`demo1`.`rel_one`='"
+	expectedRelOnePart := `SELECT "demo1".* FROM "demo1" WHERE ("demo1"."rel_one"='`
 	if !strings.Contains(joinedQueries, expectedRelOnePart) {
 		t.Fatalf("(rec3) Expected the cascade delete to call the query \n%v, got \n%v", expectedRelOnePart, calledQueries)
 	}

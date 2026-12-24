@@ -19,6 +19,10 @@ func init() {
 				Table string `db:"tablename"`
 				Def   string `db:"indexdef"`
 			}
+			var n int
+			if err := txApp.DB().NewQuery("SELECT count(*) FROM {{_vector_collections}}").Row(&n); err != nil || n == 0 {
+				return err
+			}
 			err := txApp.DB().NewQuery(`
 				SELECT i.indexname, i.tablename, i.indexdef
 				FROM pg_indexes i

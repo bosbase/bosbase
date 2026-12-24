@@ -118,6 +118,7 @@ func (r *SimpleFieldResolver) Resolve(field string) (*ResolverResult, error) {
 
 	return &ResolverResult{
 		NoCoalesce: true,
+		Kind:       KindJSON, // eg. unquoted for the "~" operators
 		Identifier: dbutils.JSONExtract(
 			inflector.Columnify(parts[0]),
 			pathStr,

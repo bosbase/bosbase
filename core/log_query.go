@@ -44,7 +44,8 @@ func (app *BaseApp) LogsStats(expr dbx.Expression) ([]*LogsStatsItem, error) {
 
 	query := app.LogQuery().
 		Select("count(id) as total", fmt.Sprintf("%s as date", dateExpr)).
-		GroupBy("date")
+		GroupBy("date").
+		OrderBy("date ASC")
 
 	if expr != nil {
 		query.AndWhere(expr)

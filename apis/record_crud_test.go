@@ -841,7 +841,7 @@ func TestRecordCrudCount(t *testing.T) {
 			URL:            "/api/collections/demo2/records/count?filter=title~'test'",
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
-				`"count":2`,
+				`"count":3`,
 			},
 			ExpectedEvents: map[string]int{"*": 0},
 		},
@@ -953,11 +953,12 @@ func TestRecordCrudCount(t *testing.T) {
 			t.Fatalf("expected updatedBy %q, got %q", user.Id, got)
 		}
 	}
-	scenarios = append(scenarios, auditUpdateScenario)
-
 	for _, scenario := range scenarios {
 		scenario.Test(t)
 	}
+
+	// not a part of the scenarios since its factory sets the URL
+	auditUpdateScenario.Test(t)
 }
 
 func TestRecordCrudView(t *testing.T) {
@@ -2130,7 +2131,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/demo3/records",
 			Body: strings.NewReader(`{
-				"id": "1234567890123456",
+				"id": "00000000-0000-7000-8000-0000000000010",
 				"title": "test"
 			}`),
 			Headers: map[string]string{
@@ -2156,7 +2157,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/demo3/records",
 			Body: strings.NewReader(`{
-				"id": "123456789012345",
+				"id": "00000000-0000-7000-8000-000000000002",
 				"title": "test"
 			}`),
 			Headers: map[string]string{
@@ -2164,7 +2165,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			},
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
-				`"id":"123456789012345"`,
+				`"id":"00000000-0000-7000-8000-000000000002"`,
 				`"title":"test"`,
 			},
 			ExpectedEvents: map[string]int{
@@ -2186,15 +2187,27 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/demo3/records",
 			Body: strings.NewReader(`{
-				"id": "0yxhwia2amd8gec",
+				"id": "00000000-0000-7000-8000-000000000003",
 				"title": "test"
 			}`),
 			Headers: map[string]string{
 				"Authorization": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6InN5d2JoZWNuaDQ2cmhtMCIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoicGJjXzMxNDI2MzU4MjMiLCJleHAiOjI1MjQ2MDQ0NjEsInJlZnJlc2hhYmxlIjp0cnVlfQ.UXgO3j-0BumcugrFjbd7j0M4MQvbrLggLlcu_YNGjoY",
 			},
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+				collection, err := app.FindCollectionByNameOrId("demo2")
+				if err != nil {
+					t.Fatal(err)
+				}
+				record := core.NewRecord(collection)
+				record.Id = "00000000-0000-7000-8000-000000000003"
+				record.Set("title", "duplicated id")
+				if err := app.Save(record); err != nil {
+					t.Fatal(err)
+				}
+			},
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
-				`"id":"0yxhwia2amd8gec"`,
+				`"id":"00000000-0000-7000-8000-000000000003"`,
 				`"title":"test"`,
 			},
 			ExpectedEvents: map[string]int{
@@ -2216,13 +2229,26 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/records",
 			Body: strings.NewReader(`{
-				"id":"o1y0dd0spd786md",
+				"id":"00000000-0000-7000-8000-000000000004",
 				"title":"test",
 				"password":"1234567890",
 				"passwordConfirm":"1234567890"
 			}`),
 			Headers: map[string]string{
 				"Authorization": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6InN5d2JoZWNuaDQ2cmhtMCIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoicGJjXzMxNDI2MzU4MjMiLCJleHAiOjI1MjQ2MDQ0NjEsInJlZnJlc2hhYmxlIjp0cnVlfQ.UXgO3j-0BumcugrFjbd7j0M4MQvbrLggLlcu_YNGjoY",
+			},
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+				collection, err := app.FindCollectionByNameOrId("clients")
+				if err != nil {
+					t.Fatal(err)
+				}
+				record := core.NewRecord(collection)
+				record.Id = "00000000-0000-7000-8000-000000000004"
+				record.SetEmail("duplicated@example.com")
+				record.SetPassword("1234567890")
+				if err := app.Save(record); err != nil {
+					t.Fatal(err)
+				}
 			},
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
@@ -2398,7 +2424,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/records",
 			Body: strings.NewReader(`{
-				"id":"o1o1y0pd78686mq",
+				"id":"00000000-0000-7000-8000-000000000005",
 				"username":"test.valid",
 				"email":"new@example.com",
 				"password":"12345678",
@@ -2412,7 +2438,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			},
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
-				`"id":"o1o1y0pd78686mq"`,
+				`"id":"00000000-0000-7000-8000-000000000005"`,
 				`"username":"test.valid"`,
 				`"email":"new@example.com"`,
 				`"rel":"achvryl401bhse3"`,
@@ -2490,7 +2516,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/demo3/records",
 			Body: strings.NewReader(`{
-				"id": "abcde1234567890",
+				"id": "00000000-0000-7000-8000-000000000006",
 				"title": "test_create"
 			}`),
 			Headers: map[string]string{
@@ -2511,7 +2537,7 @@ func TestRecordCrudCreate(t *testing.T) {
 				}
 			},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {
-				record, err := app.FindRecordById("demo3", "abcde1234567890")
+				record, err := app.FindRecordById("demo3", "00000000-0000-7000-8000-000000000006")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -2523,7 +2549,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			},
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
-				`"id":"abcde1234567890"`,
+				`"id":"00000000-0000-7000-8000-000000000006"`,
 			},
 			NotExpectedContent: []string{
 				`"title"`,
@@ -2547,7 +2573,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/demo3/records",
 			Body: strings.NewReader(`{
-				"id": "abcde1234567890",
+				"id": "00000000-0000-7000-8000-000000000007",
 				"title": "test_create"
 			}`),
 			Headers: map[string]string{
@@ -2568,7 +2594,7 @@ func TestRecordCrudCreate(t *testing.T) {
 				}
 			},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {
-				record, err := app.FindRecordById("demo3", "abcde1234567890")
+				record, err := app.FindRecordById("demo3", "00000000-0000-7000-8000-000000000007")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -2580,7 +2606,7 @@ func TestRecordCrudCreate(t *testing.T) {
 			},
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
-				`"id":"abcde1234567890"`,
+				`"id":"00000000-0000-7000-8000-000000000007"`,
 				`"title":"test_create"`,
 			},
 			NotExpectedContent: []string{},

@@ -683,7 +683,8 @@ func TestCollectionValidate(t *testing.T) {
 			name: "empty fields",
 			collection: func(app core.App) (*core.Collection, error) {
 				c := core.NewBaseCollection("new_auth")
-				c.Fields = nil // the minimum fields should auto added
+				c.UpdateRule, c.DeleteRule = nil, nil // the default rules need the audit fields
+				c.Fields = nil                        // the minimum fields should auto added
 				return c, nil
 			},
 			expectedErrors: []string{"fields"},
@@ -692,6 +693,7 @@ func TestCollectionValidate(t *testing.T) {
 			name: "no id primay key field",
 			collection: func(app core.App) (*core.Collection, error) {
 				c := core.NewBaseCollection("new_auth")
+				c.UpdateRule, c.DeleteRule = nil, nil // the default rules need the audit fields
 				c.Fields = core.NewFieldsList(
 					&core.TextField{Name: "id"},
 				)
@@ -703,6 +705,7 @@ func TestCollectionValidate(t *testing.T) {
 			name: "with id primay key field",
 			collection: func(app core.App) (*core.Collection, error) {
 				c := core.NewBaseCollection("new_auth")
+				c.UpdateRule, c.DeleteRule = nil, nil // the default rules need the audit fields
 				c.Fields = core.NewFieldsList(
 					&core.TextField{Name: "id", PrimaryKey: true, Required: true, Pattern: `\w+`},
 				)
@@ -714,6 +717,7 @@ func TestCollectionValidate(t *testing.T) {
 			name: "duplicated field names",
 			collection: func(app core.App) (*core.Collection, error) {
 				c := core.NewBaseCollection("new_auth")
+				c.UpdateRule, c.DeleteRule = nil, nil // the default rules need the audit fields
 				c.Fields = core.NewFieldsList(
 					&core.TextField{Name: "id", PrimaryKey: true, Required: true, Pattern: `\w+`},
 					&core.TextField{Id: "f1", Name: "Test"}, // case-insensitive

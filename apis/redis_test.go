@@ -42,11 +42,12 @@ func newRedisTestApp(t testing.TB, requirePassword bool) (*tests.TestApp, *minir
 
 func TestRedisApiDisabledWhenEnvMissing(t *testing.T) {
 	scenario := tests.ApiScenario{
-		Name:           "redis api disabled without REDIS_URL",
-		Method:         http.MethodGet,
-		URL:            "/api/redis/keys",
-		ExpectedStatus: 404,
-		ExpectedEvents: map[string]int{"*": 0},
+		Name:            "redis api disabled without REDIS_URL",
+		Method:          http.MethodGet,
+		URL:             "/api/redis/keys",
+		ExpectedStatus:  404,
+		ExpectedContent: []string{`"status":404`},
+		ExpectedEvents:  map[string]int{"*": 0},
 		TestAppFactory: func(t testing.TB) *tests.TestApp {
 			t.Setenv("REDIS_URL", "")
 			t.Setenv("REDIS_PASSWORD", "")

@@ -16,14 +16,20 @@ type join struct {
 	on         dbx.Expression
 }
 
-// lateral returns the join table and condition for PostgreSQL: the subquery joins
-// without condition (eg. the jsonb_array_elements of a multiple relation field)
-// reference the outer table, so they must be LATERAL with an ON TRUE condition.
+// lateral returns the join table and condition for PostgreSQL.
+//
+// PostgreSQL requires a condition for every LEFT JOIN, so the joins without one
+// (eg. of @collection.*) get ON TRUE. The subquery joins among them (eg. the
+// jsonb_array_elements of a multiple relation field) reference the outer table
+// and therefore must be also LATERAL.
 func (j *join) lateral() (string, dbx.Expression) {
-	if j.on == nil && strings.HasPrefix(strings.TrimSpace(j.tableName), "(") {
+	if j.on != nil {
+		return j.tableName, j.on
+	}
+	if strings.HasPrefix(strings.TrimSpace(j.tableName), "(") {
 		return "LATERAL " + j.tableName, dbx.NewExp("TRUE")
 	}
-	return j.tableName, j.on
+	return j.tableName, dbx.NewExp("TRUE")
 }
 
 // multiMatchSubquery defines a record multi-match subquery expression.

@@ -186,7 +186,12 @@ func (h *pubSubHub) initRedisBridge() {
 		return
 	}
 
-	service := ensureRedisService(h.app, redisURL, strings.TrimSpace(os.Getenv(redisPassEnvKey)))
+	// a client of its own, so that the long running subscription doesn't
+	// share the connections of the Redis API commands
+	service := &redisService{
+		url:      normalizeRedisURL(redisURL),
+		password: strings.TrimSpace(os.Getenv(redisPassEnvKey)),
+	}
 	client, err := service.getClient()
 	if err != nil {
 		h.app.Logger().Warn("pubsub redis init failed", slog.String("error", err.Error()))
@@ -403,6 +408,7 @@ func (r *pubSubRedisBridge) stop() {
 		r.cancel()
 	}
 	r.wg.Wait()
+	r.client.Close()
 }
 
 type redisPubSubPayload struct {

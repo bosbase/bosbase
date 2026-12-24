@@ -208,11 +208,12 @@ func TestRecordAuthWithToken(t *testing.T) {
 
 	scenarios := []tests.ApiScenario{
 		{
-			Name:           "auth with token (user)",
-			Method:         http.MethodPost,
-			URL:            "/api/collections/users/auth-with-token",
-			Body:           strings.NewReader(`{"token":"` + userToken + `"}`),
-			ExpectedStatus: http.StatusOK,
+			Name:            "auth with token (user)",
+			Method:          http.MethodPost,
+			URL:             "/api/collections/users/auth-with-token",
+			Body:            strings.NewReader(`{"token":"` + userToken + `"}`),
+			ExpectedStatus:  http.StatusOK,
+			ExpectedContent: []string{`"token":`},
 			ExpectedEvents: map[string]int{
 				"OnRecordAuthWithTokenRequest": 1,
 				"OnRecordAuthRequest":          1,
@@ -221,6 +222,12 @@ func TestRecordAuthWithToken(t *testing.T) {
 				user, err := app.FindAuthRecordByEmail("users", "test@example.com")
 				if err != nil {
 					t.Fatalf("failed to load auth record: %v", err)
+				}
+				// tokens don't skip the MFA of the collection, so disable it here
+				users := user.Collection()
+				users.MFA.Enabled = false
+				if err := app.Save(users); err != nil {
+					t.Fatalf("failed to disable MFA: %v", err)
 				}
 				if err := app.BindCustomToken(user, userToken); err != nil {
 					t.Fatalf("failed to pre-bind token: %v", err)
@@ -253,11 +260,12 @@ func TestRecordAuthWithToken(t *testing.T) {
 			},
 		},
 		{
-			Name:           "auth with token (superuser)",
-			Method:         http.MethodPost,
-			URL:            "/api/collections/_superusers/auth-with-token",
-			Body:           strings.NewReader(`{"token":"` + superToken + `"}`),
-			ExpectedStatus: http.StatusOK,
+			Name:            "auth with token (superuser)",
+			ExpectedContent: []string{`"token":`},
+			Method:          http.MethodPost,
+			URL:             "/api/collections/_superusers/auth-with-token",
+			Body:            strings.NewReader(`{"token":"` + superToken + `"}`),
+			ExpectedStatus:  http.StatusOK,
 			ExpectedEvents: map[string]int{
 				"OnRecordAuthWithTokenRequest": 1,
 				"OnRecordAuthRequest":          1,

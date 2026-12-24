@@ -384,7 +384,7 @@ func TestRecordAuthWithPassword(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-password",
 			Body: strings.NewReader(`{
-				"mfaId": "` + strings.Repeat("a", 15) + `",
+				"mfaId": "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"identity":"test@example.com",
 				"password":"1234567890"
 			}`),
@@ -396,7 +396,7 @@ func TestRecordAuthWithPassword(t *testing.T) {
 
 				// insert a dummy mfa record
 				mfa := core.NewMFA(app)
-				mfa.Id = strings.Repeat("a", 15)
+				mfa.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				mfa.SetCollectionRef(user.Collection().Id)
 				mfa.SetRecordRef(user.Id)
 				mfa.SetMethod("test")

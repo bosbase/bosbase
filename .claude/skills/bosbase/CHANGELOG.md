@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.17.0
+
+- Server 0.0.45+: filters and API rules that use `@collection` work again (older servers answer 400). Adding a multi-value select, file or relation field no longer writes `["[]"]` into existing records; records written that way by an older server are not repaired automatically. The Compose template pins 0.0.45.
+
 ## 1.16.0
 
 - Server 0.0.44+: a `COLLATE NOCASE` unique index is enforced case-insensitively, a duplicate value returns `validation_not_unique` on its field, and fields and views that other views select from can be changed. The Compose template pins 0.0.44.

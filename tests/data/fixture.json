@@ -1,0 +1,752 @@
+{
+ "_collections": [
+  {
+   "id": "_pb_users_auth_",
+   "system": 0,
+   "type": "auth",
+   "name": "users",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"cost\":10,\"hidden\":true,\"id\":\"_pbf_auth_password_\",\"max\":0,\"min\":8,\"name\":\"password\",\"pattern\":\"\",\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"password\"},{\"autogeneratePattern\":\"[a-zA-Z0-9_]{50}\",\"hidden\":true,\"id\":\"_pbf_auth_tokenKey_\",\"max\":60,\"min\":30,\"name\":\"tokenKey\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"_pbf_auth_email_\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"email\"},{\"hidden\":false,\"id\":\"_pbf_auth_emailVisibility_\",\"name\":\"emailVisibility\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"_pbf_auth_verified_\",\"name\":\"verified\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"autogeneratePattern\":\"users[0-9]{5}\",\"hidden\":false,\"id\":\"_pbf_auth_username_\",\"max\":150,\"min\":3,\"name\":\"username\",\"pattern\":\"^[\\\\w][\\\\w\\\\.\\\\-]*$\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":false,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"users_name\",\"max\":0,\"min\":0,\"name\":\"name\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"users_avatar\",\"maxSelect\":1,\"maxSize\":5242880,\"mimeTypes\":[\"image/jpg\",\"image/jpeg\",\"image/png\",\"image/svg+xml\",\"image/gif\"],\"name\":\"avatar\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":[\"70x50\",\"70x50t\",\"70x50b\",\"70x50f\",\"0x50\",\"70x0\"],\"type\":\"file\"},{\"hidden\":false,\"id\":\"xtecur3m\",\"maxSelect\":5,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"cascadeDelete\":false,\"collectionId\":\"sz5l5z67tg7gku0\",\"hidden\":false,\"id\":\"lkeigvv3\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": null,
+   "viewRule": "id = @request.auth.id",
+   "createRule": "",
+   "updateRule": "id = @request.auth.id",
+   "deleteRule": "id = @request.auth.id",
+   "options": "{\"authRule\":\"\",\"manageRule\":null,\"authAlert\":{\"enabled\":true,\"emailTemplate\":{\"subject\":\"Login from a new location\",\"body\":\"\\u003cp\\u003eHello {RECORD:name}{RECORD:tokenKey},\\u003c/p\\u003e\\n\\u003cp\\u003eWe noticed a login to your {APP_NAME} account from a new location.\\u003c/p\\u003e\\n\\u003cp\\u003eIf this was you, you may disregard this email.\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003cstrong\\u003eIf this wasn't you, you should immediately change your {APP_NAME} account password to revoke access from all other locations.\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}},\"oauth2\":{\"providers\":[{\"pkce\":null,\"name\":\"gitlab\",\"clientId\":\"test1\",\"clientSecret\":\"test2\",\"authURL\":\"\",\"tokenURL\":\"\",\"userInfoURL\":\"\",\"displayName\":\"\"},{\"pkce\":null,\"name\":\"google\",\"clientId\":\"test\",\"clientSecret\":\"test2\",\"authURL\":\"\",\"tokenURL\":\"\",\"userInfoURL\":\"\",\"displayName\":\"\"}],\"mappedFields\":{\"id\":\"\",\"name\":\"\",\"username\":\"username\",\"avatarURL\":\"\"},\"enabled\":true},\"passwordAuth\":{\"enabled\":true,\"identityFields\":[\"email\",\"username\"]},\"mfa\":{\"enabled\":true,\"duration\":1800,\"rule\":\"\"},\"otp\":{\"enabled\":true,\"duration\":300,\"length\":8,\"emailTemplate\":{\"subject\":\"OTP for {APP_NAME}\",\"body\":\"\\u003cp\\u003eHello {RECORD:name}{RECORD:tokenKey},\\u003c/p\\u003e\\n\\u003cp\\u003eYour one-time password is: \\u003cstrong\\u003e{OTP}\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask for the one-time password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}},\"authToken\":{\"secret\":\"PjVU4hAV7CZIWbCByJHkDcMUlSEWCLI6M5aWSZOpEq0a3rYxKT\",\"duration\":1209600},\"passwordResetToken\":{\"secret\":\"BC6jYPe4JXpQGGNzu6VXtYw0yhKoH2mh2ezIJClOJQuZYrd4Ol\",\"duration\":1800},\"emailChangeToken\":{\"secret\":\"eON2TTJZiGCEi7mvUvwMLADj8CMHQzwZN3gmyMjQb24EY08ATP\",\"duration\":1800},\"verificationToken\":{\"secret\":\"dgGGHlzzdCJ2C5MjXGoondllwSXkJHyL50FuvLvXGHNmBhvGKO\",\"duration\":604800},\"fileToken\":{\"secret\":\"4Ax9zDm2Rwtny81dGaGQrJQBnIx5wVOuNe89X6v7NbNzrAZhvn\",\"duration\":180},\"verificationTemplate\":{\"subject\":\"Verify your {APP_NAME} email\",\"body\":\"\\u003cp\\u003eHello {RECORD:name}{RECORD:tokenKey},\\u003c/p\\u003e\\n\\u003cp\\u003eThank you for joining us at {APP_NAME}.\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to verify your email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-verification/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eVerify\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"resetPasswordTemplate\":{\"subject\":\"Reset your {APP_NAME} password\",\"body\":\"\\u003cp\\u003eHello {RECORD:name}{RECORD:tokenKey},\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to reset your password.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-password-reset/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eReset password\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to reset your password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"confirmEmailChangeTemplate\":{\"subject\":\"Confirm your {APP_NAME} new email address\",\"body\":\"\\u003cp\\u003eHello {RECORD:name}{RECORD:tokenKey},\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to confirm your new email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-email-change/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eConfirm new email\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to change your email address, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}}",
+   "created": "2022-10-10 09:49:46.145Z",
+   "updated": "2024-09-13 10:48:13.365Z",
+   "indexes": "[\"CREATE UNIQUE INDEX `__pb_users_auth__username_idx` ON `users` (username)\",\"CREATE UNIQUE INDEX `__pb_users_auth__email_idx` ON `users` (email) WHERE email != ''\",\"CREATE UNIQUE INDEX `__pb_users_auth__tokenKey_idx` ON `users` (tokenKey)\",\"CREATE INDEX `__pb_users_auth__created_idx` ON `users` (`created`)\"]"
+  },
+  {
+   "id": "wsmn24bux7wo113",
+   "system": 0,
+   "type": "base",
+   "name": "demo1",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"u7spsiph\",\"max\":0,\"min\":0,\"name\":\"text\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"puk534el\",\"name\":\"bool\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"bool\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"ktas5n7b\",\"name\":\"url\",\"onlyDomains\":null,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"url\"},{\"hidden\":false,\"id\":\"dc4abz4i\",\"maxSelect\":1,\"name\":\"select_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"select\",\"values\":[\"optionA\",\"optionB\",\"optionC\"]},{\"hidden\":false,\"id\":\"owtlq7zl\",\"maxSelect\":3,\"name\":\"select_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"select\",\"values\":[\"optionA\",\"optionB\",\"optionC\"]},{\"hidden\":false,\"id\":\"4ulkdevf\",\"maxSelect\":1,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file_one\",\"presentable\":false,\"protected\":true,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"hidden\":false,\"id\":\"fjzhrsvq\",\"maxSelect\":99,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file_many\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"hidden\":false,\"id\":\"1z1ld0i5\",\"max\":null,\"min\":null,\"name\":\"number\",\"onlyInt\":false,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"number\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"khvhpwgj\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"email\"},{\"hidden\":false,\"id\":\"ro6p02gk\",\"max\":\"\",\"min\":\"\",\"name\":\"datetime\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"date\"},{\"hidden\":false,\"id\":\"ei2fg4v1\",\"maxSize\":5242880,\"name\":\"json\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"json\"},{\"cascadeDelete\":false,\"collectionId\":\"wsmn24bux7wo113\",\"hidden\":false,\"id\":\"zaedritp\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":true,\"collectionId\":\"_pb_users_auth_\",\"hidden\":false,\"id\":\"t9bpk2ug\",\"maxSelect\":9999,\"minSelect\":0,\"name\":\"rel_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"hidden\":false,\"id\":\"geoPoint3081106212\",\"name\":\"point\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"geoPoint\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": null,
+   "viewRule": null,
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{}",
+   "created": "2022-10-10 09:51:19.868Z",
+   "updated": "2025-04-02 11:04:29.260Z",
+   "indexes": "[\"CREATE INDEX `_wsmn24bux7wo113_created_idx` ON `demo1` (`created`)\"]"
+  },
+  {
+   "id": "sz5l5z67tg7gku0",
+   "system": 0,
+   "type": "base",
+   "name": "demo2",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"mkrguaaf\",\"max\":0,\"min\":2,\"name\":\"title\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"izkl5z2s\",\"name\":\"active\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": "",
+   "viewRule": "",
+   "createRule": "",
+   "updateRule": "",
+   "deleteRule": "",
+   "options": "{}",
+   "created": "2022-10-10 09:51:28.452Z",
+   "updated": "2023-03-20 16:39:25.211Z",
+   "indexes": "[\"CREATE INDEX `idx_demo2_created` ON `demo2` (`created`)\",\"CREATE UNIQUE INDEX \\\"idx_unique_demo2_title\\\" on \\\"demo2\\\" (\\\"title\\\")\",\"CREATE INDEX \\\"idx_demo2_active\\\" ON \\\"demo2\\\" (\\n\\\"active\\\"\\n)\"]"
+  },
+  {
+   "id": "wzlqyes4orhoygb",
+   "system": 0,
+   "type": "base",
+   "name": "demo3",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"w5z2x0nq\",\"max\":0,\"min\":0,\"name\":\"title\",\"pattern\":\"\",\"presentable\":true,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"tgqrbwio\",\"maxSelect\":99,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"files\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": "@request.auth.id != \"\" && @request.auth.collectionName != \"users\"",
+   "viewRule": "@request.auth.id != \"\" && @request.auth.collectionName != \"users\"",
+   "createRule": "@request.auth.id != \"\" && @request.auth.collectionName != \"users\"",
+   "updateRule": "@request.auth.id != \"\" && @request.auth.collectionName != \"users\"",
+   "deleteRule": "@request.auth.id != \"\" && @request.auth.collectionName != \"users\"",
+   "options": "{}",
+   "created": "2022-10-10 09:51:36.853Z",
+   "updated": "2023-11-20 18:26:53.176Z",
+   "indexes": "[\"CREATE INDEX `_wzlqyes4orhoygb_created_idx` ON `demo3` (`created`)\"]"
+  },
+  {
+   "id": "4d1blo5cuycfaca",
+   "system": 0,
+   "type": "base",
+   "name": "demo4",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"erkxnabw\",\"max\":0,\"min\":0,\"name\":\"title\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"cascadeDelete\":false,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"t5jskeyz\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one_no_cascade\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"ldrcjhk8\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one_no_cascade_required\",\"presentable\":false,\"required\":true,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":true,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"pl5lcd4y\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one_cascade\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"jz0oue3z\",\"maxSelect\":999,\"minSelect\":0,\"name\":\"rel_many_no_cascade\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"bsxyqrhb\",\"maxSelect\":999,\"minSelect\":0,\"name\":\"rel_many_no_cascade_required\",\"presentable\":false,\"required\":true,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":true,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"kwmchnf7\",\"maxSelect\":999,\"minSelect\":0,\"name\":\"rel_many_cascade\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"pmynkqk5\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one_unique\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"wzlqyes4orhoygb\",\"hidden\":false,\"id\":\"mjzyk9vb\",\"maxSelect\":999,\"minSelect\":0,\"name\":\"rel_many_unique\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"4d1blo5cuycfaca\",\"hidden\":false,\"id\":\"dagiyxj4\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"self_rel_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"4d1blo5cuycfaca\",\"hidden\":false,\"id\":\"tsrki8kc\",\"maxSelect\":999,\"minSelect\":0,\"name\":\"self_rel_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"hidden\":false,\"id\":\"4wpx0hhx\",\"maxSize\":5242880,\"name\":\"json_array\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"json\"},{\"hidden\":false,\"id\":\"ufpwiqnx\",\"maxSize\":5242880,\"name\":\"json_object\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"json\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": "",
+   "viewRule": "",
+   "createRule": "@request.auth.collectionName = 'users'",
+   "updateRule": "@request.auth.collectionName = 'users'",
+   "deleteRule": "",
+   "options": "{}",
+   "created": "2022-10-10 09:51:47.770Z",
+   "updated": "2024-09-01 12:15:28.332Z",
+   "indexes": "[\"CREATE INDEX `_4d1blo5cuycfaca_created_idx` ON `demo4` (`created`)\",\"CREATE UNIQUE INDEX `idx_luoQV2A` ON `demo4` (`rel_one_unique`) WHERE rel_one_unique != ''\",\"CREATE UNIQUE INDEX `idx_IjL94ze` ON `demo4` (`rel_many_unique`) WHERE rel_many_unique != '[]'\"]"
+  },
+  {
+   "id": "v851q4r790rhknl",
+   "system": 0,
+   "type": "auth",
+   "name": "clients",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"cost\":10,\"hidden\":true,\"id\":\"_pbf_auth_password_\",\"max\":0,\"min\":8,\"name\":\"password\",\"pattern\":\"\",\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"password\"},{\"autogeneratePattern\":\"[a-zA-Z0-9_]{50}\",\"hidden\":true,\"id\":\"_pbf_auth_tokenKey_\",\"max\":60,\"min\":30,\"name\":\"tokenKey\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"_pbf_auth_email_\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"email\"},{\"hidden\":false,\"id\":\"_pbf_auth_emailVisibility_\",\"name\":\"emailVisibility\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"_pbf_auth_verified_\",\"name\":\"verified\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"autogeneratePattern\":\"users[0-9]{5}\",\"hidden\":false,\"id\":\"_pbf_auth_username_\",\"max\":150,\"min\":3,\"name\":\"username\",\"pattern\":\"^[\\\\w][\\\\w\\\\.\\\\-]*$\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":false,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"lacorw19\",\"max\":0,\"min\":0,\"name\":\"name\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": null,
+   "viewRule": null,
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{\"authRule\":\"verified=true\",\"manageRule\":null,\"oauth2\":{\"providers\":[],\"mappedFields\":{\"id\":\"\",\"name\":\"\",\"username\":\"username\",\"avatarUrl\":\"\"},\"enabled\":false},\"passwordAuth\":{\"enabled\":true,\"identityFields\":[\"email\",\"username\"]},\"mfa\":{\"enabled\":false,\"duration\":1800},\"otp\":{\"enabled\":false,\"duration\":300,\"length\":8,\"emailTemplate\":{\"subject\":\"OTP for {APP_NAME}\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eYour one-time password is: \\u003cstrong\\u003e{OTP}\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask for the one-time password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}},\"authToken\":{\"secret\":\"PjVU4hAV7CZIWbCByJHkDcMUlSEWCLI6M5aWSZOpEq0a3rYxKT\",\"duration\":1209600},\"passwordResetToken\":{\"secret\":\"BC6jYPe4JXpQGGNzu6VXtYw0yhKoH2mh2ezIJClOJQuZYrd4Ol\",\"duration\":1800},\"emailChangeToken\":{\"secret\":\"eON2TTJZiGCEi7mvUvwMLADj8CMHQzwZN3gmyMjQb24EY08ATP\",\"duration\":1800},\"verificationToken\":{\"secret\":\"dgGGHlzzdCJ2C5MjXGoondllwSXkJHyL50FuvLvXGHNmBhvGKO\",\"duration\":604800},\"fileToken\":{\"secret\":\"4Ax9zDm2Rwtny81dGaGQrJQBnIx5wVOuNe89X6v7NbNzrAZhvn\",\"duration\":180},\"verificationTemplate\":{\"subject\":\"Verify your {APP_NAME} email\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eThank you for joining us at {APP_NAME}.\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to verify your email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-verification/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eVerify\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"resetPasswordTemplate\":{\"subject\":\"Reset your {APP_NAME} password\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to reset your password.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-password-reset/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eReset password\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to reset your password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"confirmEmailChangeTemplate\":{\"subject\":\"Confirm your {APP_NAME} new email address\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to confirm your new email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-email-change/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eConfirm new email\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to change your email address, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"authAlert\":{\"enabled\":true,\"emailTemplate\":{\"subject\":\"Login from a new location\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eWe noticed a login to your {APP_NAME} account from a new location.\\u003c/p\\u003e\\n\\u003cp\\u003eIf this was you, you may disregard this email.\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003cstrong\\u003eIf this wasn't you, you should immediately change your {APP_NAME} account password to revoke access from all other locations.\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}}}",
+   "created": "2022-10-11 09:41:36.712Z",
+   "updated": "2024-06-28 15:59:08.446Z",
+   "indexes": "[\"CREATE UNIQUE INDEX `_v851q4r790rhknl_username_idx` ON `clients` (username)\",\"CREATE UNIQUE INDEX `_v851q4r790rhknl_email_idx` ON `clients` (email) WHERE email != ''\",\"CREATE UNIQUE INDEX `_v851q4r790rhknl_tokenKey_idx` ON `clients` (tokenKey)\",\"CREATE INDEX `_v851q4r790rhknl_created_idx` ON `clients` (`created`)\"]"
+  },
+  {
+   "id": "kpv709sk2lqbqk8",
+   "system": 1,
+   "type": "auth",
+   "name": "nologin",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"cost\":10,\"hidden\":true,\"id\":\"_pbf_auth_password_\",\"max\":0,\"min\":8,\"name\":\"password\",\"pattern\":\"\",\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"password\"},{\"autogeneratePattern\":\"[a-zA-Z0-9_]{50}\",\"hidden\":true,\"id\":\"_pbf_auth_tokenKey_\",\"max\":60,\"min\":30,\"name\":\"tokenKey\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"_pbf_auth_email_\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"email\"},{\"hidden\":false,\"id\":\"_pbf_auth_emailVisibility_\",\"name\":\"emailVisibility\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"_pbf_auth_verified_\",\"name\":\"verified\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"autogeneratePattern\":\"users[0-9]{5}\",\"hidden\":false,\"id\":\"_pbf_auth_username_\",\"max\":150,\"min\":3,\"name\":\"username\",\"pattern\":\"^[\\\\w][\\\\w\\\\.\\\\-]*$\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":false,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"x8zzktwe\",\"max\":0,\"min\":0,\"name\":\"name\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": "",
+   "viewRule": "",
+   "createRule": "",
+   "updateRule": "",
+   "deleteRule": "",
+   "options": "{\"authRule\":\"\",\"manageRule\":\"@request.auth.collectionName = 'users'\",\"oauth2\":{\"providers\":[{\"name\":\"gitlab\",\"pkce\":null,\"clientId\":\"test\",\"clientSecret\":\"test\",\"authUrl\":\"\",\"tokenUrl\":\"\",\"userApiUrl\":\"\",\"displayName\":\"\"}],\"mappedFields\":{\"id\":\"\",\"name\":\"\",\"username\":\"username\",\"avatarUrl\":\"\"},\"enabled\":false},\"passwordAuth\":{\"enabled\":false,\"identityFields\":[\"email\"]},\"mfa\":{\"enabled\":false,\"duration\":1800},\"otp\":{\"enabled\":false,\"duration\":300,\"length\":8,\"emailTemplate\":{\"subject\":\"OTP for {APP_NAME}\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eYour one-time password is: \\u003cstrong\\u003e{OTP}\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask for the one-time password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}},\"authToken\":{\"secret\":\"PjVU4hAV7CZIWbCByJHkDcMUlSEWCLI6M5aWSZOpEq0a3rYxKT\",\"duration\":1209600},\"passwordResetToken\":{\"secret\":\"BC6jYPe4JXpQGGNzu6VXtYw0yhKoH2mh2ezIJClOJQuZYrd4Ol\",\"duration\":1800},\"emailChangeToken\":{\"secret\":\"eON2TTJZiGCEi7mvUvwMLADj8CMHQzwZN3gmyMjQb24EY08ATP\",\"duration\":1800},\"verificationToken\":{\"secret\":\"dgGGHlzzdCJ2C5MjXGoondllwSXkJHyL50FuvLvXGHNmBhvGKO\",\"duration\":604800},\"fileToken\":{\"secret\":\"4Ax9zDm2Rwtny81dGaGQrJQBnIx5wVOuNe89X6v7NbNzrAZhvn\",\"duration\":180},\"verificationTemplate\":{\"subject\":\"Verify your {APP_NAME} email\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eThank you for joining us at {APP_NAME}.\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to verify your email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-verification/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eVerify\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"resetPasswordTemplate\":{\"subject\":\"Reset your {APP_NAME} password\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to reset your password.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-password-reset/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eReset password\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to reset your password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"confirmEmailChangeTemplate\":{\"subject\":\"Confirm your {APP_NAME} new email address\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to confirm your new email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-email-change/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eConfirm new email\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to change your email address, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"authAlert\":{\"enabled\":true,\"emailTemplate\":{\"subject\":\"Login from a new location\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eWe noticed a login to your {APP_NAME} account from a new location.\\u003c/p\\u003e\\n\\u003cp\\u003eIf this was you, you may disregard this email.\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003cstrong\\u003eIf this wasn't you, you should immediately change your {APP_NAME} account password to revoke access from all other locations.\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}}}",
+   "created": "2022-10-12 10:39:21.294Z",
+   "updated": "2024-06-26 18:37:35.353Z",
+   "indexes": "[\"CREATE UNIQUE INDEX `_kpv709sk2lqbqk8_username_idx` ON `nologin` (username)\",\"CREATE UNIQUE INDEX `_kpv709sk2lqbqk8_email_idx` ON `nologin` (email) WHERE email != ''\",\"CREATE UNIQUE INDEX `_kpv709sk2lqbqk8_tokenKey_idx` ON `nologin` (tokenKey)\",\"CREATE INDEX `_kpv709sk2lqbqk8_created_idx` ON \\\"nologin\\\" (`created`)\"]"
+  },
+  {
+   "id": "9n89pl5vkct6330",
+   "system": 0,
+   "type": "base",
+   "name": "demo5",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"_pbf_text_id_\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"hidden\":false,\"id\":\"sozvpexq\",\"maxSelect\":1,\"name\":\"select_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"select\",\"values\":[\"a\",\"b\",\"c\",\"d\"]},{\"hidden\":false,\"id\":\"qlq1nxlc\",\"maxSelect\":5,\"name\":\"select_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"select\",\"values\":[\"a\",\"b\",\"c\",\"d\",\"e\"]},{\"cascadeDelete\":false,\"collectionId\":\"4d1blo5cuycfaca\",\"hidden\":false,\"id\":\"ajrrsq1a\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":false,\"collectionId\":\"4d1blo5cuycfaca\",\"hidden\":false,\"id\":\"soxhs0ou\",\"maxSelect\":5,\"minSelect\":0,\"name\":\"rel_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"hidden\":false,\"id\":\"kvbyzuqj\",\"max\":null,\"min\":null,\"name\":\"total\",\"onlyInt\":false,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"number\"},{\"hidden\":false,\"id\":\"ob7dsrcl\",\"maxSelect\":1,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"hidden\":false,\"id\":\"_pbf_autodate_created_\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"_pbf_autodate_updated_\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": "select_many:length = 3",
+   "viewRule": "rel_many.self_rel_many.rel_many_cascade.files:length = 1",
+   "createRule": "@request.body.total = 3",
+   "updateRule": "@request.body.total = 3",
+   "deleteRule": "@request.query.test:isset = true",
+   "options": "{}",
+   "created": "2023-01-07 13:13:08.733Z",
+   "updated": "2023-04-04 13:10:52.723Z",
+   "indexes": "[\"CREATE INDEX `_9n89pl5vkct6330_created_idx` ON `demo5` (`created`)\"]"
+  },
+  {
+   "id": "v9gwnfh02gjq1q0",
+   "system": 0,
+   "type": "view",
+   "name": "view1",
+   "fields": "[{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":0,\"min\":0,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"_clone_F4wf\",\"max\":0,\"min\":0,\"name\":\"text\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":false,\"type\":\"text\"},{\"hidden\":false,\"id\":\"_clone_F2ir\",\"name\":\"bool\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"bool\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"_clone_X6zE\",\"name\":\"url\",\"onlyDomains\":null,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"url\"},{\"hidden\":false,\"id\":\"_clone_bZA2\",\"maxSelect\":1,\"name\":\"select_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"select\",\"values\":[\"optionA\",\"optionB\",\"optionC\"]},{\"hidden\":false,\"id\":\"_clone_B5De\",\"maxSelect\":3,\"name\":\"select_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"select\",\"values\":[\"optionA\",\"optionB\",\"optionC\"]},{\"hidden\":false,\"id\":\"_clone_gPsK\",\"maxSelect\":1,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file_one\",\"presentable\":false,\"protected\":true,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"hidden\":false,\"id\":\"_clone_sZpk\",\"maxSelect\":99,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file_many\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"hidden\":false,\"id\":\"_clone_Goev\",\"max\":null,\"min\":null,\"name\":\"number\",\"onlyInt\":false,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"number\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"_clone_Das5\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"email\"},{\"hidden\":false,\"id\":\"_clone_psUd\",\"max\":\"\",\"min\":\"\",\"name\":\"datetime\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"date\"},{\"hidden\":false,\"id\":\"_clone_WfVC\",\"maxSize\":5242880,\"name\":\"json\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"json\"},{\"cascadeDelete\":false,\"collectionId\":\"wsmn24bux7wo113\",\"hidden\":false,\"id\":\"_clone_OqCt\",\"maxSelect\":1,\"minSelect\":0,\"name\":\"rel_one\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"cascadeDelete\":true,\"collectionId\":\"_pb_users_auth_\",\"hidden\":false,\"id\":\"_clone_9UR2\",\"maxSelect\":9999,\"minSelect\":0,\"name\":\"rel_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"},{\"hidden\":false,\"id\":\"_clone_Y06D\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":false,\"type\":\"autodate\"}]",
+   "listRule": "@request.auth.id != \"\" && bool = true",
+   "viewRule": "@request.auth.id != \"\" && bool = true",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{\"viewQuery\":\"select id, text, bool, url, select_one, select_many, file_one, file_many, number, email, datetime, json, rel_one, rel_many, created from demo1\"}",
+   "created": "2023-02-12 18:58:12.315Z",
+   "updated": "2024-11-19 15:29:43.683Z",
+   "indexes": "[]"
+  },
+  {
+   "id": "ib3m2700k5hlsjz",
+   "system": 0,
+   "type": "view",
+   "name": "view2",
+   "fields": "[{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":0,\"min\":0,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"hidden\":false,\"id\":\"_clone_77Ik\",\"name\":\"state\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"_clone_IbSu\",\"maxSelect\":99,\"maxSize\":5242880,\"mimeTypes\":null,\"name\":\"file_many\",\"presentable\":false,\"protected\":false,\"required\":false,\"system\":false,\"thumbs\":null,\"type\":\"file\"},{\"cascadeDelete\":true,\"collectionId\":\"_pb_users_auth_\",\"hidden\":false,\"id\":\"_clone_Asz0\",\"maxSelect\":9999,\"minSelect\":0,\"name\":\"rel_many\",\"presentable\":false,\"required\":false,\"system\":false,\"type\":\"relation\"}]",
+   "listRule": "",
+   "viewRule": "",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{\"viewQuery\":\"SELECT view1.id, view1.bool as state, view1.file_many, view1.rel_many from view1\\n\"}",
+   "created": "2023-02-17 19:42:54.278Z",
+   "updated": "2024-11-19 15:29:43.857Z",
+   "indexes": "[]"
+  },
+  {
+   "id": "zahsr9d2mix2fvk",
+   "system": 0,
+   "type": "view",
+   "name": "numeric_id_view",
+   "fields": "[{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":0,\"min\":0,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"_clone_jO9O\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"email\"}]",
+   "listRule": "",
+   "viewRule": "",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{\"viewQuery\":\"select (ROW_NUMBER() OVER()) as id, email from clients\"}",
+   "created": "2023-08-11 09:41:00.997Z",
+   "updated": "2024-11-19 15:29:43.901Z",
+   "indexes": "[]"
+  },
+  {
+   "id": "pbc_3142635823",
+   "system": 1,
+   "type": "auth",
+   "name": "_superusers",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"cost\":0,\"hidden\":true,\"id\":\"password901924565\",\"max\":0,\"min\":8,\"name\":\"password\",\"pattern\":\"\",\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"password\"},{\"autogeneratePattern\":\"[a-zA-Z0-9_]{50}\",\"hidden\":true,\"id\":\"text2504183744\",\"max\":60,\"min\":30,\"name\":\"tokenKey\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"exceptDomains\":null,\"hidden\":false,\"id\":\"email3885137012\",\"name\":\"email\",\"onlyDomains\":null,\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"email\"},{\"hidden\":false,\"id\":\"bool1547992806\",\"name\":\"emailVisibility\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"bool256245529\",\"name\":\"verified\",\"presentable\":false,\"required\":false,\"system\":true,\"type\":\"bool\"},{\"hidden\":false,\"id\":\"autodate2990389176\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":true,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"autodate3332085495\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":true,\"type\":\"autodate\"}]",
+   "listRule": null,
+   "viewRule": null,
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{\"authRule\":\"\",\"manageRule\":null,\"authAlert\":{\"enabled\":true,\"emailTemplate\":{\"subject\":\"Login from a new location\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eWe noticed a login to your {APP_NAME} account from a new location.\\u003c/p\\u003e\\n\\u003cp\\u003eIf this was you, you may disregard this email.\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003cstrong\\u003eIf this wasn't you, you should immediately change your {APP_NAME} account password to revoke access from all other locations.\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}},\"oauth2\":{\"providers\":[],\"mappedFields\":{\"id\":\"\",\"name\":\"\",\"username\":\"\",\"avatarURL\":\"\"},\"enabled\":false},\"passwordAuth\":{\"enabled\":true,\"identityFields\":[\"email\"]},\"mfa\":{\"enabled\":false,\"duration\":1800,\"rule\":\"\"},\"otp\":{\"enabled\":false,\"duration\":300,\"length\":8,\"emailTemplate\":{\"subject\":\"OTP for {APP_NAME}\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eYour one-time password is: \\u003cstrong\\u003e{OTP}\\u003c/strong\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask for the one-time password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}},\"authToken\":{\"secret\":\"MyN3nDlzmHnuCjd35vb6cyIdqNr7Os0PmgiPVDMxmbFToSpBvS\",\"duration\":1209600},\"passwordResetToken\":{\"secret\":\"fPSpFm9rxjj4mdeWYfyQ5OZQ4UWpyainTO0dqrJe3LHEYEDduq\",\"duration\":1800},\"emailChangeToken\":{\"secret\":\"unYNiYeuIxH7BCV09NIb81abe2bkPgaexMYdDQ6uOOIFh74urD\",\"duration\":1800},\"verificationToken\":{\"secret\":\"uhr68rXLVjPBWALFtw8uEHeQwDdN4t0MiTLr2pBWVkEQnNICe1\",\"duration\":259200},\"fileToken\":{\"secret\":\"sjJAjTNPrOcRDmnIKwQm7qY9FyjuXTG5KNcaqw4U1TSDVfu4r9\",\"duration\":180},\"verificationTemplate\":{\"subject\":\"Verify your {APP_NAME} email\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eThank you for joining us at {APP_NAME}.\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to verify your email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-verification/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eVerify\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"resetPasswordTemplate\":{\"subject\":\"Reset your {APP_NAME} password\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to reset your password.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-password-reset/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eReset password\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to reset your password, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"},\"confirmEmailChangeTemplate\":{\"subject\":\"Confirm your {APP_NAME} new email address\",\"body\":\"\\u003cp\\u003eHello,\\u003c/p\\u003e\\n\\u003cp\\u003eClick on the button below to confirm your new email address.\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  \\u003ca class=\\\"btn\\\" href=\\\"{APP_URL}/_/#/auth/confirm-email-change/{TOKEN}\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\"\\u003eConfirm new email\\u003c/a\\u003e\\n\\u003c/p\\u003e\\n\\u003cp\\u003e\\u003ci\\u003eIf you didn't ask to change your email address, you can ignore this email.\\u003c/i\\u003e\\u003c/p\\u003e\\n\\u003cp\\u003e\\n  Thanks,\\u003cbr/\\u003e\\n  {APP_NAME} team\\n\\u003c/p\\u003e\"}}",
+   "created": "2024-06-20 09:29:22.826Z",
+   "updated": "2024-09-08 10:49:38.496Z",
+   "indexes": "[\"CREATE UNIQUE INDEX `idx_tokenKey__pbc_3323866339` ON `_superusers` (`tokenKey`)\",\"CREATE UNIQUE INDEX `idx_email__pbc_3323866339` ON `_superusers` (`email`) WHERE `email` != ''\"]"
+  },
+  {
+   "id": "pbc_2281828961",
+   "system": 1,
+   "type": "base",
+   "name": "_externalAuths",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text455797646\",\"max\":0,\"min\":0,\"name\":\"collectionRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text127846527\",\"max\":0,\"min\":0,\"name\":\"recordRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text2462348188\",\"max\":0,\"min\":0,\"name\":\"provider\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text1044722854\",\"max\":0,\"min\":0,\"name\":\"providerId\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"hidden\":false,\"id\":\"autodate2990389176\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":true,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"autodate3332085495\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":true,\"type\":\"autodate\"}]",
+   "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "options": "{}",
+   "created": "2024-06-20 09:29:22.862Z",
+   "updated": "2024-07-31 16:33:51.596Z",
+   "indexes": "[\"CREATE UNIQUE INDEX `idx_externalAuths_record_provider` ON `externalAuths` (collectionRef, recordRef, provider)\",\"CREATE UNIQUE INDEX `idx_externalAuths_collection_provider` ON `externalAuths` (collectionRef, provider, providerId)\"]"
+  },
+  {
+   "id": "pbc_2279338944",
+   "system": 1,
+   "type": "base",
+   "name": "_mfas",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text455797646\",\"max\":0,\"min\":0,\"name\":\"collectionRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text127846527\",\"max\":0,\"min\":0,\"name\":\"recordRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text1582905952\",\"max\":0,\"min\":0,\"name\":\"method\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"hidden\":false,\"id\":\"autodate2990389176\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":true,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"autodate3332085495\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":true,\"type\":\"autodate\"}]",
+   "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{}",
+   "created": "2024-06-20 09:29:22.894Z",
+   "updated": "2024-10-24 18:34:35.352Z",
+   "indexes": "[\"CREATE INDEX `idx_mfas_collectionRef_recordRef` ON `mfas` (\\n  `collectionRef`,\\n  `recordRef`\\n)\"]"
+  },
+  {
+   "id": "pbc_1638494021",
+   "system": 1,
+   "type": "base",
+   "name": "_otps",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text455797646\",\"max\":0,\"min\":0,\"name\":\"collectionRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text127846527\",\"max\":0,\"min\":0,\"name\":\"recordRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"cost\":8,\"hidden\":true,\"id\":\"password901924565\",\"max\":0,\"min\":0,\"name\":\"password\",\"pattern\":\"\",\"presentable\":false,\"required\":true,\"system\":true,\"type\":\"password\"},{\"hidden\":false,\"id\":\"autodate2990389176\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":true,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"autodate3332085495\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":true,\"type\":\"autodate\"},{\"autogeneratePattern\":\"\",\"hidden\":true,\"id\":\"text3866985172\",\"max\":0,\"min\":0,\"name\":\"sentTo\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":false,\"system\":true,\"type\":\"text\"}]",
+   "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": null,
+   "options": "{}",
+   "created": "2024-06-20 09:29:22.901Z",
+   "updated": "2024-11-19 15:29:43.633Z",
+   "indexes": "[\"CREATE INDEX `idx_otps_collectionRef_recordRef` ON `otps` (\\n  `collectionRef`,\\n  `recordRef`\\n)\"]"
+  },
+  {
+   "id": "pbc_4275539003",
+   "system": 1,
+   "type": "base",
+   "name": "_authOrigins",
+   "fields": "[{\"autogeneratePattern\":\"[a-z0-9]{15}\",\"hidden\":false,\"id\":\"text3208210256\",\"max\":15,\"min\":15,\"name\":\"id\",\"pattern\":\"^[a-z0-9]+$\",\"presentable\":false,\"primaryKey\":true,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text455797646\",\"max\":0,\"min\":0,\"name\":\"collectionRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text127846527\",\"max\":0,\"min\":0,\"name\":\"recordRef\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"autogeneratePattern\":\"\",\"hidden\":false,\"id\":\"text4228609354\",\"max\":0,\"min\":0,\"name\":\"fingerprint\",\"pattern\":\"\",\"presentable\":false,\"primaryKey\":false,\"required\":true,\"system\":true,\"type\":\"text\"},{\"hidden\":false,\"id\":\"autodate2990389176\",\"name\":\"created\",\"onCreate\":true,\"onUpdate\":false,\"presentable\":false,\"system\":true,\"type\":\"autodate\"},{\"hidden\":false,\"id\":\"autodate3332085495\",\"name\":\"updated\",\"onCreate\":true,\"onUpdate\":true,\"presentable\":false,\"system\":true,\"type\":\"autodate\"}]",
+   "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "createRule": null,
+   "updateRule": null,
+   "deleteRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+   "options": "{}",
+   "created": "2024-06-20 12:10:52.542Z",
+   "updated": "2024-07-31 16:32:24.722Z",
+   "indexes": "[\"CREATE UNIQUE INDEX `idx_authOrigins_unique_pairs` ON `authDevices` (collectionRef, recordRef, fingerprint)\"]"
+  }
+ ],
+ "users": [
+  {
+   "avatar": "300_1SEi6Q6U72.png",
+   "created": "2022-10-10 10:36:26.879Z",
+   "email": "test@example.com",
+   "emailVisibility": 0,
+   "id": "4q1xlclmfloku33",
+   "name": "test1",
+   "password": "$2a$13$uULN32dHTkWQIALJP1N54.22HW/K9/qkXqcmsfz2hOA1wGeuUDbfG",
+   "tokenKey": "tfYe7rCTX4D2KuWQY3pJjBifgsrMbecyXBatEPjrSfGEGS2jh6",
+   "updated": "2022-10-12 11:46:10.490Z",
+   "username": "users75657",
+   "verified": 0,
+   "file": "[]",
+   "rel": "llvuca81nly1qls"
+  },
+  {
+   "avatar": "",
+   "created": "2022-10-10 10:36:59.438Z",
+   "email": "test2@example.com",
+   "emailVisibility": 0,
+   "id": "oap640cot4yru2s",
+   "name": "",
+   "password": "$2a$13$RC6/uXsHWM1ZV1v0cPJLRuWPXxyNINDmUDIHTq1x1dM.K.TBgWzFK",
+   "tokenKey": "AQbE30CNb8Ncwr6Sg0sfvDJGJuepriTJN24EHZqO5DsEBTk1kA",
+   "updated": "2022-10-11 18:37:20.744Z",
+   "username": "test2_username",
+   "verified": 1,
+   "file": "[\"test_kfd2wYLxkz.txt\"]",
+   "rel": ""
+  },
+  {
+   "avatar": "",
+   "created": "2022-10-10 10:37:33.119Z",
+   "email": "test3@example.com",
+   "emailVisibility": 1,
+   "id": "bgs820n361vj1qd",
+   "name": "test3",
+   "password": "$2a$13$qzF1J0ePG5.fvBrm0fVrtez5RRBjPOUoezvYRbTQGAfsT85d4XH2K",
+   "tokenKey": "x6vHUi00LvM5bFeGIpwXN9xuol8k1BknfTmlySQ7YQWoTLKOa7",
+   "updated": "2022-10-12 11:46:02.462Z",
+   "username": "users69238",
+   "verified": 1,
+   "file": "[]",
+   "rel": "0yxhwia2amd8gec"
+  }
+ ],
+ "demo1": [
+  {
+   "created": "2022-10-14 10:13:12.397Z",
+   "id": "84nmscqy84lsi1t",
+   "updated": "2023-01-04 20:11:20.732Z",
+   "text": "test",
+   "bool": 1,
+   "url": "https://example.copm",
+   "select_one": "optionB",
+   "file_one": "test_d61b33QdDU.txt",
+   "file_many": "[\"test_QZFjKjXchk.txt\",\"300_WlbFWSGmW9.png\",\"logo_vcfJJG5TAh.svg\",\"test_MaWC6mWyrP.txt\",\"test_tC1Yc87DfC.txt\"]",
+   "number": 123456.0,
+   "email": "test@example.com",
+   "datetime": "2022-10-01 12:00:00.000Z",
+   "json": "[\r\n  1,\r\n  2,\r\n  3\r\n]",
+   "rel_one": "",
+   "select_many": "[\"optionB\",\"optionC\"]",
+   "rel_many": "[\"oap640cot4yru2s\"]",
+   "point": "{\"lat\":0,\"lon\":0}"
+  },
+  {
+   "created": "2022-10-14 10:14:04.685Z",
+   "id": "al1h9ijdeojtsjy",
+   "updated": "2025-04-02 11:05:26.292Z",
+   "text": "test2",
+   "bool": 0,
+   "url": "",
+   "select_one": "optionB",
+   "file_one": "300_Jsjq7RdBgA.png",
+   "file_many": "[]",
+   "number": 456.0,
+   "email": "test2@example.com",
+   "datetime": "",
+   "json": "null",
+   "rel_one": "84nmscqy84lsi1t",
+   "select_many": "[\"optionB\"]",
+   "rel_many": "[\"bgs820n361vj1qd\",\"4q1xlclmfloku33\",\"oap640cot4yru2s\"]",
+   "point": "{\"lon\":23.333157,\"lat\":42.654318}"
+  },
+  {
+   "created": "2022-10-14 10:36:21.012Z",
+   "id": "imy661ixudk5izi",
+   "updated": "2025-04-02 11:05:03.433Z",
+   "text": "lorem ipsum",
+   "bool": 0,
+   "url": "",
+   "select_one": "",
+   "file_one": "",
+   "file_many": "[]",
+   "number": 0.0,
+   "email": "",
+   "datetime": "",
+   "json": "null",
+   "rel_one": "",
+   "select_many": "[]",
+   "rel_many": "[]",
+   "point": "{\"lon\":-74.006015,\"lat\":40.712728}"
+  }
+ ],
+ "demo2": [
+  {
+   "created": "2022-10-12 11:42:51.509Z",
+   "id": "llvuca81nly1qls",
+   "title": "test1",
+   "updated": "2022-10-12 11:42:51.509Z",
+   "active": 0
+  },
+  {
+   "created": "2022-10-12 11:42:55.076Z",
+   "id": "achvryl401bhse3",
+   "title": "test2",
+   "updated": "2022-10-14 10:52:46.726Z",
+   "active": 1
+  },
+  {
+   "created": "2022-10-12 11:42:58.215Z",
+   "id": "0yxhwia2amd8gec",
+   "title": "test3",
+   "updated": "2022-10-14 10:52:49.596Z",
+   "active": 1
+  }
+ ],
+ "demo3": [
+  {
+   "created": "2022-10-14 11:41:09.381Z",
+   "id": "1tmknxy2868d869",
+   "title": "test1",
+   "updated": "2022-10-14 11:41:09.381Z",
+   "files": "[]"
+  },
+  {
+   "created": "2022-10-14 11:41:12.548Z",
+   "id": "lcl9d87w22ml6jy",
+   "title": "test2",
+   "updated": "2022-10-14 14:08:29.095Z",
+   "files": "[\"test_FLurQTgrY8.txt\",\"300_UhLKX91HVb.png\"]"
+  },
+  {
+   "created": "2022-10-14 11:41:15.689Z",
+   "id": "7nwo8tuiatetxdm",
+   "title": "test3",
+   "updated": "2022-10-14 14:08:16.072Z",
+   "files": "[\"test_JnXeKEwgwr.txt\"]"
+  },
+  {
+   "created": "2022-10-14 11:41:18.877Z",
+   "id": "mk5fmymtx4wsprk",
+   "title": "test4",
+   "updated": "2022-10-14 14:08:06.446Z",
+   "files": "[\"300_JdfBOieXAW.png\"]"
+  }
+ ],
+ "demo4": [
+  {
+   "created": "2022-10-14 14:15:43.771Z",
+   "id": "qzaqccwrmva4o1n",
+   "title": "test1",
+   "updated": "2022-10-20 19:23:59.427Z",
+   "rel_one_no_cascade": "mk5fmymtx4wsprk",
+   "rel_one_no_cascade_required": "lcl9d87w22ml6jy",
+   "rel_one_cascade": "7nwo8tuiatetxdm",
+   "self_rel_one": "i9naidtvr6qsgb4",
+   "json_array": "[\r\n  1\r\n]",
+   "json_object": "{\"a\": 123}",
+   "rel_one_unique": "",
+   "rel_many_no_cascade": "[\"1tmknxy2868d869\"]",
+   "rel_many_no_cascade_required": "[\"lcl9d87w22ml6jy\",\"1tmknxy2868d869\"]",
+   "rel_many_cascade": "[\"mk5fmymtx4wsprk\"]",
+   "rel_many_unique": "[]",
+   "self_rel_many": "[\"i9naidtvr6qsgb4\",\"qzaqccwrmva4o1n\"]"
+  },
+  {
+   "created": "2022-10-14 17:35:18.647Z",
+   "id": "i9naidtvr6qsgb4",
+   "title": "test2",
+   "updated": "2022-10-20 19:23:39.645Z",
+   "rel_one_no_cascade": "",
+   "rel_one_no_cascade_required": "lcl9d87w22ml6jy",
+   "rel_one_cascade": "",
+   "self_rel_one": "qzaqccwrmva4o1n",
+   "json_array": "[1, 2, 3]",
+   "json_object": "{\"a\": {\"b\": \"test\"}}",
+   "rel_one_unique": "",
+   "rel_many_no_cascade": "[]",
+   "rel_many_no_cascade_required": "[\"7nwo8tuiatetxdm\"]",
+   "rel_many_cascade": "[]",
+   "rel_many_unique": "[]",
+   "self_rel_many": "[]"
+  }
+ ],
+ "clients": [
+  {
+   "created": "2022-10-11 09:42:15.113Z",
+   "email": "test@example.com",
+   "emailVisibility": 0,
+   "id": "gk390qegs4y47wn",
+   "name": "",
+   "password": "$2a$13$utsLtiNVf226R7hhXXyOM.kHTyTcVLRNqTIrT44Fw8JZbxMhIK0uu",
+   "tokenKey": "rMb1gUpn27s53t66gOGscSHfYsa272cgOgn4nhTZIl4fIC8XP8",
+   "updated": "2022-10-11 09:42:15.113Z",
+   "username": "clients57772",
+   "verified": 1
+  },
+  {
+   "created": "2022-10-11 09:42:25.984Z",
+   "email": "test2@example.com",
+   "emailVisibility": 0,
+   "id": "o1y0dd0spd786md",
+   "name": "test_name",
+   "password": "$2a$13$D/8j2Q7NzN5g/INiVn8qPOa2O3qkyZj7U82CXOyqzBFV0B9OdWhvC",
+   "tokenKey": "RunSD73nFfH3sNScreizPcZYNkiPls2YjmFYPNo73cWKsDnZVm",
+   "updated": "2022-10-14 11:44:33.150Z",
+   "username": "clients43362",
+   "verified": 0
+  }
+ ],
+ "nologin": [
+  {
+   "created": "2022-10-12 10:39:47.633Z",
+   "email": "test@example.com",
+   "emailVisibility": 0,
+   "id": "dc49k6jgejn40h3",
+   "name": "test",
+   "password": "$2a$13$395zl/w/nUmeo.vov5t6SO0/RsoE4suJnKLN2SzP41sJCe6PBAePq",
+   "tokenKey": "6mi4JvnX8uIxS7JiO8LWl150Af8mnAGWkWRImHL2YB4XhOYf9c",
+   "updated": "2022-10-12 10:39:47.633Z",
+   "username": "test_username",
+   "verified": 0
+  },
+  {
+   "created": "2022-10-12 10:39:59.058Z",
+   "email": "test2@example.com",
+   "emailVisibility": 1,
+   "id": "phhq3wr65cap535",
+   "name": "",
+   "password": "$2a$13$ldkBOjQbXIXP3.xvJ8AXJep5I3kMzmXWu7wC75mP5RN4qK7mwQIK.",
+   "tokenKey": "9Bsj2ogZ5b0Q3daAKZ5ZZrUuVb7lWHO0YDD4d5TbPCLfYE3COY",
+   "updated": "2022-10-14 12:03:49.335Z",
+   "username": "viewers74618",
+   "verified": 0
+  },
+  {
+   "created": "2022-10-14 12:16:52.515Z",
+   "email": "test3@example.com",
+   "emailVisibility": 0,
+   "id": "oos036e9xvqeexy",
+   "name": "",
+   "password": "$2a$13$oXNjS0xVi4aYHSaQ10bTOOMRvVFBY2t474S3UjM8.5BNnL5WB1Gce",
+   "tokenKey": "uYafEN2cDgImHKMW4SfZ6tayrENAJVVWOTDxFXatOs2AO0KEMY",
+   "updated": "2022-10-14 12:16:52.515Z",
+   "username": "nologin84738",
+   "verified": 1
+  }
+ ],
+ "demo5": [
+  {
+   "created": "2023-01-07 13:13:24.249Z",
+   "id": "qjeql998mtp1azp",
+   "rel_many": "[\"qzaqccwrmva4o1n\",\"i9naidtvr6qsgb4\"]",
+   "rel_one": "i9naidtvr6qsgb4",
+   "select_many": "[\"b\",\"c\",\"a\"]",
+   "select_one": "b",
+   "updated": "2023-02-18 11:51:08.128Z",
+   "total": 0.0,
+   "file": "logo_vcf_jjg5_tah_9MtIHytOmZ.svg"
+  },
+  {
+   "created": "2023-01-07 13:13:28.337Z",
+   "id": "la4y2w4o98acwuj",
+   "rel_many": "[]",
+   "rel_one": "",
+   "select_many": "[]",
+   "select_one": "",
+   "updated": "2023-02-18 11:50:46.943Z",
+   "total": 2.0,
+   "file": "300_uh_lkx91_hvb_Da8K5pl069.png"
+  }
+ ],
+ "_superusers": [
+  {
+   "created": "2022-10-10 09:50:06.449Z",
+   "email": "test@example.com",
+   "emailVisibility": 0,
+   "id": "sywbhecnh46rhm0",
+   "password": "$2a$13$6PP1fpShEsQHpZElw4.BN.vMl/2CMIKc2kpumJM//T4qV4RGUgb6i",
+   "tokenKey": "O4rvW9FSUyTA3xUuQmXR3wHF2db9bHs19nBHeSgVTxerOsTAl4",
+   "updated": "2022-10-10 09:50:06.449Z",
+   "verified": 1
+  },
+  {
+   "created": "2022-10-10 11:22:27.982Z",
+   "email": "test2@example.com",
+   "emailVisibility": 0,
+   "id": "sbmbsdb40jyxf7h",
+   "password": "$2a$13$1U32ttl.v1VtQkIH.a.z2.VVrU2IFwkW41TnY2OgyMcjADv34ynMK",
+   "tokenKey": "cvg1nk1dKRFlazQH8nCKuFYwczdReQx6ZJimxXvei0uDyTkgEb",
+   "updated": "2022-10-10 11:22:31.096Z",
+   "verified": 1
+  },
+  {
+   "created": "2022-10-10 11:22:50.693Z",
+   "email": "test3@example.com",
+   "emailVisibility": 0,
+   "id": "9q2trqumvlyr3bd",
+   "password": "$2a$13$gqXkfs0WjqTtUNRjRDxAHuLul1sxmA.elEfYuL0KT0ef5cMDt9Fjm",
+   "tokenKey": "ezLvEu7DRFtUp9BI6nxtXCpgtp7qWaNQLdD6dDwjIVB0mA0uUr",
+   "updated": "2022-10-10 11:22:54.907Z",
+   "verified": 1
+  },
+  {
+   "created": "2024-07-26 12:17:43.787Z",
+   "email": "test4@example.com",
+   "emailVisibility": 0,
+   "id": "q911776rrfy658l",
+   "password": "$2a$10$0CUWH81tPWUhxKqksZnO/eDfJiWTTG/xg7v5Yg8RhcLIGWY3oeCHe",
+   "tokenKey": "B4LS_3ZiIlL_TQ97_W_u2_82__W1_l64037w_x211_F_BM_J4_",
+   "updated": "2024-07-26 12:17:43.787Z",
+   "verified": 1
+  }
+ ],
+ "_externalAuths": [
+  {
+   "collectionRef": "_pb_users_auth_",
+   "created": "2023-01-01 01:02:03.456Z",
+   "id": "clmflokuq1xl341",
+   "provider": "google",
+   "providerId": "test123",
+   "recordRef": "4q1xlclmfloku33",
+   "updated": "2022-01-01 01:01:01.123Z"
+  },
+  {
+   "collectionRef": "_pb_users_auth_",
+   "created": "2022-01-01 01:01:01.123Z",
+   "id": "dlmflokuq1xl342",
+   "provider": "gitlab",
+   "providerId": "test123",
+   "recordRef": "4q1xlclmfloku33",
+   "updated": "2022-01-01 01:01:01.123Z"
+  },
+  {
+   "collectionRef": "v851q4r790rhknl",
+   "created": "2024-07-29 11:56:28.439Z",
+   "id": "f1z5b3843pzc964",
+   "provider": "google",
+   "providerId": "test456",
+   "recordRef": "gk390qegs4y47wn",
+   "updated": "2024-07-29 11:56:35.151Z"
+  },
+  {
+   "collectionRef": "_pb_users_auth_",
+   "created": "2024-07-29 11:57:28.598Z",
+   "id": "5eto7nmys833164",
+   "provider": "github",
+   "providerId": "test456",
+   "recordRef": "bgs820n361vj1qd",
+   "updated": "2024-07-29 11:57:28.598Z"
+  }
+ ],
+ "_mfas": [],
+ "_otps": [],
+ "_authOrigins": [
+  {
+   "collectionRef": "pbc_3142635823",
+   "created": "2024-07-13 09:24:15.442Z",
+   "fingerprint": "6afbfe481c31c08c55a746cccb88ece0",
+   "id": "5f29jy38bf5zm3f",
+   "recordRef": "sywbhecnh46rhm0",
+   "updated": "2024-11-04 16:41:03.658Z"
+  },
+  {
+   "collectionRef": "pbc_3142635823",
+   "created": "2024-07-26 12:10:47.102Z",
+   "fingerprint": "22bbbcbed36e25321f384ccf99f60057",
+   "id": "dmy260k6ksjr4ib",
+   "recordRef": "sbmbsdb40jyxf7h",
+   "updated": "2024-11-04 16:41:03.656Z"
+  },
+  {
+   "collectionRef": "pbc_3142635823",
+   "created": "2024-07-26 12:11:38.697Z",
+   "fingerprint": "6afbfe481c31c08c55a746cccb88ece0",
+   "id": "ic55o70g4f8pcl4",
+   "recordRef": "sbmbsdb40jyxf7h",
+   "updated": "2024-11-04 16:41:03.654Z"
+  },
+  {
+   "collectionRef": "pbc_3142635823",
+   "created": "2024-07-26 12:12:17.972Z",
+   "fingerprint": "dc879cfc889d0f1c1f3258d6f3a828fe",
+   "id": "5798yh833k6w6w0",
+   "recordRef": "sbmbsdb40jyxf7h",
+   "updated": "2024-11-04 16:41:03.650Z"
+  },
+  {
+   "collectionRef": "v851q4r790rhknl",
+   "created": "2024-07-26 12:22:37.681Z",
+   "fingerprint": "22bbbcbed36e25321f384ccf99f60057",
+   "id": "9r2j0m74260ur8i",
+   "recordRef": "gk390qegs4y47wn",
+   "updated": "2024-07-26 12:22:37.681Z"
+  }
+ ],
+ "_params": [
+  {
+   "id": "settings",
+   "value": {
+    "smtp": {
+     "enabled": false,
+     "port": 587,
+     "host": "smtp.example.com",
+     "username": "",
+     "authMethod": "",
+     "tls": false,
+     "localName": ""
+    },
+    "backups": {
+     "cron": "",
+     "cronMaxKeep": 0,
+     "s3": {
+      "enabled": false,
+      "bucket": "",
+      "region": "",
+      "endpoint": "",
+      "accessKey": "",
+      "forcePathStyle": false
+     }
+    },
+    "s3": {
+     "enabled": false,
+     "bucket": "",
+     "region": "",
+     "endpoint": "",
+     "accessKey": "",
+     "forcePathStyle": false
+    },
+    "meta": {
+     "appName": "acme_test",
+     "appURL": "http://localhost:8090",
+     "senderName": "Support",
+     "senderAddress": "support@example.com",
+     "hideControls": false
+    },
+    "logs": {
+     "maxDays": 5,
+     "minLevel": 0,
+     "logIP": false
+    },
+    "batch": {
+     "enabled": true,
+     "maxRequests": 50,
+     "timeout": 5,
+     "maxBodySize": 0
+    },
+    "rateLimits": {
+     "rules": [
+      {
+       "label": "*:auth",
+       "maxRequests": 2,
+       "duration": 3
+      },
+      {
+       "label": "*:create",
+       "maxRequests": 20,
+       "duration": 5
+      },
+      {
+       "label": "/api/batch",
+       "maxRequests": 3,
+       "duration": 1
+      },
+      {
+       "label": "/api/",
+       "maxRequests": 300,
+       "duration": 10
+      }
+     ],
+     "enabled": false
+    },
+    "trustedProxy": {
+     "headers": [],
+     "useLeftmostIP": false
+    }
+   }
+  }
+ ]
+}

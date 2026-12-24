@@ -10,6 +10,15 @@ import (
 func TestSuperuserOnly(t *testing.T) {
 	t.Setenv("PB_SUPERUSER_ONLY", "")
 	env := newEnv(t, envOptions{s3: true})
+	// the password logins below must not require a second factor
+	users, err := env.app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	users.MFA.Enabled = false
+	if err := env.app.Save(users); err != nil {
+		t.Fatal(err)
+	}
 	user := env.newUser("regular")
 	key := env.issueKey(user, "regular")
 	admin := env.issueKey(env.Super, "admin")
@@ -55,7 +64,7 @@ func TestSuperuserOnly(t *testing.T) {
 	}
 	code, _, _ := publicGet(t, url, nil)
 	expectEqual(t, code, 403, "restricted S3")
-	_, err := key.Client.HeadObject(t.Context(), &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String("test.txt")})
+	_, err = key.Client.HeadObject(t.Context(), &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String("test.txt")})
 	expect(t, err != nil, "regular key still active")
 	mkBucket(t, admin.Client, "admin-only")
 	put(t, admin.Client, "admin-only", "admin.txt", []byte("ok"))

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -152,11 +153,15 @@ func (app *BaseApp) ImportCollections(toImport []map[string]any, deleteMissing b
 		// delete old collections not available in the new configuration
 		// (before saving the imports in case a deleted collection name is being reused)
 		if deleteMissing {
+			missing := []*Collection{}
 			for _, existing := range existingCollections {
 				if mappedImported[existing.Id] != nil || existing.System {
 					continue // exist or system
 				}
+				missing = append(missing, existing)
+			}
 
+			for _, existing := range sortForDeletion(missing) {
 				// delete collection
 				if err := txApp.Delete(existing); err != nil {
 					return err
@@ -197,4 +202,39 @@ func (app *BaseApp) ImportCollections(toImport []map[string]any, deleteMissing b
 
 		return nil
 	})
+}
+
+// sortForDeletion orders the collections so that the views are deleted before
+// whatever they select from, because PostgreSQL doesn't allow dropping a table
+// or a view that another view depends on.
+func sortForDeletion(collections []*Collection) []*Collection {
+	result := make([]*Collection, 0, len(collections))
+	views := []*Collection{}
+	tables := []*Collection{}
+	for _, c := range collections {
+		if c.IsView() {
+			views = append(views, c)
+		} else {
+			tables = append(tables, c)
+		}
+	}
+
+	for len(views) > 0 {
+		// pick a view that no other pending view selects from
+		next := 0
+		for i, candidate := range views {
+			pattern := regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(candidate.Name) + `\b`)
+			used := slices.ContainsFunc(views, func(other *Collection) bool {
+				return other != candidate && pattern.MatchString(other.ViewQuery)
+			})
+			if !used {
+				next = i
+				break
+			}
+		}
+		result = append(result, views[next])
+		views = slices.Delete(views, next, next+1)
+	}
+
+	return append(result, tables...)
 }

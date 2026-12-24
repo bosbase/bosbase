@@ -236,3 +236,10 @@ docker tag bosbase:0.0.44 bosbase/bosbase:0.0.44
 docker tag bosbase:0.0.44 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.44
 docker push bosbase/bosbase:latest
+
+# 0.0.45: @collection rules, new multi-value fields, collection imports and log filters
+docker build -t bosbase:0.0.45 -f docker/Dockerfile .
+docker tag bosbase:0.0.45 bosbase/bosbase:0.0.45
+docker tag bosbase:0.0.45 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.45
+docker push bosbase/bosbase:latest

@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -17,6 +18,8 @@ import (
 )
 
 func TestBackupsList(t *testing.T) {
+	requirePgDump(t) // for the test backups
+
 	t.Parallel()
 
 	scenarios := []tests.ApiScenario{
@@ -368,6 +371,8 @@ func TestBackupUpload(t *testing.T) {
 }
 
 func TestBackupsDownload(t *testing.T) {
+	requirePgDump(t) // for the test backups
+
 	t.Parallel()
 
 	scenarios := []tests.ApiScenario{
@@ -506,8 +511,7 @@ func TestBackupsDownload(t *testing.T) {
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
 				"storage/",
-				"data.db",
-				"auxiliary.db",
+				"database.sql", // the PostgreSQL dump
 			},
 			ExpectedEvents: map[string]int{"*": 0},
 		},
@@ -523,8 +527,7 @@ func TestBackupsDownload(t *testing.T) {
 			ExpectedStatus: 200,
 			ExpectedContent: []string{
 				"storage/",
-				"data.db",
-				"auxiliary.db",
+				"database.sql", // the PostgreSQL dump
 			},
 			ExpectedEvents: map[string]int{"*": 0},
 		},
@@ -536,6 +539,8 @@ func TestBackupsDownload(t *testing.T) {
 }
 
 func TestBackupsDelete(t *testing.T) {
+	requirePgDump(t) // for the test backups
+
 	t.Parallel()
 
 	noTestBackupFilesChanges := func(t testing.TB, app *tests.TestApp) {
@@ -704,6 +709,8 @@ func TestBackupsDelete(t *testing.T) {
 }
 
 func TestBackupsRestore(t *testing.T) {
+	requirePgDump(t) // for the test backups
+
 	t.Parallel()
 
 	scenarios := []tests.ApiScenario{
@@ -778,6 +785,14 @@ func TestBackupsRestore(t *testing.T) {
 }
 
 // -------------------------------------------------------------------
+
+// requirePgDump skips the test when pg_dump, which the backups are made with,
+// is not installed.
+func requirePgDump(t *testing.T) {
+	if _, err := exec.LookPath("pg_dump"); err != nil {
+		t.Skip("pg_dump is not installed")
+	}
+}
 
 func createTestBackups(app core.App) error {
 	ctx := context.Background()

@@ -55,8 +55,7 @@ var (
 	scriptVersionCacheOnce sync.Once
 	scriptRecordCacheOnce  sync.Once
 	scriptRecordCache      *freecache.Cache
-	scriptsJobsSchemaOnce  sync.Once
-	scriptsJobsSchemaErr   error
+	scriptsJobsSchemaMu    sync.Mutex
 )
 
 func getScriptsSchemaCache() *freecache.Cache {
@@ -68,7 +67,7 @@ func getScriptsSchemaCache() *freecache.Cache {
 }
 
 func scriptsSchemaCacheKey(app core.App) []byte {
-	return []byte(functionScriptsTable)
+	return []byte(fmt.Sprintf("%s:%p", functionScriptsTable, app))
 }
 
 func getScriptRecordCache() *freecache.Cache {
@@ -1909,60 +1908,69 @@ func requireWasmPermission(e *core.RequestEvent, wasmName string) error {
 }
 
 func ensureScriptsJobsSchema(app core.App) error {
-	scriptsJobsSchemaOnce.Do(func() {
-		commandTableSQL := fmt.Sprintf(`
-			CREATE TABLE IF NOT EXISTS {{%s}} (
-				[[id]]        TEXT PRIMARY KEY,
-				[[command]]   TEXT NOT NULL,
-				[[status]]    TEXT NOT NULL,
-				[[output]]    TEXT DEFAULT '',
-				[[error]]     TEXT DEFAULT '',
-				[[started]]   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-				[[finished]]  TIMESTAMPTZ
-			);
-		`, scriptsCommandJobsTable)
+	const storeKey = "__pbScriptsJobsSchema__"
 
-		executeTableSQL := fmt.Sprintf(`
-			CREATE TABLE IF NOT EXISTS {{%s}} (
-				[[id]]             TEXT PRIMARY KEY,
-				[[script_name]]    TEXT NOT NULL,
-				[[function_name]]  TEXT NOT NULL,
-				[[args]]           TEXT DEFAULT '',
-				[[status]]         TEXT NOT NULL,
-				[[output]]         TEXT DEFAULT '',
-				[[error]]          TEXT DEFAULT '',
-				[[started]]        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-				[[finished]]       TIMESTAMPTZ
-			);
-		`, scriptsExecuteJobsTable)
+	scriptsJobsSchemaMu.Lock()
+	defer scriptsJobsSchemaMu.Unlock()
 
-		wasmTableSQL := fmt.Sprintf(`
-			CREATE TABLE IF NOT EXISTS {{%s}} (
-				[[id]]            TEXT PRIMARY KEY,
-				[[wasm_name]]     TEXT NOT NULL,
-				[[function_name]] TEXT NOT NULL,
-				[[params]]        TEXT DEFAULT '',
-				[[options]]       TEXT DEFAULT '',
-				[[status]]        TEXT NOT NULL,
-				[[output]]        TEXT DEFAULT '',
-				[[stdout]]        TEXT DEFAULT '',
-				[[stderr]]        TEXT DEFAULT '',
-				[[error]]         TEXT DEFAULT '',
-				[[duration_ns]]   BIGINT DEFAULT 0,
-				[[started]]       TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-				[[finished]]      TIMESTAMPTZ
-			);
-		`, scriptsWasmJobsTable)
+	// remembered per app and only on success, so that a failure is retried
+	if done, _ := app.Store().Get(storeKey).(bool); done {
+		return nil
+	}
 
-		for _, stmt := range []string{commandTableSQL, executeTableSQL, wasmTableSQL} {
-			if _, err := app.NonconcurrentDB().NewQuery(stmt).WithContext(context.Background()).Execute(); err != nil {
-				scriptsJobsSchemaErr = err
-				return
-			}
+	commandTableSQL := fmt.Sprintf(`
+		CREATE TABLE IF NOT EXISTS {{%s}} (
+			[[id]]        TEXT PRIMARY KEY,
+			[[command]]   TEXT NOT NULL,
+			[[status]]    TEXT NOT NULL,
+			[[output]]    TEXT DEFAULT '',
+			[[error]]     TEXT DEFAULT '',
+			[[started]]   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			[[finished]]  TIMESTAMPTZ
+		);
+	`, scriptsCommandJobsTable)
+
+	executeTableSQL := fmt.Sprintf(`
+		CREATE TABLE IF NOT EXISTS {{%s}} (
+			[[id]]             TEXT PRIMARY KEY,
+			[[script_name]]    TEXT NOT NULL,
+			[[function_name]]  TEXT NOT NULL,
+			[[args]]           TEXT DEFAULT '',
+			[[status]]         TEXT NOT NULL,
+			[[output]]         TEXT DEFAULT '',
+			[[error]]          TEXT DEFAULT '',
+			[[started]]        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			[[finished]]       TIMESTAMPTZ
+		);
+	`, scriptsExecuteJobsTable)
+
+	wasmTableSQL := fmt.Sprintf(`
+		CREATE TABLE IF NOT EXISTS {{%s}} (
+			[[id]]            TEXT PRIMARY KEY,
+			[[wasm_name]]     TEXT NOT NULL,
+			[[function_name]] TEXT NOT NULL,
+			[[params]]        TEXT DEFAULT '',
+			[[options]]       TEXT DEFAULT '',
+			[[status]]        TEXT NOT NULL,
+			[[output]]        TEXT DEFAULT '',
+			[[stdout]]        TEXT DEFAULT '',
+			[[stderr]]        TEXT DEFAULT '',
+			[[error]]         TEXT DEFAULT '',
+			[[duration_ns]]   BIGINT DEFAULT 0,
+			[[started]]       TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			[[finished]]      TIMESTAMPTZ
+		);
+	`, scriptsWasmJobsTable)
+
+	for _, stmt := range []string{commandTableSQL, executeTableSQL, wasmTableSQL} {
+		if _, err := app.NonconcurrentDB().NewQuery(stmt).WithContext(context.Background()).Execute(); err != nil {
+			return err
 		}
-	})
+	}
 
-	return scriptsJobsSchemaErr
+	app.Store().Set(storeKey, true)
+
+	return nil
 }
 
 func insertScriptsCommandJob(app core.App, job *scriptsCommandJob) error {
@@ -1990,6 +1998,11 @@ func insertScriptsCommandJob(app core.App, job *scriptsCommandJob) error {
 }
 
 func updateScriptsCommandJob(app core.App, job *scriptsCommandJob) error {
+	// the job can finish after the app has been shut down
+	if !app.IsBootstrapped() {
+		return errors.New("the app is not bootstrapped")
+	}
+
 	updateSQL := fmt.Sprintf(`
 		UPDATE {{%s}}
 		SET [[status]] = {:status}, [[output]] = {:output}, [[error]] = {:error}, [[finished]] = {:finished}
@@ -2058,6 +2071,11 @@ func insertScriptsExecuteJob(app core.App, job *scriptsExecuteJob) error {
 }
 
 func updateScriptsExecuteJob(app core.App, job *scriptsExecuteJob) error {
+	// the job can finish after the app has been shut down
+	if !app.IsBootstrapped() {
+		return errors.New("the app is not bootstrapped")
+	}
+
 	updateSQL := fmt.Sprintf(`
 		UPDATE {{%s}}
 		SET [[status]] = {:status}, [[output]] = {:output}, [[error]] = {:error}, [[finished]] = {:finished}
@@ -2137,6 +2155,11 @@ func insertScriptsWasmJob(app core.App, job *scriptsWasmJob) error {
 }
 
 func updateScriptsWasmJob(app core.App, job *scriptsWasmJob) error {
+	// the job can finish after the app has been shut down
+	if !app.IsBootstrapped() {
+		return errors.New("the app is not bootstrapped")
+	}
+
 	job.DurationNs = int64(job.Duration)
 
 	updateSQL := fmt.Sprintf(`

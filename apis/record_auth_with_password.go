@@ -212,6 +212,15 @@ func (form *authWithPasswordForm) validate(collection *core.Collection) error {
 	)
 }
 
+// identityMatches reports whether the record value is the searched identity.
+func identityMatches(recordValue string, identity any, caseInsensitive bool) bool {
+	searched := fmt.Sprintf("%v", identity)
+	if caseInsensitive {
+		return strings.EqualFold(recordValue, searched)
+	}
+	return recordValue == searched
+}
+
 func findRecordByIdentityField(app core.App, collection *core.Collection, field string, value any) (*core.Record, error) {
 	if !slices.Contains(collection.PasswordAuth.IdentityFields, field) {
 		return nil, errors.New("invalid identity field " + field)
@@ -222,22 +231,25 @@ func findRecordByIdentityField(app core.App, collection *core.Collection, field 
 		return nil, errors.New("missing " + field + " unique index constraint")
 	}
 
+	caseInsensitive := strings.EqualFold(index.Columns[0].Collate, "nocase") ||
+		strings.HasPrefix(strings.ToUpper(strings.TrimSpace(index.Columns[0].Name)), "LOWER(")
+
 	// Check cache first
 	cache := getIdentityCache()
 	cacheKey := buildIdentityCacheKey(collection.Id, field, value)
 	if cachedID, err := cache.Get(cacheKey); err == nil && len(cachedID) > 0 {
 		// Found in cache, fetch record by ID
 		record, err := app.FindRecordById(collection, string(cachedID))
-		if err == nil {
+		if err == nil && identityMatches(record.GetString(field), value, caseInsensitive) {
 			return record, nil
 		}
-		// Cache entry is stale (record deleted), remove it
+		// Cache entry is stale (record deleted or its identity changed), remove it
 		cache.Del(cacheKey)
 	}
 
 	driver := core.BuilderDriverName(app.NonconcurrentDB())
 	var expr dbx.Expression
-	if strings.EqualFold(index.Columns[0].Collate, "nocase") || strings.HasPrefix(strings.ToUpper(strings.TrimSpace(index.Columns[0].Name)), "LOWER(") {
+	if caseInsensitive {
 		// case-insensitive search
 		expr = dbx.NewExp(core.CaseInsensitiveEqExpr(field, "{:identity}", driver), dbx.Params{"identity": value})
 	} else {

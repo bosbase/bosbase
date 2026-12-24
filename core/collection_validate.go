@@ -185,7 +185,7 @@ func (validator *collectionValidator) checkUniqueName(value any) error {
 
 	if validator.original.Name != v && // has changed
 		validator.app.IsCollectionNameUnique(v) && // is not a collection (in case it was presaved)
-		validator.app.HasTable(v) {
+		hasTableUncached(validator.app.ConcurrentDB(), v) {
 		return validation.NewError("validation_collection_name_invalid", "The name shouldn't match with an existing internal table.")
 	}
 

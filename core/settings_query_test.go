@@ -163,6 +163,7 @@ func TestSettingsAutoReloadOnExternalUpdate(t *testing.T) {
 	secondary := core.NewBaseApp(core.BaseAppConfig{
 		DataDir:       app.DataDir(),
 		EncryptionEnv: "pb_test_env",
+		DBConnect:     app.DBConnect,
 	})
 	defer secondary.ResetBootstrapState()
 

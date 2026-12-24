@@ -3,7 +3,9 @@ package core
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"testing"
 	"time"
@@ -12,6 +14,37 @@ import (
 	"github.com/bosbase/bosbase-enterprise/tools/list"
 	"github.com/bosbase/bosbase-enterprise/tools/logger"
 )
+
+// useTestSchema points the default DB connection of this test to a new schema.
+// (the helpers of the tests package can't be imported from the core package)
+func useTestSchema(t *testing.T) {
+	dsn := os.Getenv("SASSPB_POSTGRES_URL")
+	if dsn == "" {
+		dsn = os.Getenv("PB_TEST_POSTGRES_URL")
+	}
+	u, err := url.Parse(dsn)
+	if dsn == "" || err != nil {
+		t.Fatal("missing or invalid PB_TEST_POSTGRES_URL")
+	}
+
+	db, err := dbx.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := fmt.Sprintf("pbcore_%d", time.Now().UnixNano())
+	if _, err := db.NewQuery("CREATE SCHEMA IF NOT EXISTS ext; CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA ext; CREATE SCHEMA " + schema).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.NewQuery("DROP SCHEMA " + schema + " CASCADE").Execute()
+		_ = db.Close()
+	})
+
+	query := u.Query()
+	query.Set("search_path", schema+",ext")
+	u.RawQuery = query.Encode()
+	t.Setenv("SASSPB_POSTGRES_URL", u.String())
+}
 
 func TestBaseAppLoggerLevelDevPrint(t *testing.T) {
 	testLogLevel := 4
@@ -41,8 +74,8 @@ func TestBaseAppLoggerLevelDevPrint(t *testing.T) {
 
 	for _, s := range scenarios {
 		t.Run(s.name, func(t *testing.T) {
-			const testDataDir = "./pb_base_app_test_data_dir/"
-			defer os.RemoveAll(testDataDir)
+			useTestSchema(t)
+			testDataDir := t.TempDir()
 
 			app := NewBaseApp(BaseAppConfig{
 				DataDir: testDataDir,

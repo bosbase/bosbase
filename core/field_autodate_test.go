@@ -24,7 +24,7 @@ func TestAutodateFieldColumnType(t *testing.T) {
 
 	f := &core.AutodateField{}
 
-	expected := "TEXT DEFAULT '' NOT NULL"
+	expected := "TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL"
 
 	if v := f.ColumnType(app); v != expected {
 		t.Fatalf("Expected\n%q\ngot\n%q", expected, v)

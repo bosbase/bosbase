@@ -19,8 +19,7 @@ import (
 )
 
 func TestNewBaseApp(t *testing.T) {
-	const testDataDir = "./pb_base_app_test_data_dir/"
-	defer os.RemoveAll(testDataDir)
+	testDataDir := t.TempDir()
 
 	app := core.NewBaseApp(core.BaseAppConfig{
 		DataDir:       testDataDir,
@@ -58,11 +57,14 @@ func TestNewBaseApp(t *testing.T) {
 }
 
 func TestBaseAppBootstrap(t *testing.T) {
-	const testDataDir = "./pb_base_app_test_data_dir/"
-	defer os.RemoveAll(testDataDir)
+	testDataDir := t.TempDir()
+
+	connect, cleanup := tests.SchemaDBConnect()
+	defer cleanup()
 
 	app := core.NewBaseApp(core.BaseAppConfig{
-		DataDir: testDataDir,
+		DBConnect: connect,
+		DataDir:   testDataDir,
 	})
 	defer app.ResetBootstrapState()
 
@@ -134,11 +136,14 @@ func TestBaseAppBootstrap(t *testing.T) {
 }
 
 func TestNewBaseAppTx(t *testing.T) {
-	const testDataDir = "./pb_base_app_test_data_dir/"
-	defer os.RemoveAll(testDataDir)
+	testDataDir := t.TempDir()
+
+	connect, cleanup := tests.SchemaDBConnect()
+	defer cleanup()
 
 	app := core.NewBaseApp(core.BaseAppConfig{
-		DataDir: testDataDir,
+		DBConnect: connect,
+		DataDir:   testDataDir,
 	})
 	defer app.ResetBootstrapState()
 
@@ -177,10 +182,13 @@ func TestNewBaseAppTx(t *testing.T) {
 }
 
 func TestBaseAppNewMailClient(t *testing.T) {
-	const testDataDir = "./pb_base_app_test_data_dir/"
-	defer os.RemoveAll(testDataDir)
+	testDataDir := t.TempDir()
+
+	connect, cleanup := tests.SchemaDBConnect()
+	defer cleanup()
 
 	app := core.NewBaseApp(core.BaseAppConfig{
+		DBConnect:     connect,
 		DataDir:       testDataDir,
 		EncryptionEnv: "pb_test_env",
 	})
@@ -208,11 +216,14 @@ func TestBaseAppNewMailClient(t *testing.T) {
 }
 
 func TestBaseAppNewFilesystem(t *testing.T) {
-	const testDataDir = "./pb_base_app_test_data_dir/"
-	defer os.RemoveAll(testDataDir)
+	testDataDir := t.TempDir()
+
+	connect, cleanup := tests.SchemaDBConnect()
+	defer cleanup()
 
 	app := core.NewBaseApp(core.BaseAppConfig{
-		DataDir: testDataDir,
+		DBConnect: connect,
+		DataDir:   testDataDir,
 	})
 	defer app.ResetBootstrapState()
 
@@ -252,11 +263,14 @@ func TestBaseAppNewFilesystem(t *testing.T) {
 }
 
 func TestBaseAppNewBackupsFilesystem(t *testing.T) {
-	const testDataDir = "./pb_base_app_test_data_dir/"
-	defer os.RemoveAll(testDataDir)
+	testDataDir := t.TempDir()
+
+	connect, cleanup := tests.SchemaDBConnect()
+	defer cleanup()
 
 	app := core.NewBaseApp(core.BaseAppConfig{
-		DataDir: testDataDir,
+		DBConnect: connect,
+		DataDir:   testDataDir,
 	})
 	defer app.ResetBootstrapState()
 
@@ -377,12 +391,15 @@ func TestBaseAppRefreshSettingsLoggerMinLevelEnabled(t *testing.T) {
 
 	for _, s := range scenarios {
 		t.Run(s.name, func(t *testing.T) {
-			const testDataDir = "./pb_base_app_test_data_dir/"
-			defer os.RemoveAll(testDataDir)
+			testDataDir := t.TempDir()
+
+			connect, cleanup := tests.SchemaDBConnect()
+			defer cleanup()
 
 			app := core.NewBaseApp(core.BaseAppConfig{
-				DataDir: testDataDir,
-				IsDev:   s.isDev,
+				DBConnect: connect,
+				DataDir:   testDataDir,
+				IsDev:     s.isDev,
 			})
 			defer app.ResetBootstrapState()
 

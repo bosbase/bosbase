@@ -24,7 +24,7 @@ func TestCollectionQuery(t *testing.T) {
 	app, _ := tests.NewTestApp()
 	defer app.Cleanup()
 
-	expected := "SELECT {{_collections}}.* FROM `_collections`"
+	expected := `SELECT {{_collections}}.* FROM "_collections"`
 
 	sql := app.CollectionQuery().Build().SQL()
 	if sql != expected {
@@ -275,6 +275,7 @@ func TestCollectionsAutoReloadOnExternalUpdate(t *testing.T) {
 	secondary := core.NewBaseApp(core.BaseAppConfig{
 		DataDir:       app.DataDir(),
 		EncryptionEnv: "pb_test_env",
+		DBConnect:     app.DBConnect,
 	})
 	t.Cleanup(func() {
 		secondary.ResetBootstrapState()

@@ -96,7 +96,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 					t.Fatal(err)
 				}
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("123456")
@@ -113,7 +113,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -122,7 +122,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 					t.Fatal(err)
 				}
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(client.Collection().Id)
 				otp.SetRecordRef(client.Id)
 				otp.SetPassword("123456")
@@ -139,7 +139,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -148,7 +148,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 					t.Fatal(err)
 				}
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("1234567890")
@@ -165,7 +165,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -174,7 +174,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 					t.Fatal(err)
 				}
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("123456")
@@ -194,7 +194,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -203,7 +203,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 					t.Fatal(err)
 				}
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("123456")
@@ -240,7 +240,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -262,7 +262,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 				}
 
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("123456")
@@ -334,7 +334,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -356,7 +356,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 				}
 
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("123456")
@@ -424,7 +424,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-otp",
 			Body: strings.NewReader(`{
-				"otpId":"` + strings.Repeat("a", 15) + `",
+				"otpId":"aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
 				"password":"123456"
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
@@ -440,7 +440,7 @@ func TestRecordAuthWithOTP(t *testing.T) {
 				}
 
 				otp := core.NewOTP(app)
-				otp.Id = strings.Repeat("a", 15)
+				otp.Id = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 				otp.SetCollectionRef(user.Collection().Id)
 				otp.SetRecordRef(user.Id)
 				otp.SetPassword("123456")
@@ -545,8 +545,8 @@ func TestRecordAuthWithOTPManualRateLimiterCheck(t *testing.T) {
 
 	var storeCache map[string]any
 
-	otpAId := strings.Repeat("a", 15)
-	otpBId := strings.Repeat("b", 15)
+	otpAId := "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
+	otpBId := "bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb"
 
 	scenarios := []struct {
 		otpId          string

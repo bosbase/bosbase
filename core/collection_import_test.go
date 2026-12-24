@@ -175,7 +175,7 @@ func TestImportCollections(t *testing.T) {
 					"demo3":                        5,
 					"demo4":                        16,
 					"demo5":                        9,
-					"new_import":                   2,
+					"new_import":                   6, // with the audit fields
 				}
 				for name, expectedCount := range expectedCollectionFields {
 					collection, err := testApp.FindCollectionByNameOrId(name)

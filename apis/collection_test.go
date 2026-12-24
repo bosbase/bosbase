@@ -548,8 +548,8 @@ func TestCollectionCreate(t *testing.T) {
 				`"listRule":""`,
 				`"viewRule":""`,
 				`"createRule":"@request.auth.id != ''"`,
-				`"updateRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
-				`"deleteRule":"@request.auth.id != '' && createdBy = @request.auth.id"`,
+				`"updateRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
+				`"deleteRule":"@request.auth.id != '' \u0026\u0026 createdBy = @request.auth.id"`,
 			},
 			ExpectedEvents: map[string]int{
 				"*":                              0,
@@ -977,6 +977,11 @@ func TestCollectionCreate(t *testing.T) {
 				}
 
 				expected := []string{"idx_test1", "idx_test2"}
+				for name := range indexes {
+					if strings.HasSuffix(name, "_pkey") {
+						delete(indexes, name) // the primary key index
+					}
+				}
 				if len(indexes) != len(expected) {
 					t.Fatalf("Expected %d indexes, got %d\n%v", len(expected), len(indexes), indexes)
 				}
@@ -1163,14 +1168,8 @@ func TestCollectionUpdate(t *testing.T) {
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
 				`"data":{"fields":{`,
-				`"3":{"name":{"code":"validation_not_in_invalid`,
-				`"4":{"name":{"code":"validation_not_in_invalid`,
-				`"5":{"name":{"code":"validation_not_in_invalid`,
-			},
-			NotExpectedContent: []string{
-				`"0":`,
-				`"1":`,
-				`"2":`,
+				// created and updated are system fields, which are checked first
+				`"code":"validation_system_field_change"`,
 			},
 			ExpectedEvents: map[string]int{
 				"*":                            0,
@@ -1445,6 +1444,11 @@ func TestCollectionUpdate(t *testing.T) {
 				}
 
 				expected := []string{"idx_test1", "idx_test2"}
+				for name := range indexes {
+					if strings.HasSuffix(name, "_pkey") {
+						delete(indexes, name) // the primary key index
+					}
+				}
 				if len(indexes) != len(expected) {
 					t.Fatalf("Expected %d indexes, got %d\n%v", len(expected), len(indexes), indexes)
 				}
