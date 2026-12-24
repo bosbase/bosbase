@@ -607,9 +607,8 @@ func (s *Service) Context(user, conversation string, recent int) (*Context, erro
 		AND r.[[replyTo]] = m.[[id]] AND r.[[sender]] <> m.[[sender]] AND r.[[retractedAt]] IS NULL)`
 	params["decided"] = s.decisionsSince(a)
 	const decided = `m.[[conversation]] = {:c} AND m.[[seq]] > {:decided} AND m.[[retractedAt]] IS NULL`
-	decisions, err := s.messagesWhere(decided+` AND `+kindOf+` = 'decision' AND NOT EXISTS (SELECT 1 FROM {{_im_messages}} r
-		WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]] AND r.[[retractedAt]] IS NULL
-		AND (r.[[metadata]]->'collab'->>'type') = 'decision' AND r.[[metadata]]->'collab'->>'replaces' = m.[[id]])`, `m.[[seq]] DESC LIMIT {:n}`, params)
+	decisions, err := s.messagesWhere(decided+` AND `+activeDecision,
+		`m.[[seq]] DESC LIMIT {:n}`, params)
 	if err != nil {
 		return nil, err
 	}
@@ -876,4 +875,29 @@ func (s *Service) addLatest(user string, unread []OverviewUnread) error {
 		}
 	}
 	return nil
+}
+
+// activeDecision matches the messages m that are decisions nothing took the place of.
+const activeDecision = `(m.[[metadata]]->'collab'->>'type') = 'decision' AND NOT EXISTS (SELECT 1 FROM {{_im_messages}} r
+	WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]] AND r.[[retractedAt]] IS NULL
+	AND (r.[[metadata]]->'collab'->>'type') = 'decision' AND r.[[metadata]]->'collab'->>'replaces' = m.[[id]])`
+
+// checkDecisions makes an AI say how a new decision relates to the standing ones: left alone, agents add the new
+// rule and the old one stays in the context of whoever takes over.
+func (s *Service) checkDecisions(a *access) error {
+	standing, err := s.messagesWhere(`m.[[conversation]] = {:c} AND m.[[seq]] > {:since} AND m.[[retractedAt]] IS NULL AND `+activeDecision,
+		`m.[[seq]] DESC LIMIT 10`, dbx.Params{"c": a.Conv.Id, "since": s.decisionsSince(a)})
+	if err != nil || len(standing) == 0 {
+		return err
+	}
+	list := make([]string, len(standing))
+	for i, m := range standing {
+		text := strings.Join(strings.Fields(m.Body), " ")
+		if utf8.RuneCountInString(text) > 120 {
+			text = string([]rune(text)[:120]) + "…"
+		}
+		list[i] = m.Id + " \"" + text + "\""
+	}
+	return newErr(ErrConflict, "Nothing was sent. There are standing decisions: "+strings.Join(list, "; ")+
+		". Send again with replaces = the id of the one yours changes, or replaces = \"none\" if it only adds to them.")
 }

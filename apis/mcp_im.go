@@ -61,7 +61,7 @@ func init() {
 			Name: "im_send",
 			Description: "Send a chat message to a user (peer: id or e-mail; the chat is created when needed) or into an existing conversation or group. The message is pushed in realtime to the recipient when they are connected. " +
 				"Use clientId to make retries safe (the same clientId is stored once) and replyTo (message id) to quote a message. Limits: 16KB per message, 60 messages per minute. You can't message users who blocked you. In a group every member receives the message; use to (members) when it is for some of them only: it then counts as unread and wakes only them. " +
-				"type tells what the message is: question (or use im_ask to wait for the answer), decision (kept in im_context), result, notice. Replying to a question with replyTo makes your message its answer. A decision that changes an earlier one names it in replaces (its message id), so the old one is not followed anymore.",
+				"type tells what the message is: question (or use im_ask to wait for the answer), decision (kept in im_context), result, notice. Replying to a question with replyTo makes your message its answer. A decision that changes an earlier one names it in replaces (its message id), so the old one is not followed anymore. When there are standing decisions you must give replaces: the id, or \"none\".",
 			InputSchema: obj(map[string]any{
 				"peer":         str("The recipient (user id or e-mail)."),
 				"conversation": str("Conversation id (instead of peer)."),
@@ -70,7 +70,7 @@ func init() {
 				"replyTo":      str("Id of the message you reply to."),
 				"to":           strArr("Members the message is for (ids or e-mails)."),
 				"type":         actions("question", "answer", "decision", "result", "notice"),
-				"replaces":     str("Id of the decision this one replaces."),
+				"replaces":     str("decision: the id of the decision this one replaces, or none."),
 				"metadata":     map[string]any{"type": "object", "description": "Optional JSON object stored with the message (max 4KB), eg. {\"kind\":\"task\"}. Media: {\"attachments\":[{\"type\":\"image|video|audio|file\",\"url\":...,\"name\",\"mime\",\"size\",\"sha256\"}]} with the url returned by storage_upload (upload the file first), or {\"sticker\":{\"pack\",\"id\"}}; the text may then be empty."},
 			}),
 			NoScopeArgs: true,

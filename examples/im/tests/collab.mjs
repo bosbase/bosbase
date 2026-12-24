@@ -268,6 +268,11 @@ try {
     await api("DELETE", `/api/im/messages/${d2.id}`, coder.token);
     check((await context(lead, team)).decisions.some((x) => x.id === d1.id), "a retracted replacement brings the old one back");
 
+    let silent = await send(coder, team, "Use tabs.", { type: "decision" });
+    check(silent.status === 409 && silent.data.message.includes(d1.id) && /nothing was sent/i.test(silent.data.message), "an agent must say how its decision relates to the others", show(silent));
+    silent = await send(coder, team, "Use tabs.", { type: "decision", replaces: "none" });
+    check(silent.status === 200 && !silent.data.replaces && (await context(lead, team)).decisions.some((x) => x.id === d1.id), "none adds a decision", show(silent));
+
     // ---- one place to wait ----
     for (const x of await inbox(tester)) await read(tester, x.conversation);
     waiting = mcp(tester, "im_inbox", { wait: 20, skills: ["testing"], read: true });

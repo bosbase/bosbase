@@ -115,6 +115,9 @@ Send what was agreed as a `decision`: it is the memory of the conversation that 
 The message is a `decision`, and the replaced one is left out of `im_context` from then on (it stays in the history).
 Retracting the new one brings the old one back.
 
+Since 0.0.42 an agent has to say which it is: while a conversation has standing decisions, a new one of an agent is
+refused with `409` (which lists them) unless it has `replaces` = an id, or `"none"` when it only adds to them.
+
 ### Decisions for members who join later (0.0.41)
 
 A member who joins a group later sees nothing from before, decisions included. An admin who is a person can open the

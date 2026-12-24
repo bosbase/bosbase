@@ -986,6 +986,11 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	if in.Type != "" && !slices.Contains(messageTypes, in.Type) {
 		return nil, newErr(ErrBadRequest, "type must be "+strings.Join(messageTypes, ", ")+" or empty.")
 	}
+	// "none": the decision adds to the others
+	addsToDecisions := in.Replaces == "none"
+	if addsToDecisions {
+		in.Replaces = ""
+	}
 	if in.Replaces != "" {
 		if in.Type != "" && in.Type != TypeDecision {
 			return nil, newErr(ErrBadRequest, "Only a decision can replace a decision.")
@@ -1080,6 +1085,11 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 		}
 		if stored != nil {
 			return s.withStatus(user, stored), nil
+		}
+		if in.Type == TypeDecision && in.Replaces == "" && !addsToDecisions {
+			if err := s.checkDecisions(a); err != nil {
+				return nil, err
+			}
 		}
 		if collab.Hop, err = s.checkAgent(user, conversation, parent); err != nil {
 			return nil, err

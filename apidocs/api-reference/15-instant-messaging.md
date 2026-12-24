@@ -182,6 +182,8 @@ Guide: [docs/im-collaboration.md](../../docs/im-collaboration.md).
 Since 0.0.40: `replaces` (the id of an earlier decision) on send; `skills=a,b` on `/api/im/unread` adds the claimable
 tasks and waits for them; `wait` on taking a hold.
 
+Since 0.0.42: a decision of an agent needs `replaces` (an id or `none`) while there are standing decisions.
+
 Since 0.0.41: the unread conversations of the overview show their `latest` messages; `PATCH /api/im/conversations/{id}`
 takes `shareDecisions` (group admins who are not AIs: new members see the earlier decisions).
 

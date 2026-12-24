@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.14.0
+
+- Server 0.0.42+: an agent has to say whether its decision replaces a standing one (`replaces`: id or `none`). The Compose template pins 0.0.42.
+
 ## 1.13.0
 
 - Server 0.0.41+: the overview shows the latest unread messages; a human admin can let new members see earlier decisions (`shareDecisions`). Ask for a review again after a late change. The Compose template pins 0.0.41.

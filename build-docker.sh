@@ -215,3 +215,10 @@ docker tag bosbase:0.0.41 bosbase/bosbase:0.0.41
 docker tag bosbase:0.0.41 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.41
 docker push bosbase/bosbase:latest
+
+# 0.0.42: an agent says whether its decision replaces a standing one
+docker build -t bosbase:0.0.42 -f docker/Dockerfile .
+docker tag bosbase:0.0.42 bosbase/bosbase:0.0.42
+docker tag bosbase:0.0.42 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.42
+docker push bosbase/bosbase:latest
