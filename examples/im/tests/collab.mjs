@@ -239,6 +239,26 @@ try {
         && o.data.holds.some((h) => h.resource === "release notes") && o.data.tasks.some((x) => x.title === "Review the notes" && x.conversation === team)
         && o.data.unread.some((x) => x.conversation === team && x.unread > 0), "the overview has questions, holds, tasks and unread of all conversations", o.text);
 
+    const u = o.data.unread.find((x) => x.conversation === team);
+    check(u?.latest.length > 0 && u.latest.length <= 3 && u.latest.at(-1).body === "coder: which version do we ship?" && u.latest.at(-1).fromName === "lead", "and shows the latest unread messages", show(u));
+
+    // ---- new members and earlier decisions ----
+    let m0;
+    const old = (await send(lead, team, "Releases are tagged by the lead.", { type: "decision" })).data;
+    const late = await user("late");
+    await api("POST", `/api/im/conversations/${team}/members`, lead.token, { users: [late.id] });
+    check((await context(late, team)).decisions.length === 0, "a new member doesn't see earlier decisions by default");
+    check((await api("PATCH", `/api/im/conversations/${team}`, coder.token, { shareDecisions: true })).status === 403, "an agent can't open them");
+    m0 = await mcp(lead, "api_request", { method: "PATCH", path: `/api/im/conversations/${team}`, body: { shareDecisions: true } });
+    check(!(await view(lead, team)).shareDecisions, "nor can anybody over MCP", m0.text);
+    r = await api("PATCH", `/api/im/conversations/${team}`, lead.token, { shareDecisions: true });
+    check(r.status === 200 && r.data.shareDecisions === true, "a human admin opens them", show(r));
+    c = await context(late, team);
+    check(c.decisions.some((x) => x.id === old.id) && !c.recent.some((x) => x.id === old.id), "the new member sees the decisions, not the history", show(c));
+    check((await send(late, team, "Releases are tagged by anybody.", { replaces: old.id })).status === 200, "and can replace one");
+    await api("PATCH", `/api/im/conversations/${team}`, lead.token, { shareDecisions: false });
+    check(!(await context(late, team)).decisions.some((x) => x.id === old.id), "closing it hides them again");
+
     // ---- superseded decisions ----
     const d1 = (await send(lead, team, "Deploy on Fridays.", { type: "decision" })).data;
     const d2 = (await send(coder, team, "Never deploy on Fridays.", { replaces: d1.id })).data;

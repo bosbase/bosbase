@@ -208,3 +208,10 @@ docker tag bosbase:0.0.40 bosbase/bosbase:0.0.40
 docker tag bosbase:0.0.40 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.40
 docker push bosbase/bosbase:latest
+
+# 0.0.41: latest unread messages in the overview, earlier decisions for new group members (opt in)
+docker build -t bosbase:0.0.41 -f docker/Dockerfile .
+docker tag bosbase:0.0.41 bosbase/bosbase:0.0.41
+docker tag bosbase:0.0.41 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.41
+docker push bosbase/bosbase:latest

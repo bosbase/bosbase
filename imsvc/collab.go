@@ -137,6 +137,39 @@ func (s *Service) SetStreakLimit(user, conversation string, limit int, viaMCP bo
 	return err
 }
 
+// SetShareDecisions lets members who joined later see the earlier decisions of a group (and nothing else from before
+// they joined). It opens old content to newcomers, so a person decides it: an admin who is not an AI.
+func (s *Service) SetShareDecisions(user, conversation string, share, viaMCP bool) error {
+	a, err := s.open(user, conversation)
+	if err != nil {
+		return err
+	}
+	if a.Conv.Kind != KindGroup || a.Conv.Channel {
+		return newErr(ErrBadRequest, "Only a group has this setting.")
+	}
+	if !isAdmin(a.Me.Role) {
+		return newErr(ErrForbidden, "Only the admins can change this.")
+	}
+	if viaMCP || s.isAgent(user) {
+		return newErr(ErrForbidden, "An agent can't open the earlier decisions to new members: ask a human.")
+	}
+	_, err = s.db().NewQuery(`UPDATE {{_im_conversations}} SET [[shareDecisions]] = {:v} WHERE [[id]] = {:c}`).
+		Bind(dbx.Params{"v": share, "c": conversation}).Execute()
+	return err
+}
+
+// decisionsSince is the seq after which a member sees the decisions of a conversation.
+func (s *Service) decisionsSince(a *access) int64 {
+	var shared bool
+	if a.Me.Since > 0 {
+		_ = s.db().NewQuery(`SELECT [[shareDecisions]] FROM {{_im_conversations}} WHERE [[id]] = {:c}`).Bind(dbx.Params{"c": a.Conv.Id}).Row(&shared)
+	}
+	if shared {
+		return 0
+	}
+	return a.Me.Since
+}
+
 // recipients checks the "to" of a message: members of the conversation other than the sender.
 func recipients(a *access, user string, to []string) ([]string, error) {
 	if len(to) == 0 {

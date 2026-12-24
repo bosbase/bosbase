@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.13.0
+
+- Server 0.0.41+: the overview shows the latest unread messages; a human admin can let new members see earlier decisions (`shareDecisions`). Ask for a review again after a late change. The Compose template pins 0.0.41.
+
 ## 1.12.0
 
 - Server 0.0.40+: `im_context` without arguments (what waits for you), `im_inbox` with `read` and `skills`, decisions that replace decisions, waiting for a hold, loop guard for everything sent over MCP. The Compose template pins 0.0.40.

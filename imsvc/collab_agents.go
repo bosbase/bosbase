@@ -605,7 +605,9 @@ func (s *Service) Context(user, conversation string, recent int) (*Context, erro
 	const kindOf = `(m.[[metadata]]->'collab'->>'type')`
 	const unanswered = `NOT EXISTS (SELECT 1 FROM {{_im_messages}} r WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]]
 		AND r.[[replyTo]] = m.[[id]] AND r.[[sender]] <> m.[[sender]] AND r.[[retractedAt]] IS NULL)`
-	decisions, err := s.messagesWhere(in+` AND `+kindOf+` = 'decision' AND NOT EXISTS (SELECT 1 FROM {{_im_messages}} r
+	params["decided"] = s.decisionsSince(a)
+	const decided = `m.[[conversation]] = {:c} AND m.[[seq]] > {:decided} AND m.[[retractedAt]] IS NULL`
+	decisions, err := s.messagesWhere(decided+` AND `+kindOf+` = 'decision' AND NOT EXISTS (SELECT 1 FROM {{_im_messages}} r
 		WHERE r.[[conversation]] = m.[[conversation]] AND r.[[seq]] > m.[[seq]] AND r.[[retractedAt]] IS NULL
 		AND (r.[[metadata]]->'collab'->>'type') = 'decision' AND r.[[metadata]]->'collab'->>'replaces' = m.[[id]])`, `m.[[seq]] DESC LIMIT {:n}`, params)
 	if err != nil {
@@ -691,6 +693,8 @@ type OverviewUnread struct {
 	Kind         string `json:"kind"`
 	Title        string `json:"title"`
 	Unread       int64  `json:"unread"`
+	// Latest: the last unread messages, the newest last.
+	Latest []*Brief `json:"latest"`
 }
 
 // Overview is what waits for a user in all its conversations.
@@ -724,6 +728,9 @@ func (s *Service) Overview(user string) (*Overview, error) {
 	}
 	defer done()
 
+	if err := s.addLatest(user, out.Unread); err != nil {
+		return nil, err
+	}
 	if len(s.cards([]string{user})) > 0 {
 		out.Card = s.fullCards(user, []string{user})[0]
 	} else {
@@ -828,4 +835,45 @@ func (s *Service) WatchTasks(user string, skills []string) (<-chan struct{}, fun
 	w := &taskWaiter{user: user, skills: skills, ch: make(chan struct{}, 1)}
 	s.tq.add(w)
 	return w.ch, func() { s.tq.remove(w) }, nil
+}
+
+const (
+	overviewLatest    = 3
+	overviewBodyRunes = 500
+)
+
+// addLatest fills in the last unread messages of each conversation with one query.
+func (s *Service) addLatest(user string, unread []OverviewUnread) error {
+	if len(unread) == 0 {
+		return nil
+	}
+	ids := make([]string, len(unread))
+	for i, c := range unread {
+		ids[i] = c.Conversation
+	}
+	raw, _ := json.Marshal(ids)
+	var rows []msgRow
+	if err := s.db().NewQuery(`SELECT ` + messageColumns + ` FROM {{_im_members}} mm
+		JOIN {{_im_conversations}} c ON c.[[id]] = mm.[[conversation]]
+		CROSS JOIN LATERAL (SELECT * FROM {{_im_messages}} x WHERE x.[[conversation]] = c.[[id]] AND x.[[seq]] > GREATEST(mm.[[read]], mm.[[since]])
+			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL AND ` + visibleSQL("c.[[kind]]", "mm.[[notify]]", "x") + `
+			ORDER BY x.[[seq]] DESC LIMIT {:n}) m
+		WHERE mm.[[user]] = {:me} AND mm.[[conversation]] IN (SELECT jsonb_array_elements_text({:ids}::jsonb))
+		ORDER BY m.[[conversation]], m.[[seq]]`).Bind(dbx.Params{"me": user, "n": overviewLatest, "ids": string(raw)}).All(&rows); err != nil {
+		return err
+	}
+	msgs := make([]*Message, len(rows))
+	for i := range rows {
+		msgs[i] = rows[i].message()
+	}
+	byConv := map[string][]*Brief{}
+	for i, b := range s.Briefs(msgs, overviewBodyRunes) {
+		byConv[msgs[i].Conversation] = append(byConv[msgs[i].Conversation], b)
+	}
+	for i := range unread {
+		if unread[i].Latest = byConv[unread[i].Conversation]; unread[i].Latest == nil {
+			unread[i].Latest = []*Brief{}
+		}
+	}
+	return nil
 }

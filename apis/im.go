@@ -292,6 +292,8 @@ func imConversationUpdate(e *core.RequestEvent) error {
 		Notify       *string `json:"notify"`
 		// AgentStreakLimit: how many messages agents can write in a row (negative = the default)
 		AgentStreakLimit *int `json:"agentStreakLimit"`
+		// ShareDecisions: new members see the earlier decisions of the group
+		ShareDecisions *bool `json:"shareDecisions"`
 	}{}
 	if err := e.BindBody(&body); err != nil {
 		return e.BadRequestError("Invalid request body.", err)
@@ -308,6 +310,11 @@ func imConversationUpdate(e *core.RequestEvent) error {
 	}
 	if body.AgentStreakLimit != nil {
 		if err := svc.SetStreakLimit(e.Auth.Id, id, *body.AgentStreakLimit, imViaMCP(e)); err != nil {
+			return imError(e, err)
+		}
+	}
+	if body.ShareDecisions != nil {
+		if err := svc.SetShareDecisions(e.Auth.Id, id, *body.ShareDecisions, imViaMCP(e)); err != nil {
 			return imError(e, err)
 		}
 	}

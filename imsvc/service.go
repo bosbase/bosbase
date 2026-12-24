@@ -289,9 +289,11 @@ type Conversation struct {
 	Muted        bool     `json:"muted"`
 	Archived     bool     `json:"archived"`
 	// Notify is what you are notified about in a group: all, mentions or none.
-	Notify  string `json:"notify,omitempty"`
-	Blocked bool   `json:"blocked"`
-	Created string `json:"created"`
+	Notify string `json:"notify,omitempty"`
+	// ShareDecisions: members who joined later see the earlier decisions.
+	ShareDecisions bool   `json:"shareDecisions,omitempty"`
+	Blocked        bool   `json:"blocked"`
+	Created        string `json:"created"`
 	// Channel conversations (kind "channel"): only the publishers (owner, admins) post, the members are subscribers.
 	Channel bool   `json:"channel"`
 	Slug    string `json:"slug,omitempty"`
@@ -578,6 +580,7 @@ type convRow struct {
 	ReadSq      int64  `db:"readSeq"`
 	Unread      int64  `db:"unread"`
 	Notify      string `db:"notify"`
+	Share       bool   `db:"shareDecisions"`
 	Channel     bool   `db:"channel"`
 	Slug        string `db:"slug"`
 	Public      bool   `db:"public"`
@@ -605,7 +608,7 @@ var convSelect = `
 		c.[[channel]], COALESCE(c.[[slug]], '') AS [[slug]], c.[[public]], COALESCE(c.[[feedOwner]], '') AS [[feed]],
 		(SELECT COUNT(*) FROM {{_im_messages}} x WHERE x.[[conversation]] = c.[[id]] AND x.[[seq]] > mm.[[read]]
 			AND x.[[sender]] <> {:me} AND x.[[kind]] = 'text' AND x.[[retractedAt]] IS NULL AND ` + visibleSQL("c.[[kind]]", "mm.[[notify]]", "x") + `) AS [[unread]],
-		mm.[[notify]],
+		mm.[[notify]], c.[[shareDecisions]],
 		COALESCE(lm.[[id]], '') AS [[lmId]], COALESCE(lm.[[seq]], 0) AS [[lmSeq]], COALESCE(lm.[[sender]], '') AS [[lmSender]], COALESCE(lm.[[kind]], '') AS [[lmKind]], COALESCE(lm.[[body]], '') AS [[lmBody]],
 		COALESCE(lm.[[metadata]]->'attachments'->0->>'type', CASE WHEN lm.[[metadata]] ? 'sticker' THEN 'sticker' END, '') AS [[lmMedia]],
 		` + `COALESCE(to_char(lm.[[retractedAt]] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '') AS [[lmRetracted]],
@@ -624,7 +627,7 @@ func previewOf(body string) string {
 
 func (s *Service) conversationFromRow(me string, r *convRow, blocked map[string]bool) *Conversation {
 	c := &Conversation{
-		Id: r.Id, Kind: r.Kind, Description: r.Description, Announcement: r.Announce, Encrypted: r.Encrypted, MyRole: r.Role, MemberCount: r.MemberCount, Notify: r.Notify,
+		Id: r.Id, Kind: r.Kind, Description: r.Description, Announcement: r.Announce, Encrypted: r.Encrypted, MyRole: r.Role, MemberCount: r.MemberCount, Notify: r.Notify, ShareDecisions: r.Share,
 		LastSeq: r.LastSeq, LastAt: r.LastAt, Unread: r.Unread, MyRead: r.MyRead,
 		DeliveredSeq: r.DeliveredSq, ReadSeq: r.ReadSq, Muted: r.Muted, Archived: r.Archived, Created: r.Created,
 	}
@@ -1048,7 +1051,7 @@ func (s *Service) Send(user string, in SendInput) (*Message, error) {
 	if in.Replaces != "" {
 		var n int
 		if err := s.db().NewQuery(`SELECT COUNT(*) FROM {{_im_messages}} WHERE [[id]] = {:id} AND [[conversation]] = {:c} AND [[seq]] > {:since}
-			AND ([[metadata]]->'collab'->>'type') = 'decision'`).Bind(dbx.Params{"id": in.Replaces, "c": conversation, "since": a.Me.Since}).Row(&n); err != nil {
+			AND ([[metadata]]->'collab'->>'type') = 'decision'`).Bind(dbx.Params{"id": in.Replaces, "c": conversation, "since": s.decisionsSince(a)}).Row(&n); err != nil {
 			return nil, err
 		}
 		if n == 0 {
