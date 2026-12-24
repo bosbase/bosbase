@@ -391,7 +391,7 @@ func processLangchaingoRetrieval(e *core.RequestEvent, payload *langchaingoRAGRe
 
 		results, err = collection.QueryWithOptions(e.Request.Context(), queryOptions)
 		if err != nil {
-			return e.InternalServerError("Failed to query collection.", err)
+			return llmStoreError(e, "Failed to query collection.", err)
 		}
 	}
 

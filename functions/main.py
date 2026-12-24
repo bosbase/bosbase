@@ -105,6 +105,15 @@ class ScriptStatus(Enum):
     ERROR = "error"
     RELOADING = "reloading"
 
+def is_script_function(module, obj) -> bool:
+    """Whether obj can be executed remotely: only what the script defines itself.
+
+    Imported callables must be excluded, otherwise for example a script with
+    "from os import system" would let its callers run any command.
+    """
+    return callable(obj) and getattr(obj, '__module__', None) == module.__name__
+
+
 @dataclass
 class ScriptInfo:
     """Information about a loaded script"""
@@ -518,7 +527,7 @@ class ScriptExecutor:
                             continue
                         
                         obj = getattr(module, name)
-                        if callable(obj):
+                        if is_script_function(module, obj):
                             # Check function signature
                             try:
                                 sig = inspect.signature(obj)
@@ -539,7 +548,7 @@ class ScriptExecutor:
                     for func_name in Config.DEFAULT_FUNCTION_NAMES:
                         if hasattr(module, func_name):
                             obj = getattr(module, func_name)
-                            if callable(obj):
+                            if is_script_function(module, obj):
                                 functions[func_name] = obj
                 
                 # Create script info object

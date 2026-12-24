@@ -222,3 +222,10 @@ docker tag bosbase:0.0.42 bosbase/bosbase:0.0.42
 docker tag bosbase:0.0.42 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.42
 docker push bosbase/bosbase:latest
+
+# 0.0.43: backups include the database, stale auth tokens, filter and script permission fixes
+docker build -t bosbase:0.0.43 -f docker/Dockerfile .
+docker tag bosbase:0.0.43 bosbase/bosbase:0.0.43
+docker tag bosbase:0.0.43 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.43
+docker push bosbase/bosbase:latest

@@ -331,20 +331,31 @@ func (q *Query) Rows() (rows *Rows, err error) {
 
 	start := time.Now()
 
-	var rr *sql.Rows
-	if q.ctx == nil {
-		if q.stmt == nil {
-			rr, err = q.executor.Query(q.rawSQL, params...)
-		} else {
-			rr, err = q.stmt.Query(params...)
+	runQuery := func() (*sql.Rows, error) {
+		if q.ctx == nil {
+			if q.stmt == nil {
+				return q.executor.Query(q.rawSQL, params...)
+			}
+			return q.stmt.Query(params...)
 		}
-	} else {
 		if q.stmt == nil {
-			rr, err = q.executor.QueryContext(q.ctx, q.rawSQL, params...)
-		} else {
-			rr, err = q.stmt.QueryContext(q.ctx, params...)
+			return q.executor.QueryContext(q.ctx, q.rawSQL, params...)
+		}
+		return q.stmt.QueryContext(q.ctx, params...)
+	}
+
+	rr, err := runQuery()
+
+	// PostgreSQL rejects a cached prepared statement after the columns of its
+	// table change (eg. a new field). The driver drops the statement on this
+	// error, so running the query again succeeds. A transaction can't be
+	// retried because it is already aborted.
+	if _, isTx := q.executor.(*sql.Tx); !isTx {
+		for attempt := 0; attempt < maxStalePlanRetries && isStalePlanError(err); attempt++ {
+			rr, err = runQuery()
 		}
 	}
+
 	rows = &Rows{rr, q.FieldMapper}
 
 	if q.QueryLogFunc != nil {
@@ -381,4 +392,11 @@ func replacePlaceholders(placeholders []string, params Params) ([]interface{}, e
 		}
 	}
 	return result, nil
+}
+
+// maxStalePlanRetries limits the retries of a query with an outdated cached plan.
+const maxStalePlanRetries = 5
+
+func isStalePlanError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "cached plan must not change result type")
 }

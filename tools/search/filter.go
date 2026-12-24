@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"dbx"
-	"github.com/ganigeorgiev/fexpr"
 	"github.com/bosbase/bosbase-enterprise/tools/security"
 	"github.com/bosbase/bosbase-enterprise/tools/store"
+	"github.com/ganigeorgiev/fexpr"
 	"github.com/spf13/cast"
 )
 
@@ -175,33 +175,63 @@ func buildResolversExpr(
 
 	left, right = normalizeLiteralOperands(left, right)
 
+	// the operands adapted to the column types (the originals are used for the multi-match expressions)
+	l, r := left, right
 	switch op {
-	case fexpr.SignEq, fexpr.SignAnyEq:
-		expr = resolveEqualExpr(true, left, right)
-	case fexpr.SignNeq, fexpr.SignAnyNeq:
-		expr = resolveEqualExpr(false, left, right)
-	case fexpr.SignLike, fexpr.SignAnyLike:
-		// the right side is a column and therefor wrap it with "%" for contains like behavior
-		if len(right.Params) == 0 {
-			expr = dbx.NewExp(fmt.Sprintf("%s LIKE ('%%' || %s || '%%') ESCAPE '\\'", left.Identifier, right.Identifier), left.Params)
-		} else {
-			expr = dbx.NewExp(fmt.Sprintf("%s LIKE %s ESCAPE '\\'", left.Identifier, right.Identifier), mergeParams(left.Params, wrapLikeParams(right.Params)))
+	case fexpr.SignLike, fexpr.SignAnyLike, fexpr.SignNlike, fexpr.SignAnyNlike:
+		l, r = asText(left), asText(right)
+		if l.Kind == KindUnknown && len(l.Params) == 0 && (l.Identifier == "TRUE" || l.Identifier == "FALSE") {
+			l = &ResolverResult{Identifier: "'" + strings.ToLower(l.Identifier) + "'"}
+		} else if len(r.Params) == 0 {
+			if v, ok := literalParamValue(l); ok {
+				l = paramOperand(cast.ToString(v))
+			}
 		}
-	case fexpr.SignNlike, fexpr.SignAnyNlike:
-		// the right side is a column and therefor wrap it with "%" for not-contains like behavior
-		if len(right.Params) == 0 {
-			expr = dbx.NewExp(fmt.Sprintf("%s NOT LIKE ('%%' || %s || '%%') ESCAPE '\\'", left.Identifier, right.Identifier), left.Params)
+	default:
+		if list, ok := resolveListExpr(left, op, right); ok {
+			expr = list
+		} else if isNull, ok := resolveJSONNullExpr(left, op, right); ok {
+			expr = isNull
 		} else {
-			expr = dbx.NewExp(fmt.Sprintf("%s NOT LIKE %s ESCAPE '\\'", left.Identifier, right.Identifier), mergeParams(left.Params, wrapLikeParams(right.Params)))
+			l, r = coerceOperands(left, right)
+			switch op {
+			case fexpr.SignEq, fexpr.SignAnyEq, fexpr.SignNeq, fexpr.SignAnyNeq:
+			default:
+				l, r = orderedJSONOperands(l, r)
+			}
 		}
-	case fexpr.SignLt, fexpr.SignAnyLt:
-		expr = dbx.NewExp(fmt.Sprintf("%s < %s", left.Identifier, right.Identifier), mergeParams(left.Params, right.Params))
-	case fexpr.SignLte, fexpr.SignAnyLte:
-		expr = dbx.NewExp(fmt.Sprintf("%s <= %s", left.Identifier, right.Identifier), mergeParams(left.Params, right.Params))
-	case fexpr.SignGt, fexpr.SignAnyGt:
-		expr = dbx.NewExp(fmt.Sprintf("%s > %s", left.Identifier, right.Identifier), mergeParams(left.Params, right.Params))
-	case fexpr.SignGte, fexpr.SignAnyGte:
-		expr = dbx.NewExp(fmt.Sprintf("%s >= %s", left.Identifier, right.Identifier), mergeParams(left.Params, right.Params))
+	}
+
+	if expr == nil {
+		switch op {
+		case fexpr.SignEq, fexpr.SignAnyEq:
+			expr = resolveEqualExpr(true, l, r)
+		case fexpr.SignNeq, fexpr.SignAnyNeq:
+			expr = resolveEqualExpr(false, l, r)
+		case fexpr.SignLike, fexpr.SignAnyLike:
+			// the right side is a column and therefor wrap it with "%" for contains like behavior
+			if len(r.Params) == 0 {
+				expr = dbx.NewExp(fmt.Sprintf("%s LIKE ('%%' || %s || '%%') ESCAPE '\\'", l.Identifier, r.Identifier), l.Params)
+			} else {
+				expr = dbx.NewExp(fmt.Sprintf("%s LIKE %s ESCAPE '\\'", l.Identifier, r.Identifier), mergeParams(l.Params, wrapLikeParams(r.Params)))
+			}
+		case fexpr.SignNlike, fexpr.SignAnyNlike:
+			// the right side is a column and therefor wrap it with "%" for not-contains like behavior
+			if len(r.Params) == 0 {
+				expr = dbx.NewExp(fmt.Sprintf("%s NOT LIKE ('%%' || %s || '%%') ESCAPE '\\'", l.Identifier, r.Identifier), l.Params)
+			} else {
+				expr = dbx.NewExp(fmt.Sprintf("%s NOT LIKE %s ESCAPE '\\'", l.Identifier, r.Identifier), mergeParams(l.Params, wrapLikeParams(r.Params)))
+			}
+		case fexpr.SignLt, fexpr.SignAnyLt:
+			expr = dbx.NewExp(fmt.Sprintf("%s < %s", l.Identifier, r.Identifier), mergeParams(l.Params, r.Params))
+		case fexpr.SignLte, fexpr.SignAnyLte:
+			expr = dbx.NewExp(fmt.Sprintf("%s <= %s", l.Identifier, r.Identifier), mergeParams(l.Params, r.Params))
+		case fexpr.SignGt, fexpr.SignAnyGt:
+			expr = dbx.NewExp(fmt.Sprintf("%s > %s", l.Identifier, r.Identifier), mergeParams(l.Params, r.Params))
+		case fexpr.SignGte, fexpr.SignAnyGte:
+			expr = dbx.NewExp(fmt.Sprintf("%s >= %s", l.Identifier, r.Identifier), mergeParams(l.Params, r.Params))
+		}
+
 	}
 
 	if expr == nil {
@@ -221,6 +251,7 @@ func buildResolversExpr(
 		} else if left.MultiMatchSubQuery != nil {
 			mm := &manyVsOneExpr{
 				noCoalesce:   left.NoCoalesce,
+				kind:         left.Kind,
 				subQuery:     left.MultiMatchSubQuery,
 				op:           op,
 				otherOperand: right,
@@ -230,6 +261,7 @@ func buildResolversExpr(
 		} else if right.MultiMatchSubQuery != nil {
 			mm := &manyVsOneExpr{
 				noCoalesce:   right.NoCoalesce,
+				kind:         right.Kind,
 				subQuery:     right.MultiMatchSubQuery,
 				op:           op,
 				otherOperand: left,
@@ -316,9 +348,9 @@ var normalizedIdentifiers = map[string]string{
 	// if `null` field is missing, treat `null` identifier as NULL token
 	"null": "NULL",
 	// if `true` field is missing, treat `true` identifier as TRUE token
-	"true": "1",
+	"true": "TRUE",
 	// if `false` field is missing, treat `false` identifier as FALSE token
-	"false": "0",
+	"false": "FALSE",
 }
 
 func resolveToken(token fexpr.Token, fieldResolver FieldResolver) (*ResolverResult, error) {
@@ -388,13 +420,10 @@ func castToJSONB(value *ResolverResult) string {
 	if value.NoCoalesce {
 		return value.Identifier
 	}
-	// the true and false literals are normalized to 1 and 0 (numbers are always bound as parameters)
 	if len(value.Params) == 0 {
 		switch value.Identifier {
-		case "1":
-			return "to_jsonb(TRUE)"
-		case "0":
-			return "to_jsonb(FALSE)"
+		case "TRUE", "FALSE":
+			return "to_jsonb(" + value.Identifier + ")"
 		}
 	}
 	if strings.HasPrefix(value.Identifier, "{:") && strings.HasSuffix(value.Identifier, "}") && len(value.Params) == 1 {
@@ -481,6 +510,14 @@ func resolveEqualExpr(equal bool, left, right *ResolverResult) dbx.Expression {
 		)
 	}
 
+	// columns of the same non-text type (they can't be coalesced with an empty string)
+	if left.Kind == right.Kind && left.Kind != KindUnknown && left.Kind != KindText {
+		return dbx.NewExp(
+			fmt.Sprintf("%s %s %s", left.Identifier, nullEqualOp, right.Identifier),
+			mergeParams(left.Params, right.Params),
+		)
+	}
+
 	// both operands are empty
 	if isLeftEmpty && isRightEmpty {
 		return dbx.NewExp(fmt.Sprintf("'' %s ''", equalOp), mergeParams(left.Params, right.Params))
@@ -550,7 +587,7 @@ func hasEmptyParamValue(result *ResolverResult) bool {
 
 func isKnownNonEmptyIdentifier(result *ResolverResult) bool {
 	switch strings.ToLower(result.Identifier) {
-	case "1", "0", "false", `true`:
+	case "false", `true`:
 		return true
 	}
 
@@ -760,11 +797,13 @@ func (e *manyVsManyExpr) Build(db *dbx.DB, params dbx.Params) string {
 	whereExpr, buildErr := buildResolversExpr(
 		&ResolverResult{
 			NoCoalesce: e.left.NoCoalesce,
+			Kind:       e.left.Kind,
 			Identifier: "[[" + lAlias + ".multiMatchValue]]",
 		},
 		e.op,
 		&ResolverResult{
 			NoCoalesce: e.right.NoCoalesce,
+			Kind:       e.right.Kind,
 			Identifier: "[[" + rAlias + ".multiMatchValue]]",
 			// note: the AfterBuild needs to be handled only once and it
 			// doesn't matter whether it is applied on the left or right subquery operand
@@ -801,6 +840,7 @@ type manyVsOneExpr struct {
 	op           fexpr.SignOp
 	inverse      bool
 	noCoalesce   bool
+	kind         ValueKind
 }
 
 // Build converts the expression into a SQL fragment.
@@ -815,6 +855,7 @@ func (e *manyVsOneExpr) Build(db *dbx.DB, params dbx.Params) string {
 
 	r1 := &ResolverResult{
 		NoCoalesce: e.noCoalesce,
+		Kind:       e.kind,
 		Identifier: "[[" + alias + ".multiMatchValue]]",
 		AfterBuild: dbx.Not, // inverse for the not-exist expression
 	}
@@ -822,6 +863,8 @@ func (e *manyVsOneExpr) Build(db *dbx.DB, params dbx.Params) string {
 	r2 := &ResolverResult{
 		Identifier: e.otherOperand.Identifier,
 		Params:     e.otherOperand.Params,
+		Kind:       e.otherOperand.Kind,
+		NoCoalesce: e.otherOperand.NoCoalesce && e.otherOperand.Kind == KindJSON,
 	}
 
 	var whereExpr dbx.Expression

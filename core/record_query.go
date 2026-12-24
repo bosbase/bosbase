@@ -3,13 +3,10 @@ package core
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
-	"sync"
-	"time"
 
 	"dbx"
 
@@ -18,39 +15,9 @@ import (
 	"github.com/bosbase/bosbase-enterprise/tools/list"
 	"github.com/bosbase/bosbase-enterprise/tools/search"
 	"github.com/bosbase/bosbase-enterprise/tools/security"
-	"github.com/coocood/freecache"
 )
 
 var recordProxyType = reflect.TypeOf((*RecordProxy)(nil)).Elem()
-
-const (
-	// authTokenCacheTTL is the TTL for token->record cache entries.
-	// Using 30 minutes as a balance between performance and token validity checks.
-	authTokenCacheTTL = 30 * time.Minute
-)
-
-var (
-	authTokenCacheOnce sync.Once
-	authTokenCache     *freecache.Cache
-)
-
-func getAuthTokenCache() *freecache.Cache {
-	authTokenCacheOnce.Do(func() {
-		// 4MB cache for auth token lookups
-		authTokenCache = freecache.NewCache(4 * 1024 * 1024)
-	})
-	return authTokenCache
-}
-
-// InvalidateAuthTokenCache clears all cached auth token lookups.
-func InvalidateAuthTokenCache() {
-	getAuthTokenCache().Clear()
-}
-
-// InvalidateAuthTokenCacheEntry removes a specific token from the cache.
-func InvalidateAuthTokenCacheEntry(token string) {
-	getAuthTokenCache().Del([]byte(token))
-}
 
 // RecordQuery returns a new Record select query from a collection model, id or name.
 //
@@ -497,13 +464,6 @@ func (app *BaseApp) CountRecords(collectionModelOrIdentifier any, exprs ...dbx.E
 	return total, err
 }
 
-// authTokenCacheEntry stores cached record data for token lookups.
-type authTokenCacheEntry struct {
-	CollectionID string         `json:"c"`
-	RecordID     string         `json:"r"`
-	Data         map[string]any `json:"d"`
-}
-
 // FindAuthRecordByToken finds the auth record associated with the provided JWT
 // (auth, file, verifyEmail, changeEmail, passwordReset types).
 //
@@ -531,45 +491,6 @@ func (app *BaseApp) FindAuthRecordByToken(token string, validTypes ...string) (*
 	// check types (if explicitly set)
 	if len(validTypes) > 0 && !list.ExistInSlice(tokenType, validTypes) {
 		return nil, fmt.Errorf("invalid token type %q, expects %q", tokenType, strings.Join(validTypes, ","))
-	}
-
-	// try to get from cache first
-	cache := getAuthTokenCache()
-	cacheKey := []byte(token)
-
-	if cached, err := cache.Get(cacheKey); err == nil {
-		var entry authTokenCacheEntry
-		if json.Unmarshal(cached, &entry) == nil && entry.CollectionID == collectionId && entry.RecordID == id {
-			// reconstruct record from cache
-			collection, err := app.FindCollectionByNameOrId(entry.CollectionID)
-			if err == nil && collection.IsAuth() {
-				record := NewRecord(collection)
-				record.Load(entry.Data)
-				// still need to verify token signature
-				var baseTokenKey string
-				switch tokenType {
-				case TokenTypeAuth:
-					baseTokenKey = record.Collection().AuthToken.Secret
-				case TokenTypeFile:
-					baseTokenKey = record.Collection().FileToken.Secret
-				case TokenTypeVerification:
-					baseTokenKey = record.Collection().VerificationToken.Secret
-				case TokenTypePasswordReset:
-					baseTokenKey = record.Collection().PasswordResetToken.Secret
-				case TokenTypeEmailChange:
-					baseTokenKey = record.Collection().EmailChangeToken.Secret
-				default:
-					cache.Del(cacheKey)
-					return nil, errors.New("unknown token type " + tokenType)
-				}
-				secret := record.TokenKey() + baseTokenKey
-				if _, err := security.ParseJWT(token, secret); err == nil {
-					return record, nil
-				}
-				// token signature invalid, remove from cache
-				cache.Del(cacheKey)
-			}
-		}
 	}
 
 	record, err := app.FindRecordById(collectionId, id)
@@ -603,16 +524,6 @@ func (app *BaseApp) FindAuthRecordByToken(token string, validTypes ...string) (*
 	_, err = security.ParseJWT(token, secret)
 	if err != nil {
 		return nil, err
-	}
-
-	// cache the validated record
-	entry := authTokenCacheEntry{
-		CollectionID: collectionId,
-		RecordID:     id,
-		Data:         record.FieldsData(),
-	}
-	if data, err := json.Marshal(entry); err == nil {
-		cache.Set(cacheKey, data, int(authTokenCacheTTL.Seconds()))
 	}
 
 	return record, nil

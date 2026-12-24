@@ -440,6 +440,7 @@ func (r *runner) processActiveProps() (*search.ResolverResult, error) {
 
 			result := &search.ResolverResult{
 				NoCoalesce: true,
+				Kind:       search.KindJSON,
 				Identifier: dbutils.JSONExtract(r.activeTableAlias+"."+inflector.Columnify(prop), jsonPathStr),
 			}
 
@@ -706,6 +707,7 @@ func (r *runner) processLastProp(collection *Collection, prop string) (*search.R
 
 		result := &search.ResolverResult{
 			Identifier: dbutils.JSONArrayLength(jePair),
+			Kind:       columnKind(collection, nil, search.KindNumber),
 		}
 
 		if r.withMultiMatch {
@@ -726,6 +728,7 @@ func (r *runner) processLastProp(collection *Collection, prop string) (*search.R
 
 		result := &search.ResolverResult{
 			Identifier: fmt.Sprintf("[[%s.value]]", jeAlias),
+			Kind:       columnKind(collection, nil, search.KindText),
 		}
 
 		if multvaluer.IsMultiple() {
@@ -752,6 +755,7 @@ func (r *runner) processLastProp(collection *Collection, prop string) (*search.R
 	// -------------------------------------------------------
 	result := &search.ResolverResult{
 		Identifier: "[[" + r.activeTableAlias + "." + cleanFieldName + "]]",
+		Kind:       columnKind(collection, field, search.KindUnknown),
 	}
 
 	if r.withMultiMatch {
@@ -775,6 +779,7 @@ func (r *runner) processLastProp(collection *Collection, prop string) (*search.R
 	// (https://github.com/bosbase/bosbase-enterprise/issues/4068)
 	if field.Type() == FieldTypeJSON {
 		result.NoCoalesce = true
+		result.Kind = search.KindJSON
 		result.Identifier = dbutils.JSONExtract(r.activeTableAlias+"."+cleanFieldName, "")
 		if r.withMultiMatch {
 			r.multiMatch.valueIdentifier = dbutils.JSONExtract(r.multiMatchActiveTableAlias+"."+cleanFieldName, "")
@@ -783,11 +788,52 @@ func (r *runner) processLastProp(collection *Collection, prop string) (*search.R
 
 	// account for the ":lower" modifier
 	if modifier == lowerModifier {
-		result.Identifier = "LOWER(" + result.Identifier + ")"
+		// LOWER() accepts only text
+		cast := ""
+		if result.Kind != search.KindUnknown && result.Kind != search.KindText {
+			cast = "::text"
+			result.NoCoalesce = false
+			result.Kind = search.KindText
+		}
+		result.Identifier = "LOWER(" + result.Identifier + cast + ")"
 		if r.withMultiMatch {
-			r.multiMatch.valueIdentifier = "LOWER(" + r.multiMatch.valueIdentifier + ")"
+			r.multiMatch.valueIdentifier = "LOWER(" + r.multiMatch.valueIdentifier + cast + ")"
 		}
 	}
 
 	return result, nil
+}
+
+// columnKind returns the database type of a collection column.
+//
+// The column types of the view collections depend on their query
+// and therefore are reported as unknown.
+func columnKind(collection *Collection, field Field, fallback search.ValueKind) search.ValueKind {
+	if collection.IsView() {
+		return search.KindUnknown
+	}
+
+	switch f := field.(type) {
+	case nil:
+		return fallback
+	case *BoolField:
+		return search.KindBool
+	case *NumberField:
+		return search.KindNumber
+	case *AutodateField:
+		return search.KindTimestamp
+	case *GeoPointField, *VectorField:
+		return search.KindOpaque
+	case *JSONField:
+		return search.KindJSON
+	case MultiValuer:
+		if f.IsMultiple() {
+			return search.KindList
+		}
+		return search.KindText
+	case *TextField, *EmailField, *URLField, *EditorField, *DateField, *PasswordField:
+		return search.KindText
+	default:
+		return fallback
+	}
 }

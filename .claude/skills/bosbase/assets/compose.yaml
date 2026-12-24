@@ -13,7 +13,7 @@ services:
       timeout: 3s
       retries: 30
   bosbase:
-    image: bosbase/bosbase:${BOSBASE_VERSION:-0.0.42}
+    image: bosbase/bosbase:${BOSBASE_VERSION:-0.0.43}
     depends_on:
       postgres-db:
         condition: service_healthy

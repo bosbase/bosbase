@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.15.0
+
+- Server 0.0.43+: application backups include the database and can be restored (archives of older servers don't contain it). Script execution permissions work for regular users and guests; only functions defined in the script can be called. The Compose template pins 0.0.43.
+
 ## 1.14.0
 
 - Server 0.0.42+: an agent has to say whether its decision replaces a standing one (`replaces`: id or `none`). The Compose template pins 0.0.42.

@@ -666,12 +666,12 @@ func vectorGet(e *core.RequestEvent) error {
 	}
 
 	selectSQL := fmt.Sprintf(`
-		SELECT [[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}'), COALESCE([[content]], '')
+		SELECT [[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}') AS [[metadata]], COALESCE([[content]], '') AS [[content]]
 		FROM {{%s}}
 		WHERE [[id]] = {:id};
 	`, collectionName)
 
-	err := e.App.DB().NewQuery(selectSQL).Bind(dbx.Params{"id": id}).Row(&result)
+	err := e.App.DB().NewQuery(selectSQL).Bind(dbx.Params{"id": id}).Row(&result.ID, &result.Vector, &result.Metadata, &result.Content)
 	if err != nil {
 		return e.NotFoundError("Vector document not found.", err)
 	}
@@ -739,7 +739,7 @@ func vectorList(e *core.RequestEvent) error {
 	}
 
 	selectSQL := fmt.Sprintf(`
-		SELECT [[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}'), COALESCE([[content]], '')
+		SELECT [[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}') AS [[metadata]], COALESCE([[content]], '') AS [[content]]
 		FROM {{%s}}
 		ORDER BY [[created]] DESC
 		LIMIT {:limit} OFFSET {:offset};
@@ -886,9 +886,9 @@ func vectorSearch(e *core.RequestEvent) error {
 	}
 
 	// Build SELECT based on what's needed
-	selectFields := "[[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}'), COALESCE([[content]], ''), " + distanceSQL + " as distance"
+	selectFields := "[[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}') AS [[metadata]], COALESCE([[content]], '') AS [[content]], " + distanceSQL + " as distance"
 	if !options.IncludeContent {
-		selectFields = "[[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}'), " + distanceSQL + " as distance"
+		selectFields = "[[id]], [[vector]]::text, COALESCE([[metadata]]::text, '{}') AS [[metadata]], " + distanceSQL + " as distance"
 	}
 
 	searchSQL := fmt.Sprintf(`

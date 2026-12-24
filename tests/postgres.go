@@ -111,6 +111,10 @@ func recreateTestSchema(baseDSN, schema string) error {
 
 	quoted := quoteIdentifier(schema)
 
+	// installed in public so that every test schema can use it (not all tests need it,
+	// therefore a server without pgvector is not an error here)
+	_, _ = db.NewQuery("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public").Execute()
+
 	if _, err := db.NewQuery("DROP SCHEMA IF EXISTS " + quoted + " CASCADE").Execute(); err != nil {
 		return err
 	}
@@ -138,7 +142,7 @@ func schemaWithSearchPath(baseDSN, schema string) (string, error) {
 	}
 
 	query := parsed.Query()
-	query.Set("search_path", schema)
+	query.Set("search_path", schema+",public")
 	parsed.RawQuery = query.Encode()
 
 	return parsed.String(), nil

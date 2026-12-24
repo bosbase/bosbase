@@ -231,7 +231,8 @@ type scriptExecutePayload struct {
 func bindScriptsApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub := rg.Group("/scripts")
 
-	super := sub.Bind(RequireSuperuserAuth())
+	// a separate group so that the superuser requirement doesn't apply to the execute routes
+	super := sub.Group("").Bind(RequireSuperuserAuth())
 	super.GET("", scriptsList)
 	super.POST("", scriptsCreate)
 	super.POST("/command", scriptsCommand).BindFunc(requireFunctionsEnabled)
@@ -494,6 +495,13 @@ func scriptsExecuteAsyncStatus(e *core.RequestEvent) error {
 	}
 	if job == nil {
 		return e.NotFoundError("Job not found.", nil)
+	}
+
+	// the result is visible only to who can execute the script
+	if !e.HasSuperuserAuth() {
+		if _, _, apiErr := loadExecutableScript(e, job.ScriptName); apiErr != nil {
+			return apiErr
+		}
 	}
 
 	resp := map[string]any{
@@ -1318,6 +1326,11 @@ func scriptsWasmAsyncStatus(e *core.RequestEvent) error {
 	}
 	if job == nil {
 		return e.NotFoundError("Job not found.", nil)
+	}
+
+	// the result is visible only to who can execute the module
+	if err := requireWasmPermission(e, job.WasmName); err != nil {
+		return err
 	}
 
 	resp := map[string]any{

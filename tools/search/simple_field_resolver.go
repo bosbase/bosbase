@@ -21,6 +21,10 @@ type ResolverResult struct {
 	// when building the identifier expression.
 	NoCoalesce bool
 
+	// Kind is the database type of a column operand (if known).
+	// It is used to adapt the other operand of the expression.
+	Kind ValueKind
+
 	// Params is a map with db placeholder->value pairs that will be added
 	// to the query when building both resolved operands/sides in a single expression.
 	Params dbx.Params

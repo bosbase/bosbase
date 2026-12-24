@@ -4,6 +4,12 @@ This document covers system-oriented HTTP APIs.
 
 ## Backups
 
+A backup is a zip archive with a dump of the database schema (`database.sql`, made with `pg_dump`) and the
+files of the data directory, including the locally stored uploads. Restoring replaces the database in a single
+transaction, then the files, and restarts the process, so expect a few seconds of downtime. The server needs
+`pg_dump` and `psql` in its `PATH`, not older than the PostgreSQL server (the official image includes them).
+Archives made before 0.0.43 don't contain the database and can't be restored.
+
 ### Backup File Object
 
 | Field | Type | Meaning | Example |

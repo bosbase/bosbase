@@ -73,6 +73,13 @@ func (app *BaseApp) CreateBackup(ctx context.Context, name string) error {
 		//
 		// run in transaction to temporary block other writes (transactions uses the NonconcurrentDB connection)
 		// ---
+		// the database dump is part of the archive
+		dumpPath := filepath.Join(e.App.DataDir(), backupDatabaseDumpName)
+		defer os.Remove(dumpPath)
+		if err := dumpDatabase(e.Context, e.App, dumpPath); err != nil {
+			return fmt.Errorf("failed to dump the database: %w", err)
+		}
+
 		tempPath := filepath.Join(localTempDir, "pb_backup_"+security.PseudorandomString(6))
 		createErr := e.App.RunInTransaction(func(txApp App) error {
 			return txApp.AuxRunInTransaction(func(txApp App) error {
@@ -231,10 +238,18 @@ func (app *BaseApp) RestoreBackup(ctx context.Context, name string) error {
 			}
 		}
 
-		// ensure that at least a database file exists
-		extractedDB := filepath.Join(extractedDataDir, "data.db")
-		if _, err := os.Stat(extractedDB); err != nil {
-			return fmt.Errorf("data.db file is missing or invalid: %w", err)
+		// ensure that the database dump exists
+		dumpPath := filepath.Join(extractedDataDir, backupDatabaseDumpName)
+		if _, err := os.Stat(dumpPath); err != nil {
+			return fmt.Errorf("the backup doesn't contain a database dump (%s): %w", backupDatabaseDumpName, err)
+		}
+
+		// the database first: it is all or nothing, so on error nothing is changed
+		if err := restoreDatabase(e.Context, e.App, dumpPath); err != nil {
+			return fmt.Errorf("failed to restore the database: %w", err)
+		}
+		if err := os.Remove(dumpPath); err != nil {
+			return err
 		}
 
 		oldTempDataDir := filepath.Join(localTempDir, "old_pb_data_"+security.PseudorandomString(8))

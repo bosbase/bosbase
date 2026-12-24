@@ -228,7 +228,7 @@ func llmInsertDocument(e *core.RequestEvent) error {
 	}
 
 	if err := collection.AddDocument(e.Request.Context(), doc); err != nil {
-		return e.InternalServerError("Failed to insert document.", err)
+		return llmStoreError(e, "Failed to insert document.", err)
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{
@@ -299,7 +299,7 @@ func llmUpdateDocument(e *core.RequestEvent) error {
 	}
 
 	if err := collection.AddDocument(e.Request.Context(), existing); err != nil {
-		return e.InternalServerError("Failed to update document.", err)
+		return llmStoreError(e, "Failed to update document.", err)
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{"success": true})
@@ -375,7 +375,7 @@ func llmQueryDocuments(e *core.RequestEvent) error {
 
 	results, err := collection.QueryWithOptions(e.Request.Context(), queryOptions)
 	if err != nil {
-		return e.InternalServerError("Failed to execute query.", err)
+		return llmStoreError(e, "Failed to execute query.", err)
 	}
 
 	apiResults := make([]map[string]any, 0, len(results))
@@ -447,4 +447,16 @@ func convertEmbedding(values []float64) ([]float32, error) {
 func convertEmbeddingOrNil(values []float64) []float32 {
 	vec, _ := convertEmbedding(values)
 	return vec
+}
+
+// llmStoreError reports the failures of the document store. A missing or
+// failing embedding service is something that the caller can act on, therefore
+// it is not reported as an internal error.
+func llmStoreError(e *core.RequestEvent, message string, err error) error {
+	if strings.Contains(err.Error(), "couldn't create embedding") {
+		return e.BadRequestError(message+" The text could not be embedded: send an embedding (or queryEmbedding) "+
+			"together with the request, or set a valid OPENAI_API_KEY (and optionally OPENAI_BASE_URL) on the server.", err)
+	}
+
+	return e.InternalServerError(message, err)
 }

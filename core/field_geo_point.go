@@ -103,7 +103,8 @@ func (f *GeoPointField) SetHidden(hidden bool) {
 
 // ColumnType implements [Field.ColumnType] interface method.
 func (f *GeoPointField) ColumnType(app App) string {
-	return `JSON DEFAULT '{"lon":0,"lat":0}' NOT NULL`
+	// jsonb because the json type doesn't support the SELECT DISTINCT of the relation filters
+	return `JSONB DEFAULT '{"lon":0,"lat":0}' NOT NULL`
 }
 
 // PrepareValue implements [Field.PrepareValue] interface method.

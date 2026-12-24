@@ -70,9 +70,26 @@ func (app *BaseApp) ReloadCachedCollections() error {
 			latest = c.Updated
 		}
 	}
+	previous, hasPrevious := app.Store().Get(StoreKeyCollectionsVersion).(types.DateTime)
 	app.Store().Set(StoreKeyCollectionsVersion, latest)
 
+	if hasPrevious && !previous.Equal(latest) {
+		app.resetIdleDataConns()
+	}
+
 	return nil
+}
+
+// resetIdleDataConns closes the idle data db connections after a schema change,
+// dropping their cached prepared statements that no longer match the tables.
+func (app *BaseApp) resetIdleDataConns() {
+	db, ok := app.concurrentDB.(*dbx.DB)
+	if !ok {
+		return
+	}
+
+	db.DB().SetMaxIdleConns(0)
+	db.DB().SetMaxIdleConns(app.config.DataMaxIdleConns)
 }
 
 // FindCollectionByNameOrId finds a single collection by its name (case insensitive) or id.
