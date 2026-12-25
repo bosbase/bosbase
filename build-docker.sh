@@ -243,3 +243,10 @@ docker tag bosbase:0.0.45 bosbase/bosbase:0.0.45
 docker tag bosbase:0.0.45 bosbase/bosbase:latest
 docker push bosbase/bosbase:0.0.45
 docker push bosbase/bosbase:latest
+
+# 0.0.46: instant messaging permissions, vector distances, cache, storage, SQL and MCP fixes
+docker build -t bosbase:0.0.46 -f docker/Dockerfile .
+docker tag bosbase:0.0.46 bosbase/bosbase:0.0.46
+docker tag bosbase:0.0.46 bosbase/bosbase:latest
+docker push bosbase/bosbase:0.0.46
+docker push bosbase/bosbase:latest

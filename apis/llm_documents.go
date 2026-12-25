@@ -458,5 +458,9 @@ func llmStoreError(e *core.RequestEvent, message string, err error) error {
 			"together with the request, or set a valid OPENAI_API_KEY (and optionally OPENAI_BASE_URL) on the server.", err)
 	}
 
+	if strings.Contains(err.Error(), "dimension") || strings.Contains(err.Error(), "same length") {
+		return e.BadRequestError(message+" The embedding has another dimension than the ones of the collection.", err)
+	}
+
 	return e.InternalServerError(message, err)
 }

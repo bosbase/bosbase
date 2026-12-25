@@ -1236,7 +1236,10 @@ func mcpNoteDaily(e *core.RequestEvent, args json.RawMessage) (any, error) {
 		namespace = mcpDefaultNamespace
 	}
 
-	notePath := folder + "/" + date + ".md"
+	notePath, err := mcpNormalizeNotePath(folder + "/" + date + ".md")
+	if err != nil {
+		return nil, err
+	}
 	current, err := mcpFindNote(e.App, []string{scope.writeOwner}, &mcpNoteRef{Namespace: namespace, Path: notePath})
 	if err != nil {
 		if _, ok := err.(*mcpToolError); !ok {

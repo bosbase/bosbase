@@ -3,6 +3,7 @@ package apis
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -37,7 +38,7 @@ func sqlExecute(e *core.RequestEvent) error {
 		return e.BadRequestError("Query is required.", nil)
 	}
 
-	result, err := executeSQLStatement(e.Request.Context(), e.App.DB(), query)
+	result, err := executeSQLStatement(e.Request.Context(), sqlBuilder(e.App, query), query)
 	if err != nil {
 		return e.BadRequestError("Failed to execute SQL statement.", err)
 	}
@@ -45,9 +46,27 @@ func sqlExecute(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, result)
 }
 
+// sqlBuilder picks the connection pool like app.DB() does: plain reads run concurrently, everything else on the
+// writing connections.
+func sqlBuilder(app core.App, query string) dbx.Builder {
+	upper := strings.ToUpper(query)
+	if strings.HasPrefix(upper, "SELECT") || strings.HasPrefix(upper, "WITH") {
+		return app.ConcurrentDB()
+	}
+	return app.NonconcurrentDB()
+}
+
+// rawQuery keeps the statement as written: dbx would rewrite "{{x}}", "[[x]]" and "{:x}" inside string literals.
+func rawQuery(builder dbx.Builder, query string) *dbx.Query {
+	if db, ok := builder.(*dbx.DB); ok {
+		return db.NewRawQuery(query)
+	}
+	return builder.NewQuery(query)
+}
+
 func executeSQLStatement(ctx context.Context, builder dbx.Builder, query string) (*sqlExecuteResponse, error) {
 	if shouldQueryReturnRows(query) {
-		rows, err := builder.NewQuery(query).WithContext(ctx).Rows()
+		rows, err := rawQuery(builder, query).WithContext(ctx).Rows()
 		if err != nil {
 			return nil, err
 		}
@@ -84,7 +103,7 @@ func executeSQLStatement(ctx context.Context, builder dbx.Builder, query string)
 		}, nil
 	}
 
-	result, err := builder.NewQuery(query).WithContext(ctx).Execute()
+	result, err := rawQuery(builder, query).WithContext(ctx).Execute()
 	if err != nil {
 		return nil, err
 	}
@@ -102,24 +121,24 @@ func executeSQLStatement(ctx context.Context, builder dbx.Builder, query string)
 	}, nil
 }
 
-func shouldQueryReturnRows(raw string) bool {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return false
-	}
+// sqlNoise matches the comments, string literals and quoted identifiers of a statement.
+var sqlNoise = regexp.MustCompile(`(?s)--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'|"(?:[^"]|"")*"|\$\$.*?\$\$`)
 
-	upper := strings.ToUpper(trimmed)
-	if strings.Contains(upper, "RETURNING") {
+var sqlReturning = regexp.MustCompile(`(?i)\bRETURNING\b`)
+
+func shouldQueryReturnRows(raw string) bool {
+	code := sqlNoise.ReplaceAllString(raw, " ")
+
+	if sqlReturning.MatchString(code) {
 		return true
 	}
 
-	fields := strings.Fields(trimmed)
+	fields := strings.Fields(strings.TrimLeft(code, "( \t\r\n"))
 	if len(fields) == 0 {
 		return false
 	}
 
-	first := strings.TrimLeft(fields[0], "(")
-	switch strings.ToUpper(first) {
+	switch strings.ToUpper(strings.TrimRight(fields[0], ";")) {
 	case "SELECT", "WITH", "SHOW", "PRAGMA", "EXPLAIN", "TABLE", "VALUES", "DESCRIBE":
 		return true
 	default:

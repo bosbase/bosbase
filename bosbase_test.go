@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/bosbase/bosbase-enterprise/tests"
 	"github.com/spf13/cobra"
 )
 
@@ -142,9 +143,16 @@ func TestSkipBootstrap(t *testing.T) {
 	tempDir := filepath.Join(os.TempDir(), "temp_pb_data")
 	defer os.RemoveAll(tempDir)
 
+	// use a dedicated test schema instead of the one of the base DSN
+	connect, cleanup := tests.SchemaDBConnect()
+	defer cleanup()
+
 	// already bootstrapped
-	app0 := NewWithConfig(Config{DefaultDataDir: tempDir})
-	app0.Bootstrap()
+	app0 := NewWithConfig(Config{DefaultDataDir: tempDir, DBConnect: connect})
+	if err := app0.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	defer app0.ResetBootstrapState()
 	if v := app0.skipBootstrap(); !v {
 		t.Fatal("[bootstrapped] Expected true, got false")
 	}

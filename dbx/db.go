@@ -295,6 +295,15 @@ var (
 	quoteRegex = regexp.MustCompile(`(\{\{[\w\-\. ]+\}\}|\[\[[\w\-\. ]+\]\])`)
 )
 
+// NewRawQuery creates a query that is executed exactly as written: "{:name}" placeholders and
+// the {{table}} / [[column]] quoting aren't processed, so it is meant for complete statements
+// without parameters, eg. typed by a database administrator.
+func (db *DB) NewRawQuery(sql string) *Query {
+	q := NewQuery(db, db.sqlDB, "")
+	q.sql, q.rawSQL = sql, sql
+	return q
+}
+
 // processSQL replaces the named param placeholders in the given SQL with anonymous ones.
 // It also quotes table names and column names found in the SQL if these names are enclosed
 // within double square/curly brackets. The method will return the updated SQL and the list of parameter names.

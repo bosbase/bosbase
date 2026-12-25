@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -168,6 +169,16 @@ type apiKeyBody struct {
 	ExpiresDays int    `json:"expiresDays"`
 }
 
+// maxAPIKeyDays keeps the expiry date far from the overflow of time.Duration.
+const maxAPIKeyDays = 36500
+
+func (b apiKeyBody) validate() error {
+	if b.ExpiresDays < 0 || b.ExpiresDays > maxAPIKeyDays {
+		return errors.New("expiresDays must be between 1 and 36500 (0 or omitted: the key does not expire).")
+	}
+	return nil
+}
+
 func (b apiKeyBody) expires() *time.Time {
 	if b.ExpiresDays <= 0 {
 		return nil
@@ -208,6 +219,9 @@ func apiKeyCreate(e *core.RequestEvent) error {
 	var b apiKeyBody
 	if err := e.BindBody(&b); err != nil {
 		return e.BadRequestError("Invalid request body.", err)
+	}
+	if err := b.validate(); err != nil {
+		return e.BadRequestError(err.Error(), nil)
 	}
 	key, view, err := createUserAPIKey(e.App, e.Auth, b.Name, b.expires(), "self")
 	if err != nil {
@@ -257,6 +271,9 @@ func apiKeyAdminCreate(e *core.RequestEvent) error {
 	var b apiKeyBody
 	if err := e.BindBody(&b); err != nil {
 		return e.BadRequestError("Invalid request body.", err)
+	}
+	if err := b.validate(); err != nil {
+		return e.BadRequestError(err.Error(), nil)
 	}
 	key, view, err := createUserAPIKey(e.App, rec, b.Name, b.expires(), "admin")
 	if err != nil {

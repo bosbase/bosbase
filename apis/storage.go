@@ -454,7 +454,7 @@ func storageProviderCreate(e *core.RequestEvent) error {
 }
 
 func storageManagedProvider(e *core.RequestEvent) (*storageProvider, error) {
-	p, err := storageLoadProvider(e.App, "[[id]] = {:id}", dbx.Params{"id": e.Request.PathValue("id")})
+	p, err := storageFindProvider(e, e.Request.PathValue("id"))
 	if err != nil || (!canManageIntegration(e, p.Owner) && p.Owner != "") {
 		return nil, e.NotFoundError("Storage provider not found.", nil)
 	}
@@ -507,7 +507,7 @@ func storageWithAccessURL(e *core.RequestEvent, p *storageProvider, m map[string
 }
 
 func storageProviderView(e *core.RequestEvent) error {
-	p, err := storageLoadProvider(e.App, "[[id]] = {:id}", dbx.Params{"id": e.Request.PathValue("id")})
+	p, err := storageFindProvider(e, e.Request.PathValue("id"))
 	if err != nil || !(p.Owner == "" || p.Owner == e.Auth.Id || e.HasSuperuserAuth()) {
 		return e.NotFoundError("Storage provider not found.", nil)
 	}
@@ -1178,8 +1178,19 @@ func storageObjectDelete(e *core.RequestEvent) error {
 		return e.NoContent(http.StatusNoContent)
 	}
 
+	// another record may describe the same file (uploaded again with the same key): it stays
+	var shared int
+	if err := e.App.DB().NewQuery(fmt.Sprintf(
+		"SELECT COUNT(*) FROM {{%s}} WHERE [[provider]] = {:provider} AND [[bucket]] = {:bucket} AND [[key]] = {:key} AND [[id]] <> {:id} AND [[status]] <> 'deleted'",
+		storageObjectsTable,
+	)).Bind(dbx.Params{"provider": o.Provider, "bucket": o.Bucket, "key": o.Key, "id": o.Id}).Row(&shared); err != nil {
+		return e.InternalServerError("Failed to check the object history.", err)
+	}
+
 	note := ""
-	if p, err := storageObjectProvider(e, o); err == nil {
+	if shared > 0 {
+		note = "another record uses the same key, the file was not deleted"
+	} else if p, err := storageObjectProvider(e, o); err == nil {
 		fsys, err := p.filesystem(e.App)
 		if err != nil {
 			return storageUpstreamError(e, "Storage connection", err)
@@ -1187,6 +1198,12 @@ func storageObjectDelete(e *core.RequestEvent) error {
 		defer fsys.Close()
 		if err := fsys.Delete(o.Key); err != nil && o.Status == "uploaded" {
 			return storageUpstreamError(e, "Delete", err)
+		}
+		// a later file with the same key must not be public because this one was
+		if p.isBuiltIn() {
+			if err := storageRemovePublicRules(e, o.Bucket, o.Key); err != nil {
+				return e.InternalServerError("Failed to remove the public access rule of the object.", err)
+			}
 		}
 	} else if e.Request.URL.Query().Get("force") != "true" {
 		return err
@@ -1203,6 +1220,23 @@ func storageObjectDelete(e *core.RequestEvent) error {
 	}
 
 	return e.NoContent(http.StatusNoContent)
+}
+
+// storageRemovePublicRules removes the public access rules of exactly this key.
+func storageRemovePublicRules(e *core.RequestEvent, bucket, key string) error {
+	store := s3gateway.NewStore(e.App)
+	rules, err := store.PublicRules("", true)
+	if err != nil {
+		return err
+	}
+	for _, rule := range rules {
+		if rule.Bucket == bucket && rule.Prefix == key {
+			if err := store.DeletePublicRule(e.Request.Context(), rule.Id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // storageObjectContent returns the content of a small object inline (as UTF-8 text

@@ -16,7 +16,8 @@ chat opens after the user accepts. Users who do not ask for approval can be chat
 - **Send by e-mail or id.** `user` is an e-mail address or a user id. An unknown e-mail gets the same answer as a real
   request (`pending`), so nobody can probe which addresses have an account.
 - **Decline is silent.** The sender keeps seeing `pending` and can't repeat the request. The recipient can still
-  accept it later from the declined list.
+  accept it later from the declined list. Withdrawing a declined request removes it from the sender's list, but it
+  is remembered: sending it again changes nothing and notifies nobody.
 - **Both asked.** When two users send a request to each other, the second one accepts the first and the chat opens.
 - **Blocks and limits.** A user who blocked you never receives your request (it looks like `pending`). A user can send
   30 new requests per day.

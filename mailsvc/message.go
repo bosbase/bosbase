@@ -161,6 +161,7 @@ func Parse(raw []byte) (*Parsed, error) {
 			p.addAttachment(strings.Trim(ph.Get("Content-Id"), "<>"), name, strings.ToLower(ct), len(data), false)
 		}
 	}
+	p.sanitize()
 	return p, nil
 }
 
@@ -171,6 +172,26 @@ func (p *Parsed) addAttachment(contentID, name, ct string, size int, inline bool
 	p.attachments = append(p.attachments, attachmentData{info: Attachment{
 		Index: len(p.attachments), Filename: name, ContentType: ct, Size: size, Inline: inline, ContentID: strings.Trim(contentID, "<>"),
 	}})
+}
+
+// cleanText makes a value of a received message storable: PostgreSQL accepts neither invalid UTF-8 nor NUL.
+func cleanText(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
+}
+
+func (p *Parsed) sanitize() {
+	for _, v := range []*string{&p.MessageID, &p.InReplyTo, &p.References, &p.From, &p.FromName, &p.Subject, &p.Text, &p.HTML} {
+		*v = cleanText(*v)
+	}
+	for _, list := range [][]string{p.To, p.Cc} {
+		for i := range list {
+			list[i] = cleanText(list[i])
+		}
+	}
+	for i := range p.attachments {
+		info := &p.attachments[i].info
+		info.Filename, info.ContentType, info.ContentID = cleanText(info.Filename), cleanText(info.ContentType), cleanText(info.ContentID)
+	}
 }
 
 func toUTF8(b []byte) string {
@@ -199,6 +220,7 @@ func parseFallback(raw []byte) (*Parsed, error) {
 	}
 	body, _ := io.ReadAll(io.LimitReader(m.Body, maxPartBytes))
 	p.Text = toUTF8(body)
+	p.sanitize()
 	return p, nil
 }
 

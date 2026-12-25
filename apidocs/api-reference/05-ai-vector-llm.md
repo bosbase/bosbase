@@ -210,7 +210,7 @@ Searches vector documents by embedding similarity. Requires superuser authentica
 | `results` | array | Search results. | `[]` |
 | `results[].document` | object | Vector document. | `{ "id": "doc_1" }` |
 | `results[].score` | number | Similarity score. | `0.91` |
-| `results[].distance` | number | Raw distance, when requested. | `0.09` |
+| `results[].distance` | number | pgvector distance when requested, lower is closer: cosine distance (0 to 2), L2, L1 or the negative inner product. `score` is higher for closer documents (`1 - distance` for cosine, the inner product itself, `1 / (1 + distance)` for L2 and L1). | `0.09` |
 | `totalMatches` | integer | Optional total matches. | `5` |
 | `queryTime` | integer | Optional query time in milliseconds. | `12` |
 

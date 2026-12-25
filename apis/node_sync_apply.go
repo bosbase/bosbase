@@ -908,6 +908,44 @@ func nodeApplyItem(tx core.App, target *nodeTarget, remoteId string, data json.R
 	return err
 }
 
+// nodeUnmodified reports whether the local item still is what the source sent. The fields may have changed since:
+// a field added to the schema is empty locally and a removed one is gone, neither is a local edit.
+func nodeUnmodified(mine, base map[string]any) bool {
+	for name, value := range mine {
+		if before, ok := base[name]; ok {
+			if !reflect.DeepEqual(value, before) {
+				return false
+			}
+			continue
+		}
+		if !nodeEmptyValue(reflect.ValueOf(value)) {
+			return false
+		}
+	}
+	return true
+}
+
+// nodeEmptyValue reports whether a value is the one of an unset field, eg. "", [] or the point {"lon":0,"lat":0}.
+func nodeEmptyValue(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Invalid:
+		return true
+	case reflect.Interface:
+		return nodeEmptyValue(v.Elem())
+	case reflect.Map:
+		for it := v.MapRange(); it.Next(); {
+			if !nodeEmptyValue(it.Value()) {
+				return false
+			}
+		}
+		return true
+	case reflect.Slice:
+		return v.Len() == 0
+	default:
+		return v.IsZero()
+	}
+}
+
 // nodeApplyDeletes removes what the source deleted. It returns a message when the delete guard stops it.
 func nodeApplyDeletes(tx core.App, sub *nodeSubscription, peer *nodePeer) (string, error) {
 	rows := []nodeCopy{}
@@ -941,7 +979,7 @@ func nodeApplyDeletes(tx core.App, sub *nodeSubscription, peer *nodePeer) (strin
 			return "", err
 		}
 		mine, err := target.local(tx, row.LocalId)
-		if err == nil && reflect.DeepEqual(mine, base) {
+		if err == nil && nodeUnmodified(mine, base) {
 			if err := target.delete(tx, row.LocalId); err != nil {
 				return "", err
 			}

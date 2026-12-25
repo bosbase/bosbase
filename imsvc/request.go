@@ -28,7 +28,9 @@ const (
 
 	RequestPending  = "pending"
 	RequestDeclined = "declined"
-	RequestAccepted = "accepted"
+	// requestWithdrawn is a declined request that the sender withdrew: it is kept, so that they can't send it again.
+	requestWithdrawn = "withdrawn"
+	RequestAccepted  = "accepted"
 
 	// ErrApproval: the user only accepts chats after a chat request (HTTP 403, code "approval_required").
 	ErrApproval = "approval_required"
@@ -134,9 +136,12 @@ func (s *Service) requestView(r requestRow, viewer string) ChatRequest {
 	v := ChatRequest{Id: r.Id, Note: r.Note, Status: r.Status, Created: r.Created}
 	if r.Recipient == viewer {
 		v.Direction, v.User = "incoming", r.Sender
+		if r.Status == requestWithdrawn {
+			v.Status = RequestDeclined
+		}
 	} else {
 		v.Direction, v.User = "outgoing", r.Recipient
-		if r.Status == RequestDeclined {
+		if r.Status == RequestDeclined || r.Status == requestWithdrawn {
 			v.Status = RequestPending // a refusal is not shown to the sender
 		}
 	}
@@ -214,6 +219,10 @@ func (s *Service) SendChatRequest(user, ref, note string) (*RequestResult, error
 	if n >= MaxRequestsPerDay {
 		return nil, newErr(ErrRateLimited, "You sent too many chat requests today.")
 	}
+	// withdrawn requests are deleted and not counted above
+	if err := s.limit(user, "chatreq_day", MaxRequestsPerDay, 24*time.Hour); err != nil {
+		return nil, err
+	}
 	var row requestRow
 	if err := s.db().NewQuery(`
 		INSERT INTO {{_im_chat_requests}} ([[sender]], [[recipient]], [[note]]) VALUES ({:u}, {:p}, {:n})
@@ -265,9 +274,18 @@ func (s *Service) AnswerChatRequest(user, id string, accept bool) (*RequestResul
 	return &RequestResult{Status: RequestAccepted, Request: &v, Conversation: conv}, nil
 }
 
-// CancelChatRequest withdraws a request the user sent (and not yet accepted).
+// CancelChatRequest withdraws a request the user sent (and not yet accepted). For the sender a declined request
+// disappears too, but it is remembered: the recipient said no and is not asked again.
 func (s *Service) CancelChatRequest(user, id string) error {
-	res, err := s.db().NewQuery(`DELETE FROM {{_im_chat_requests}} WHERE [[id]] = {:i} AND [[sender]] = {:u} AND [[status]] <> 'accepted'`).
+	res, err := s.db().NewQuery(`UPDATE {{_im_chat_requests}} SET [[status]] = 'withdrawn', [[updated]] = NOW() WHERE [[id]] = {:i} AND [[sender]] = {:u} AND [[status]] = 'declined'`).
+		Bind(dbx.Params{"i": id, "u": user}).Execute()
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		return nil
+	}
+	res, err = s.db().NewQuery(`DELETE FROM {{_im_chat_requests}} WHERE [[id]] = {:i} AND [[sender]] = {:u} AND [[status]] = 'pending'`).
 		Bind(dbx.Params{"i": id, "u": user}).Execute()
 	if err != nil {
 		return err
@@ -298,6 +316,9 @@ func (s *Service) ChatRequests(user, direction, status string) ([]ChatRequest, e
 	}
 	out := []ChatRequest{}
 	for _, r := range rows {
+		if r.Status == requestWithdrawn && r.Sender == user {
+			continue
+		}
 		v := s.requestView(r, user)
 		if status != "" && v.Status != status {
 			continue

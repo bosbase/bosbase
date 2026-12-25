@@ -121,7 +121,7 @@ func (s *Service) Unread(user string, perConversation int) ([]UnreadConversation
 			delivered[m.Conversation] = max(delivered[m.Conversation], m.Seq)
 		}
 	}
-	s.attachReactions(all)
+	s.attachReactions(user, all)
 	s.setStatuses(user, all)
 	for conv, seq := range delivered {
 		s.noteMark(conv, user, seq, 0)

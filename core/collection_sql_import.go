@@ -104,6 +104,9 @@ func fieldFromTableInfoRow(row *TableInfoRow) (Field, error) {
 	switch {
 	case strings.Contains(loweredType, "bool"):
 		return &BoolField{Name: row.Name}, nil
+	case strings.Contains(loweredType, "interval") || strings.HasSuffix(loweredType, "[]"):
+		// "interval" contains "int" and arrays are not single numbers or dates
+		return &TextField{Name: row.Name}, nil
 	case strings.Contains(loweredType, "int"), strings.Contains(loweredType, "serial"):
 		return &NumberField{
 			Name:     row.Name,

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -140,6 +141,8 @@ func vectorListCollections(e *core.RequestEvent) error {
 }
 
 // vectorCreateCollection creates a new vector collection
+var vectorCollectionName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,47}$`)
+
 func vectorCreateCollection(e *core.RequestEvent) error {
 	collectionName := e.Request.PathValue("name")
 	if collectionName == "" {
@@ -173,6 +176,18 @@ func vectorCreateCollection(e *core.RequestEvent) error {
 	}
 	if !isValid {
 		return e.BadRequestError(fmt.Sprintf("Invalid distance metric. Must be one of: %v", validDistances), nil)
+	}
+
+	// the name is used for the table and its index
+	if !vectorCollectionName.MatchString(collectionName) {
+		return e.BadRequestError("The collection name must be letters, digits and underscores, starting with a letter (max 48 characters).", nil)
+	}
+	if e.App.HasTable(collectionName) {
+		var registered int
+		_ = e.App.DB().Select("COUNT(*)").From("_vector_collections").Where(dbx.HashExp{"name": collectionName}).Row(&registered)
+		if registered == 0 {
+			return e.BadRequestError("A table with this name already exists.", nil)
+		}
 	}
 
 	// Check if collection already exists
@@ -530,7 +545,7 @@ func vectorBatchInsert(e *core.RequestEvent) error {
 				[[updated]] = NOW()`
 		}
 
-		_, err := e.App.DB().NewQuery(insertSQL).
+		res, err := e.App.DB().NewQuery(insertSQL).
 			Bind(dbx.Params{
 				"id":       id,
 				"vector":   vectorStr,
@@ -542,6 +557,9 @@ func vectorBatchInsert(e *core.RequestEvent) error {
 			errors = append(errors, fmt.Sprintf("Document %d: %v", i, err))
 			failedCount++
 			continue
+		}
+		if affected, err := res.RowsAffected(); err == nil && affected == 0 {
+			continue // skipDuplicates: the document already exists
 		}
 
 		insertedIDs = append(insertedIDs, id)
@@ -828,27 +846,9 @@ func vectorSearch(e *core.RequestEvent) error {
 		limit = 100
 	}
 
-	// Get pgvector metric SQL expressions. distanceSQL is returned with each result;
-	// orderSQL is always the raw distance/operator value used for nearest-neighbour ordering.
-	var distanceSQL string
-	var orderSQL string
-	switch distance {
-	case "cosine":
-		distanceSQL = "1 - (vector <=> {:queryVector}::vector)"
-		orderSQL = "vector <=> {:queryVector}::vector"
-	case "l2":
-		distanceSQL = "vector <-> {:queryVector}::vector"
-		orderSQL = distanceSQL
-	case "inner_product":
-		distanceSQL = "vector <#> {:queryVector}::vector"
-		orderSQL = distanceSQL
-	case "l1":
-		distanceSQL = "vector <+> {:queryVector}::vector"
-		orderSQL = distanceSQL
-	default:
-		distanceSQL = "1 - (vector <=> {:queryVector}::vector)" // default to cosine
-		orderSQL = "vector <=> {:queryVector}::vector"
-	}
+	// the pgvector operators return distances (lower is closer), the score is derived from them
+	distanceSQL := vectorDistanceExpr("vector", distance, "queryVector")
+	orderSQL := distanceSQL
 
 	startTime := time.Now()
 
@@ -899,10 +899,6 @@ func vectorSearch(e *core.RequestEvent) error {
 		LIMIT {:limit};
 	`, selectFields, collectionName, whereSQL, orderSQL)
 
-	// For cosine similarity, score = 1 - distance
-	// For L2/L1, score = 1 / (1 + distance) to normalize to 0-1 range
-	// For inner product, we'll use it directly but may need normalization
-
 	var results []struct {
 		ID       string
 		Vector   string
@@ -921,15 +917,7 @@ func vectorSearch(e *core.RequestEvent) error {
 	// Convert to response format
 	searchResults := make([]VectorSearchResult, 0, len(results))
 	for _, r := range results {
-		// Calculate score based on distance metric
-		var score float64
-		if distance == "cosine" {
-			score = r.Distance // Already 1 - distance
-		} else if distance == "l2" || distance == "l1" {
-			score = 1.0 / (1.0 + r.Distance) // Normalize L2/L1 to 0-1
-		} else {
-			score = r.Distance // inner_product - may need adjustment
-		}
+		score := vectorSimilarityScore(distance, r.Distance)
 
 		// Apply filters
 		if options.MinScore != nil && score < *options.MinScore {

@@ -196,14 +196,16 @@ func (s *Service) FlushMarks() {
 	}
 }
 
-// sweepLimiter forgets the rate limit entries of the users and conversations that were quiet for a while.
+// sweepLimiter forgets the rate limit entries of the users and conversations that were quiet for longer than the
+// window of the limit (forgetting earlier would reset the limit).
 func (s *Service) sweepLimiter() {
-	cutoff := time.Now().Add(-2 * time.Minute)
+	now := time.Now()
 	s.rlMu.Lock()
 	defer s.rlMu.Unlock()
 	for k, list := range s.rl {
-		if len(list) == 0 || list[len(list)-1].Before(cutoff) {
+		if len(list) == 0 || list[len(list)-1].Before(now.Add(-max(s.rlKeep[k], 2*time.Minute))) {
 			delete(s.rl, k)
+			delete(s.rlKeep, k)
 		}
 	}
 }

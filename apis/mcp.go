@@ -393,6 +393,10 @@ func mcpCallTool(e *core.RequestEvent, rawParams json.RawMessage) (any, *mcpRPCE
 		var toolErr *mcpToolError
 		if strings.Contains(err.Error(), "node_sync_read_only") {
 			err = mcpToolErr(nodeReadOnlyMessage)
+		} else if !errors.As(err, &toolErr) && strings.Contains(err.Error(), "(SQLSTATE 22") {
+			// PostgreSQL "data exception": NUL characters, numbers out of range, etc.
+			e.App.Logger().Warn("MCP tool refused input", "tool", params.Name, "error", err)
+			err = mcpToolErr("Invalid input for " + params.Name + ": a value contains a character or a number that can't be stored (eg. a NUL character or a number out of range).")
 		} else if !errors.As(err, &toolErr) {
 			e.App.Logger().Error("MCP tool failure", "tool", params.Name, "error", err)
 			err = mcpToolErr("Internal error while executing " + params.Name + ".")

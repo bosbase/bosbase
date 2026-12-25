@@ -532,6 +532,9 @@ func mailSend(e *core.RequestEvent) error {
 	if err := e.BindBody(&payload); err != nil {
 		return e.BadRequestError("Failed to read the request body.", err)
 	}
+	if strings.ContainsAny(payload.InReplyTo+payload.References, "\r\n\x00") {
+		return e.BadRequestError("inReplyTo and references can't contain line breaks.", nil)
+	}
 	req := &mailsvc.SendRequest{
 		Owner: e.Auth.Id, OwnerCollection: e.Auth.Collection().Name, Admin: false,
 		From: payload.From, To: payload.To, Cc: payload.Cc, Bcc: payload.Bcc, Subject: payload.Subject,

@@ -115,6 +115,9 @@ Sets a cache entry.
 
 Cache entry object.
 
+Writing an entry (`PUT`) to a cache that does not exist creates it. Reading, renewing and deleting answer `404`
+and create nothing.
+
 ### GET /api/cache/{name}/entries/{key}
 
 #### Function

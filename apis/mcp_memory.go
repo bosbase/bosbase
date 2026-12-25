@@ -1812,6 +1812,21 @@ func mcpMemoryProjectRename(e *core.RequestEvent, args json.RawMessage) (any, er
 		return nil, mcpToolErr("project and newName are required.")
 	}
 
+	if oldName != newName {
+		var taken []string
+		err := e.App.DB().NewQuery(fmt.Sprintf(`
+			SELECT a.[[path]] FROM {{%s}} a JOIN {{%s}} b ON b.[[owner]] = a.[[owner]] AND LOWER(b.[[path]]) = LOWER(a.[[path]])
+			WHERE a.[[owner]] = {:owner} AND a.[[namespace]] = {:old} AND b.[[namespace]] = {:new} AND a.[[path]] <> ''
+			ORDER BY 1 LIMIT 5`, mcpMemoriesTable, mcpMemoriesTable)).
+			Bind(dbx.Params{"owner": scope.writeOwner, "old": oldName, "new": newName}).Column(&taken)
+		if err != nil {
+			return nil, err
+		}
+		if len(taken) > 0 {
+			return nil, mcpToolErr("Project " + strconv.Quote(newName) + " already has notes at the same paths (" + strings.Join(taken, ", ") + "): move or delete them first.")
+		}
+	}
+
 	res, err := e.App.DB().Update(
 		mcpMemoriesTable,
 		dbx.Params{"namespace": newName, "updated": time.Now()},

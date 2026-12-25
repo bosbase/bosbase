@@ -484,6 +484,7 @@ func userCollectionUpdate(e *core.RequestEvent) error {
 				}
 			}
 			named := map[string]bool{}
+			renamed := map[string]string{} // lower case old name -> new name
 			for _, in := range body.Fields {
 				f, err := buildField(tx, e.Auth.Id, in, own)
 				if err != nil {
@@ -501,6 +502,9 @@ func userCollectionUpdate(e *core.RequestEvent) error {
 					}
 					f["id"] = old.GetId()
 					named[oldName] = true
+					if newName, _ := f["name"].(string); newName != old.GetName() {
+						renamed[strings.ToLower(old.GetName())] = newName
+					}
 				}
 				raw, _ := json.Marshal(f)
 				if err := next.AddMarshaledJSON(raw); err != nil {
@@ -528,13 +532,21 @@ func userCollectionUpdate(e *core.RequestEvent) error {
 				// an index on a field that is gone goes with it
 				kept := []string{}
 				for _, idx := range c.Indexes {
-					ok := true
-					for _, col := range dbutils.ParseIndex(idx).Columns {
-						if c.Fields.GetByName(strings.Trim(col.Name, "`\"")) == nil {
+					ok, changed := true, false
+					parsed := dbutils.ParseIndex(idx)
+					for i, col := range parsed.Columns {
+						name := strings.Trim(col.Name, "`\"")
+						if newName, found := renamed[strings.ToLower(name)]; found {
+							name, changed = newName, true
+							parsed.Columns[i].Name = newName
+						}
+						if c.Fields.GetByName(name) == nil {
 							ok = false
 						}
 					}
-					if ok {
+					if ok && changed {
+						kept = append(kept, parsed.Build())
+					} else if ok {
 						kept = append(kept, idx)
 					}
 				}

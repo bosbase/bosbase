@@ -355,10 +355,17 @@ func (s *Service) taskOf(user, id string) (*taskRow, *access, error) {
 		return nil, nil, err
 	}
 	a, err := s.open(user, r.Conversation)
-	if err != nil {
+	if err != nil || (a.Conv.Channel && !isAdmin(a.Me.Role) && s.isPublicChannel(r.Conversation)) {
 		return nil, nil, newErr(ErrNotFound, "Task not found.")
 	}
 	return r, a, nil
+}
+
+func (s *Service) isPublicChannel(conversation string) bool {
+	var public bool
+	_ = s.db().NewQuery(`SELECT [[public]] FROM {{_im_conversations}} WHERE [[id]] = {:c} AND [[channel]]`).
+		Bind(dbx.Params{"c": conversation}).Row(&public)
+	return public
 }
 
 func (s *Service) withChildren(t *Task) *Task {
@@ -1048,7 +1055,8 @@ type TaskFilter struct {
 
 // Tasks lists the tasks of the conversations of the user, the newest first.
 func (s *Service) Tasks(user string, f TaskFilter) ([]*Task, error) {
-	q := `SELECT ` + taskColumns + ` FROM {{_agent_tasks}} WHERE [[conversation]] IN (SELECT [[conversation]] FROM {{_im_members}} WHERE [[user]] = {:u})`
+	q := `SELECT ` + taskColumns + ` FROM {{_agent_tasks}} WHERE [[conversation]] IN (SELECT m.[[conversation]] FROM {{_im_members}} m JOIN {{_im_conversations}} v ON v.[[id]] = m.[[conversation]]
+		WHERE m.[[user]] = {:u} AND (NOT (v.[[channel]] AND v.[[public]]) OR m.[[role]] IN ('owner', 'admin')))`
 	params := dbx.Params{"u": user, "c": f.Conversation, "s": f.State}
 	if f.Conversation != "" {
 		q += ` AND [[conversation]] = {:c}`

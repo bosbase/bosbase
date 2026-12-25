@@ -3,6 +3,10 @@
 The version is in the `VERSION` file. Upgrade with `curl -fsSL https://www.bosbase.com/install-skill.sh | sh`
 (`sh -s -- --check` only compares the versions).
 
+## 1.18.0
+
+- Server 0.0.46+: vector `cosine` returns a real distance and `inner_product` a negated score (check clients that rely on the old values or order). Reading, renewing, updating or deleting an unknown cache no longer creates it. Channels have no calls, a channel slug can't be `u-<id of another user>`, and a declined chat request that the sender cancels stays as `withdrawn`. `expiresDays` of an API key is 0 to 36500. Fixes around instant messaging permissions, field renames losing indexes, shared files being deleted, SQL string literals and header redaction in the MCP activity log. The Compose template pins 0.0.46.
+
 ## 1.17.0
 
 - Server 0.0.45+: filters and API rules that use `@collection` work again (older servers answer 400). Adding a multi-value select, file or relation field no longer writes `["[]"]` into existing records; records written that way by an older server are not repaired automatically. The Compose template pins 0.0.45.

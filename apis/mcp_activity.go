@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -158,6 +159,8 @@ func mcpTruncate(s string, max int) string {
 
 var mcpSensitiveKeys = []string{"password", "token", "secret", "apikey", "api_key", "authorization", "credential", "accesskey", "privatekey"}
 
+var mcpSensitiveQueryParam = regexp.MustCompile(`(?i)([?&][\w.-]*(?:password|token|secret|apikey|api_key|signature|credential)[\w.-]*=)[^&#\s]+`)
+
 // mcpSanitizeActivityValue redacts secrets and truncates large values before logging.
 func mcpSanitizeActivityValue(key string, v any) any {
 	lowerKey := strings.ToLower(key)
@@ -165,6 +168,15 @@ func mcpSanitizeActivityValue(key string, v any) any {
 		if strings.Contains(lowerKey, s) {
 			return "***"
 		}
+	}
+
+	// the values of HTTP headers are often credentials, whatever their name
+	if headers, ok := v.(map[string]any); ok && strings.HasSuffix(lowerKey, "headers") {
+		result := make(map[string]any, len(headers))
+		for k := range headers {
+			result[k] = "***"
+		}
+		return result
 	}
 
 	switch vv := v.(type) {
@@ -191,7 +203,7 @@ func mcpSanitizeActivityValue(key string, v any) any {
 		if lowerKey == "contentbase64" || lowerKey == "base64" {
 			return fmt.Sprintf("<%d base64 chars>", len(vv))
 		}
-		return mcpTruncate(vv, mcpActivityMaxStringLen)
+		return mcpTruncate(mcpSensitiveQueryParam.ReplaceAllString(vv, "${1}***"), mcpActivityMaxStringLen)
 	default:
 		return v
 	}

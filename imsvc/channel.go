@@ -169,6 +169,8 @@ func (s *Service) CreateChannel(user string, in ChannelInput) (*Conversation, er
 		slug = "c-" + randomHex(6)
 	} else if slug, err = cleanSlug(slug); err != nil {
 		return nil, err
+	} else if err = s.reservedSlug(user, slug); err != nil {
+		return nil, err
 	}
 	public := in.Public == nil || *in.Public
 	var owned int
@@ -223,13 +225,22 @@ func (s *Service) insertChannel(owner, name, desc, slug string, public bool, fee
 	return id, nil
 }
 
+// reservedSlug refuses the slug of the feed of another user ("u-<user id>"), which would block that feed.
+func (s *Service) reservedSlug(user, slug string) error {
+	owner, ok := strings.CutPrefix(slug, "u-")
+	if !ok || strings.EqualFold(owner, user) || s.findUser(owner) == nil {
+		return nil
+	}
+	return newErr(ErrConflict, "This slug is already taken.")
+}
+
 // channelRef finds a channel by id or slug (case insensitive).
 func (s *Service) channelRef(ref string) (id string, err error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return "", newErr(ErrNotFound, "Channel not found.")
 	}
-	if err := s.db().NewQuery(`SELECT [[id]] FROM {{_im_conversations}} WHERE [[channel]] AND ([[id]] = {:r} OR [[slug]] = {:l}) LIMIT 1`).
+	if err := s.db().NewQuery(`SELECT [[id]] FROM {{_im_conversations}} WHERE [[channel]] AND ([[id]] = {:r} OR [[slug]] = {:l}) ORDER BY ([[id]] = {:r}) DESC LIMIT 1`).
 		Bind(dbx.Params{"r": ref, "l": strings.ToLower(ref)}).Row(&id); err != nil {
 		return "", newErr(ErrNotFound, "Channel not found.")
 	}
@@ -476,6 +487,9 @@ func (s *Service) UpdateChannel(user, ref string, u ChannelUpdate) (*Conversatio
 		if err != nil {
 			return nil, err
 		}
+		if err := s.reservedSlug(user, sl); err != nil {
+			return nil, err
+		}
 		set, params["sl"] = append(set, `[[slug]] = {:sl}`), sl
 	}
 	if u.Public != nil {
@@ -552,7 +566,12 @@ func (s *Service) feedOf(owner string) (string, error) {
 	if strings.TrimSpace(name) == "" {
 		name = "Feed"
 	}
-	return s.insertChannel(owner, name, "", slug, true, owner)
+	id, err := s.insertChannel(owner, name, "", slug, true, owner)
+	if e, ok := AsError(err); ok && e.Kind == ErrConflict {
+		// a channel made before the feed slugs were reserved has this one
+		return s.insertChannel(owner, name, "", "u-"+randomHex(8), true, owner)
+	}
+	return id, err
 }
 
 // Feed returns the personal feed of the user (a public channel made on first use): what the user posts there is

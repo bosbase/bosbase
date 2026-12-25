@@ -35,6 +35,7 @@ var (
 	cacheNamePattern      = regexp.MustCompile(`^[a-zA-Z0-9_\-\.]{3,64}$`)
 	ErrCacheNotFound      = errors.New("cache not found")
 	ErrCacheEntryNotFound = errors.New("cache entry not found")
+	ErrCacheInvalidName   = errors.New("invalid cache name")
 )
 
 // CacheSource indicates where the returned entry originated from.
@@ -312,6 +313,10 @@ func (s *CacheStore) SetEntry(ctx context.Context, cacheName, key string, value 
 	}
 
 	runtime, err := s.cacheRuntime(ctx, cacheName)
+	if errors.Is(err, ErrCacheNotFound) {
+		// writing to a cache that doesn't exist yet creates it (reading doesn't)
+		runtime, err = s.autoCreateCache(ctx, cacheName)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -526,7 +531,7 @@ func (s *CacheStore) cacheRuntime(ctx context.Context, name string) (*cacheRunti
 	model, err := s.loadConfig(ctx, name)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return s.autoCreateCache(ctx, name)
+			return nil, ErrCacheNotFound
 		}
 		return nil, err
 	}
@@ -780,7 +785,7 @@ func (m *cacheEntryModel) toEntry(source CacheSource) *CacheEntry {
 
 func validateCacheName(name string) error {
 	if !cacheNamePattern.MatchString(name) {
-		return fmt.Errorf("invalid cache name %q", name)
+		return fmt.Errorf("%w %q", ErrCacheInvalidName, name)
 	}
 	return nil
 }

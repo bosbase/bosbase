@@ -197,6 +197,9 @@ func cacheSetEntry(e *core.RequestEvent) error {
 		if errors.Is(err, core.ErrCacheNotFound) {
 			return e.NotFoundError("Cache not found.", nil)
 		}
+		if errors.Is(err, core.ErrCacheInvalidName) {
+			return e.BadRequestError("Invalid cache name.", err)
+		}
 		if errors.Is(err, freecache.ErrLargeEntry) {
 			return e.BadRequestError("The provided value exceeds the cache entry size limit.", err)
 		}

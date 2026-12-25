@@ -24,6 +24,10 @@ feeds of a social network, built on the conversations of the instant messaging s
 | History | a new subscriber sees the history of the channel, with no unread post | what a follower expects |
 | Receipts | no delivered / read ticks (`deliveredSeq` and `readSeq` are 0), the posts are shown as `sent` | one slow subscriber must not decide the state of a post |
 | Typing, presence | not sent in a channel | nobody types to a topic |
+| Calls | a channel has no calls (`403`) | a subscriber must not ring everybody |
+| Reactions | subscribers see the emojis but an empty `user` for the others; the publishers see who reacted | the subscribers do not see each other |
+| Tasks | in a public channel only the publishers see and claim them | the inputs of a task are not posts |
+| Editing | only the current publishers can edit or delete posts | a removed admin keeps no control over the channel |
 | Scale | `IM_CHANNEL_MAX_SUBSCRIBERS` (default 10000) per channel; the membership of a hot channel is cached by the node, and a subscription of a big channel does not drop that cache (a new subscriber may get its first live post a few seconds late, the history has it) | the same design as the big groups, see im-guide.md |
 
 An offline subscriber gets a push notification (Web Push, or a webhook such as ntfy), see [im-push.md](im-push.md).
@@ -46,7 +50,7 @@ chat endpoints work on a channel with its conversation `id`: `GET /conversations
 
 | Method and path | Who | |
 |---|---|---|
-| `POST /channels` `{name, slug?, description?, public?}` | any user | Creates a channel (`public` defaults to true, a private one gets an `inviteCode`). `slug`: 3 to 64 characters `a-z 0-9 . _ -`, unique (409), generated when omitted. At most `IM_CHANNELS_PER_USER` (20) channels per user. |
+| `POST /channels` `{name, slug?, description?, public?}` | any user | Creates a channel (`public` defaults to true, a private one gets an `inviteCode`). `slug`: 3 to 64 characters `a-z 0-9 . _ -`, unique (409), generated when omitted; `u-<user id>` is reserved for the feed of that user. At most `IM_CHANNELS_PER_USER` (20) channels per user. |
 | `GET /channels?q=&owner=&sort=popular&limit=&offset=` | any user | The public channels (name, slug or description contains `q`), each with `subscribers`, `subscribed`, `lastPost`. |
 | `GET /channels/{ref}` | any user | The card of a public channel, or of a private channel you belong to. |
 | `PATCH /channels/{ref}` `{name?, description?, slug?, public?}` | publishers (slug and visibility: owner) | |

@@ -103,6 +103,12 @@ func TestRateLimiter(t *testing.T) {
 	if _, ok := s.rl["old|u"]; ok {
 		t.Fatal("the sweep must forget quiet keys")
 	}
+	s.allow("u", "day", 3, 24*time.Hour)
+	s.rl["day|u"] = []time.Time{time.Now().Add(-time.Hour)}
+	s.sweepLimiter()
+	if _, ok := s.rl["day|u"]; !ok {
+		t.Fatal("the sweep must keep a key while its window lasts")
+	}
 }
 
 func TestHubFanOut(t *testing.T) {

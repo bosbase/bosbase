@@ -29,7 +29,7 @@ func PrepareTestSchema(schema string) (string, func(), error) {
 		return "", nil, err
 	}
 
-	schemaDSN, err := schemaWithSearchPath(baseDSN, schemaName)
+	schemaDSN, err := schemaWithSearchPath(baseDSN, schemaName, vectorSchema(baseDSN))
 	if err != nil {
 		_ = dropTestSchema(baseDSN, schemaName)
 		return "", nil, err
@@ -135,14 +135,40 @@ func dropTestSchema(baseDSN, schema string) error {
 	return err
 }
 
-func schemaWithSearchPath(baseDSN, schema string) (string, error) {
+// vectorSchema returns the schema that holds the pgvector extension.
+//
+// It is usually "ext" (see recreateTestSchema), but a database may already have
+// the extension installed somewhere else, eg. in "public".
+func vectorSchema(baseDSN string) string {
+	result := "ext"
+
+	db, err := dbx.Open("pgx", baseDSN)
+	if err != nil {
+		return result
+	}
+	defer db.Close()
+
+	var name string
+	err = db.NewQuery("SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector'").Row(&name)
+	if err == nil && name != "" {
+		result = name
+	}
+
+	return result
+}
+
+func schemaWithSearchPath(baseDSN, schema, extensionSchema string) (string, error) {
 	parsed, err := url.Parse(baseDSN)
 	if err != nil {
 		return "", err
 	}
 
 	query := parsed.Query()
-	query.Set("search_path", schema+",ext")
+	searchPath := schema + ",ext"
+	if extensionSchema != "ext" {
+		searchPath += "," + quoteIdentifier(extensionSchema)
+	}
+	query.Set("search_path", searchPath)
 	parsed.RawQuery = query.Encode()
 
 	return parsed.String(), nil

@@ -422,7 +422,7 @@ func (a *attachmentIndex) rewrite(content, notePath string) (string, int, []stri
 			continue
 		}
 
-		line = reWikiLink.ReplaceAllStringFunc(line, func(m string) string {
+		line = replaceOutsideCode(line, reWikiLink, func(m string) string {
 			sub := reWikiLink.FindStringSubmatch(m)
 			embed, target, alias := sub[1] == "!", strings.TrimSpace(sub[2]), sub[3]
 			if !isAttachmentRef(target) {
@@ -449,7 +449,7 @@ func (a *attachmentIndex) rewrite(content, notePath string) (string, int, []stri
 			return "[" + text + "](" + u + ")"
 		})
 
-		line = reMdLink.ReplaceAllStringFunc(line, func(m string) string {
+		line = replaceOutsideCode(line, reMdLink, func(m string) string {
 			sub := reMdLink.FindStringSubmatch(m)
 			target := sub[3]
 			low := strings.ToLower(target)
@@ -477,4 +477,61 @@ func (a *attachmentIndex) rewrite(content, notePath string) (string, int, []stri
 		lines[i] = line
 	}
 	return strings.Join(lines, "\n"), count, unresolved
+}
+
+// inlineCodeSpans returns the byte ranges of the inline code of a Markdown line: a run of backticks up to the next
+// run of the same length.
+func inlineCodeSpans(line string) [][2]int {
+	run := func(i int) int {
+		n := 0
+		for i+n < len(line) && line[i+n] == '`' {
+			n++
+		}
+		return n
+	}
+	var spans [][2]int
+	for i := 0; i < len(line); {
+		open := run(i)
+		if open == 0 {
+			i++
+			continue
+		}
+		end := -1
+		for j := i + open; j < len(line); {
+			n := run(j)
+			if n == open {
+				end = j + n
+				break
+			}
+			j += max(n, 1)
+		}
+		if end < 0 {
+			i += open // not closed: literal backticks
+			continue
+		}
+		spans = append(spans, [2]int{i, end})
+		i = end
+	}
+	return spans
+}
+
+// replaceOutsideCode is re.ReplaceAllStringFunc for the matches that don't start inside inline code.
+func replaceOutsideCode(line string, re *regexp.Regexp, replace func(string) string) string {
+	spans := inlineCodeSpans(line)
+	var b strings.Builder
+	last := 0
+	for _, m := range re.FindAllStringIndex(line, -1) {
+		inCode := false
+		for _, s := range spans {
+			inCode = inCode || (m[0] >= s[0] && m[0] < s[1])
+		}
+		if inCode {
+			continue
+		}
+		b.WriteString(line[last:m[0]])
+		b.WriteString(replace(line[m[0]:m[1]]))
+		last = m[1]
+	}
+	b.WriteString(line[last:])
+	return b.String()
 }

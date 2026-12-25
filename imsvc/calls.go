@@ -315,6 +315,9 @@ func (s *Service) StartCall(user string, in StartCallInput) (*CallInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	if a.Conv.Channel {
+		return nil, newErr(ErrForbidden, "Channels have no calls.")
+	}
 	if err := s.checkDirect(a, user); err != nil {
 		return nil, err
 	}
@@ -550,6 +553,64 @@ func (s *Service) EndCall(user, id string) error {
 	c.mu.Unlock()
 	c.leave(id, user, "left")
 	return nil
+}
+
+// removeFromCalls takes somebody who is no longer a member of the conversation out of its calls.
+func (s *Service) removeFromCalls(conversation, user string) {
+	c := s.cl
+	c.mu.Lock()
+	var joined, rung []*CallInfo
+	nobody := []string{}
+	for id, k := range c.byId {
+		if k.conversation != conversation || !k.isMember(user) {
+			continue
+		}
+		// a new slice: the old one may be in use outside of the lock
+		members := make([]string, 0, len(k.members))
+		for _, m := range k.members {
+			if m != user {
+				members = append(members, m)
+			}
+		}
+		k.members = members
+		if k.invited[user] {
+			delete(k.invited, user)
+			delete(c.ring, user)
+			rung = append(rung, c.info(k))
+			if k.state == CallRinging && len(k.invited) == 0 {
+				nobody = append(nobody, id)
+			}
+		}
+		if k.parts[user] != nil {
+			joined = append(joined, c.info(k))
+		}
+	}
+	c.mu.Unlock()
+	for _, ci := range rung {
+		c.publish([]string{user}, "ended", ci, map[string]any{"status": CallCancelled, "duration": 0})
+	}
+	for _, ci := range joined {
+		c.leave(ci.Id, user, "removed")
+	}
+	for _, id := range nobody {
+		c.finish(id, CallCancelled, "")
+	}
+}
+
+// endCalls finishes the calls of a conversation that is about to be deleted.
+func (s *Service) endCalls(conversation string) {
+	c := s.cl
+	c.mu.Lock()
+	ids := []string{}
+	for id, k := range c.byId {
+		if k.conversation == conversation {
+			ids = append(ids, id)
+		}
+	}
+	c.mu.Unlock()
+	for _, id := range ids {
+		c.finish(id, CallEndedNormally, "")
+	}
 }
 
 // leave removes a participant; the call ends when fewer than two are left.

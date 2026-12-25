@@ -3,6 +3,7 @@ package imsvc
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -264,6 +265,21 @@ func (s *Service) AddMembers(user, conversation string, users []string) (*Conver
 	var sysId string
 	err = s.app.RunInTransaction(func(tx core.App) error {
 		var seq int64
+		// one change of the member list at a time: somebody else may just have added the same users
+		var locked string
+		if err := tx.DB().NewQuery(`SELECT [[id]] FROM {{_im_conversations}} WHERE [[id]] = {:c} FOR UPDATE`).
+			Bind(dbx.Params{"c": conversation}).Row(&locked); err != nil {
+			return err
+		}
+		var current []string
+		if err := tx.DB().NewQuery(`SELECT [[user]] FROM {{_im_members}} WHERE [[conversation]] = {:c}`).
+			Bind(dbx.Params{"c": conversation}).Column(&current); err != nil {
+			return err
+		}
+		add = slices.DeleteFunc(add, func(u string) bool { return slices.Contains(current, u) })
+		if len(add) == 0 {
+			return nil
+		}
 		var err error
 		sysId, seq, err = addSystem(tx, conversation, user, "member_added", add, nil)
 		if err != nil {
@@ -281,6 +297,9 @@ func (s *Service) AddMembers(user, conversation string, users []string) (*Conver
 	})
 	if err != nil {
 		return nil, err
+	}
+	if len(add) == 0 {
+		return s.Conversation(user, conversation)
 	}
 	all := append(append([]string{}, a.Members...), add...)
 	s.publishSystem(all, sysId)
@@ -333,6 +352,7 @@ func (s *Service) dropMember(a *access, actor, target, event string) error {
 	if err != nil {
 		return err
 	}
+	s.removeFromCalls(a.Conv.Id, target)
 	remaining := a.Others(target)
 	if sysId != "" {
 		s.publishSystem(remaining, sysId)
@@ -422,6 +442,7 @@ func (s *Service) DeleteGroup(user, conversation string) error {
 }
 
 func (s *Service) deleteGroup(a *access) error {
+	s.endCalls(a.Conv.Id)
 	err := s.app.RunInTransaction(func(tx core.App) error {
 		for _, q := range []string{
 			`DELETE FROM {{_im_reactions}} WHERE [[message]] IN (SELECT [[id]] FROM {{_im_messages}} WHERE [[conversation]] = {:c})`,

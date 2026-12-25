@@ -229,7 +229,10 @@ func TestScriptsApi(t *testing.T) {
 			Headers: map[string]string{
 				"Authorization": scriptsSuperuserToken,
 			},
-			Body:           strings.NewReader(`{"command": "echo hi", "async": true}`),
+			Body: strings.NewReader(`{"command": "echo hi", "async": true}`),
+			BeforeTestFunc: func(t testing.TB, _ *tests.TestApp, _ *core.ServeEvent) {
+				setExecEnv(t, t.TempDir())
+			},
 			ExpectedStatus: http.StatusOK,
 			ExpectedContent: []string{
 				`"id":"`,

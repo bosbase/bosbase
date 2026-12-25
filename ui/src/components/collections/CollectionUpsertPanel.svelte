@@ -121,18 +121,15 @@
             original = null;
             collection = structuredClone($scaffolds["base"]);
 
-            // add default timestamp fields
-            collection.fields.push({
-                type: "autodate",
-                name: "created",
-                onCreate: true,
-            });
-            collection.fields.push({
-                type: "autodate",
-                name: "updated",
-                onCreate: true,
-                onUpdate: true,
-            });
+            // add the default timestamp fields unless the scaffold already has them
+            for (const defaults of [
+                { type: "autodate", name: "created", onCreate: true },
+                { type: "autodate", name: "updated", onCreate: true, onUpdate: true },
+            ]) {
+                if (!collection.fields.some((f) => f.name === defaults.name)) {
+                    collection.fields.push(defaults);
+                }
+            }
         }
 
         // normalize

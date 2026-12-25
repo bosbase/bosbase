@@ -912,6 +912,9 @@ func (s *imSession) Push(ev imsvc.Event) {
 // PushRaw implements imsvc.RawPusher (an event encoded once for all the members).
 func (s *imSession) PushRaw(data []byte) { s.enqueue(data) }
 
+// IsGuest keeps the server wide announcements away from the support chat visitors.
+func (s *imSession) IsGuest() bool { return s.guest }
+
 // Shutdown implements imsvc.Closer: tell the client to go away (it reconnects and syncs) and close.
 func (s *imSession) Shutdown() {
 	_ = s.writeFrame(ws.OpClose, ws.NewCloseFrameBody(ws.StatusGoingAway, "server restart"))

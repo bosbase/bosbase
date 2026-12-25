@@ -86,7 +86,7 @@ their memory and notes, send files, call the LLM relay, ...
 
 | Route | |
 |---|---|
-| `POST /api/api-keys` `{name, expiresDays?}` | A signed in user makes a key for themselves. Returned once. At most 20 per user. |
+| `POST /api/api-keys` `{name, expiresDays?}` | A signed in user makes a key for themselves. Returned once. At most 20 per user. `expiresDays` is 1 to 36500; 0 or omitted means the key does not expire. |
 | `GET /api/api-keys` | Their keys (prefix, name, expiry, last use; never the secret). |
 | `DELETE /api/api-keys/{id}` | Revoke (effective at once). |
 | `POST /api/admin/users/{id}/api-keys` `{name, expiresDays?}` (superuser, `?collection=` if not `users`) | A key for any user, e.g. an agent account. `GET` lists, `DELETE /api/admin/api-keys/{id}`. |

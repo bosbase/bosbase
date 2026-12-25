@@ -127,7 +127,8 @@ type Service struct {
 
 	rlMu    sync.Mutex
 	rl      map[string][]time.Time
-	pending map[string]*time.Timer // offline notifications waiting for the grace period
+	rlKeep  map[string]time.Duration // window of each rate limit entry, see sweepLimiter
+	pending map[string]*time.Timer   // offline notifications waiting for the grace period
 
 	ing *ingest
 	mq  *marks
@@ -189,6 +190,10 @@ func (s *Service) allow(user, bucket string, max int, window time.Duration) bool
 		i++
 	}
 	list = list[i:]
+	if s.rlKeep == nil {
+		s.rlKeep = map[string]time.Duration{}
+	}
+	s.rlKeep[key] = window
 	if len(list) >= max {
 		s.rl[key] = list
 		return false
@@ -1176,7 +1181,7 @@ func (s *Service) messageById(id string) (*Message, error) {
 		return nil, newErr(ErrNotFound, "Message not found.")
 	}
 	m := r.message()
-	s.attachReactions([]*Message{m})
+	s.attachReactions("", []*Message{m})
 	return m, nil
 }
 
@@ -1193,11 +1198,13 @@ func (s *Service) accessibleMessage(user, id string) (*Message, *access, error) 
 	return m, a, nil
 }
 
-func (s *Service) attachReactions(msgs []*Message) {
+// attachReactions loads the reactions of the messages as seen by viewer ("" sees everything): the subscribers of a
+// channel don't see each other, so only the publishers get the ids of the other users who reacted.
+func (s *Service) attachReactions(viewer string, msgs []*Message) {
 	if len(msgs) == 0 {
 		return
 	}
-	params := dbx.Params{}
+	params := dbx.Params{"viewer": viewer}
 	holders := make([]string, len(msgs))
 	byId := make(map[string]*Message, len(msgs))
 	for i, m := range msgs {
@@ -1211,8 +1218,14 @@ func (s *Service) attachReactions(msgs []*Message) {
 		User    string `db:"user"`
 		Emoji   string `db:"emoji"`
 	}
-	if err := s.db().NewQuery(`SELECT [[message]], [[user]], [[emoji]] FROM {{_im_reactions}} WHERE [[message]] IN (` +
-		strings.Join(holders, ",") + `) ORDER BY [[emoji]], [[user]]`).Bind(params).All(&rows); err != nil {
+	if err := s.db().NewQuery(`SELECT r.[[message]], r.[[emoji]], CASE
+			WHEN {:viewer}::text = '' OR r.[[user]] = {:viewer} OR NOT c.[[channel]] OR EXISTS (SELECT 1 FROM {{_im_members}} v
+				WHERE v.[[conversation]] = c.[[id]] AND v.[[user]] = {:viewer} AND v.[[role]] IN ('owner', 'admin'))
+			THEN r.[[user]] ELSE '' END AS [[user]]
+		FROM {{_im_reactions}} r
+		JOIN {{_im_messages}} x ON x.[[id]] = r.[[message]]
+		JOIN {{_im_conversations}} c ON c.[[id]] = x.[[conversation]]
+		WHERE r.[[message]] IN (` + strings.Join(holders, ",") + `) ORDER BY r.[[emoji]], r.[[user]]`).Bind(params).All(&rows); err != nil {
 		return
 	}
 	for _, r := range rows {
@@ -1293,7 +1306,7 @@ func (s *Service) Messages(user, conversation string, o MessagesOptions) ([]*Mes
 			maxFromOthers = msgs[i].Seq
 		}
 	}
-	s.attachReactions(msgs)
+	s.attachReactions(user, msgs)
 	if maxFromOthers > 0 {
 		s.advance(user, conversation, maxFromOthers, false)
 	}
@@ -1358,6 +1371,12 @@ func (s *Service) Edit(user, id, body string) (*Message, error) {
 	if m.Sender != user || m.Kind != MessageText {
 		return nil, newErr(ErrForbidden, "You can only edit your own messages.")
 	}
+	if a.Conv.Channel && !isAdmin(a.Me.Role) {
+		return nil, newErr(ErrForbidden, "Only the publishers can change the posts of a channel.")
+	}
+	if err := s.checkDirect(a, user); err != nil {
+		return nil, err
+	}
 	if m.Retracted {
 		return nil, newErr(ErrBadRequest, "The message was deleted.")
 	}
@@ -1388,6 +1407,9 @@ func (s *Service) Retract(user, id string) (*Message, error) {
 	if m.Sender != user || m.Kind != MessageText {
 		return nil, newErr(ErrForbidden, "You can only delete your own messages.")
 	}
+	if a.Conv.Channel && !isAdmin(a.Me.Role) {
+		return nil, newErr(ErrForbidden, "Only the publishers can change the posts of a channel.")
+	}
 	if m.Retracted {
 		return m, nil
 	}
@@ -1415,8 +1437,57 @@ func (s *Service) publishChange(user string, a *access, id, event string) (*Mess
 	}
 	d, r := s.marks(out.Conversation)
 	out.Status = statusFor(user, out, d, r)
-	s.Hub.Publish(a.Members, Event{"type": event, "message": out})
+	s.publishToViewers(user, a, out, func(seen *Message, _ string, _ bool) Event { return Event{"type": event, "message": seen} })
 	return out, nil
+}
+
+// publishToViewers sends an event about an existing message to the members who see that message (who joined before
+// it was sent). A subscriber of a channel gets it without the ids of the other users who reacted: the masking is per
+// recipient, so everybody keeps the id of their own reaction.
+func (s *Service) publishToViewers(actor string, a *access, m *Message, event func(seen *Message, recipient string, masked bool) Event) {
+	var rows []struct {
+		User string `db:"user"`
+		Role string `db:"role"`
+	}
+	_ = s.db().NewQuery(`SELECT [[user]], [[role]] FROM {{_im_members}} WHERE [[conversation]] = {:c} AND [[since]] < {:seq}`).
+		Bind(dbx.Params{"c": m.Conversation, "seq": m.Seq}).All(&rows)
+
+	// only the actor and those who reacted need an event of their own, the other subscribers share one
+	own := map[string]bool{actor: true}
+	for _, r := range m.Reactions {
+		own[r.User] = true
+	}
+
+	full, shared, personal := []string{}, []string{}, []string{}
+	for _, r := range rows {
+		switch {
+		case !a.Conv.Channel || isAdmin(r.Role):
+			full = append(full, r.User)
+		case own[r.User]:
+			personal = append(personal, r.User)
+		default:
+			shared = append(shared, r.User)
+		}
+	}
+	s.Hub.Publish(full, event(m, "", false))
+
+	maskedFor := func(recipient string) *Message {
+		hidden := *m
+		hidden.Reactions = make([]Reaction, len(m.Reactions))
+		for i, r := range m.Reactions {
+			hidden.Reactions[i] = Reaction{Emoji: r.Emoji}
+			if r.User == recipient {
+				hidden.Reactions[i].User = recipient
+			}
+		}
+		return &hidden
+	}
+	if len(shared) > 0 {
+		s.Hub.Publish(shared, event(maskedFor(""), "", true))
+	}
+	for _, user := range personal {
+		s.Hub.Publish([]string{user}, event(maskedFor(user), user, true))
+	}
 }
 
 // React sets (or with an empty emoji removes) the reaction of the user to a message.
@@ -1457,10 +1528,23 @@ func (s *Service) React(user, id, emoji string) (*Message, error) {
 	}
 	d, r := s.marks(out.Conversation)
 	out.Status = statusFor(user, out, d, r)
-	s.Hub.Publish(a.Members, Event{
-		"type": "reaction", "rev": out.Rev, "conversation": out.Conversation, "message": out.Id, "user": user, "emoji": emoji, "reactions": out.Reactions,
+	s.publishToViewers(user, a, out, func(seen *Message, recipient string, masked bool) Event {
+		actor := user
+		if masked && recipient != user {
+			actor = "" // a subscriber does not learn who reacted
+		}
+		return Event{"type": "reaction", "rev": seen.Rev, "conversation": seen.Conversation, "message": seen.Id, "user": actor, "emoji": emoji, "reactions": seen.Reactions}
 	})
+	if a.Conv.Channel && !isAdmin(a.Me.Role) {
+		s.attachReactionsAgain(user, out)
+	}
 	return out, nil
+}
+
+// attachReactionsAgain reloads the reactions of a message as seen by viewer.
+func (s *Service) attachReactionsAgain(viewer string, m *Message) {
+	m.Reactions = []Reaction{}
+	s.attachReactions(viewer, []*Message{m})
 }
 
 // Typing tells the other members that the user is typing. Nothing is stored.
@@ -1515,7 +1599,9 @@ func (s *Service) Connect(user string, sub Subscriber) {
 		}
 	}
 	sub.Push(Event{"type": "presence_list", "online": s.Hub.OnlineUsers(contacts)})
-	s.pushUnreadAnnouncements(user, sub)
+	if !isGuest(sub) {
+		s.pushUnreadAnnouncements(user, sub)
+	}
 	s.pushActiveCalls(user, sub)
 }
 
@@ -1548,7 +1634,7 @@ func (s *Service) Disconnect(user string, sub Subscriber) {
 		s.rlMu.Lock()
 		delete(s.pending, user)
 		s.rlMu.Unlock()
-		if s.Hub.Online(user) {
+		if s.Hub.Sessions(user) > 0 {
 			return
 		}
 		var seen string
@@ -1628,8 +1714,8 @@ func (s *Service) PurgeUser(user string) error {
 // Watch registers a temporary subscriber that is not announced as a presence change (long polling). Call the
 // returned function to unregister it.
 func (s *Service) Watch(user string, sub Subscriber) func() {
-	s.Hub.add(user, sub)
-	return func() { s.Hub.remove(user, sub) }
+	s.Hub.watch(user, sub)
+	return func() { s.Hub.unwatch(user, sub) }
 }
 
 // Received is the delivery receipt of a client: it stored the messages of the conversation up to seq.
@@ -1701,7 +1787,7 @@ func (s *Service) Sync(user string, after int64, limit int) (*SyncResult, error)
 			res.Cursor = msgs[i].Rev
 		}
 	}
-	s.attachReactions(msgs)
+	s.attachReactions(user, msgs)
 	s.setStatuses(user, msgs)
 	res.Items = msgs
 	return res, nil

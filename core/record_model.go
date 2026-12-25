@@ -1101,6 +1101,12 @@ func (m *Record) DBExport(app App) (map[string]any, error) {
 		return nil, err
 	}
 
+	if m.Collection().ExternalTable {
+		if err := m.exportExternalEmptyValues(app, result); err != nil {
+			return nil, err
+		}
+	}
+
 	// remove exported fields that haven't changed
 	// (with exception of the id column)
 	if !m.IsNew() && m.ignoreUnchangedFields {
@@ -1121,6 +1127,48 @@ func (m *Record) DBExport(app App) (map[string]any, error) {
 	}
 
 	return result, nil
+}
+
+// exportExternalEmptyValues adjusts the empty values of a record of a registered SQL table: unlike the columns
+// created by BosBase (TEXT NOT NULL), its date, uuid, interval or array columns don't accept "".
+func (m *Record) exportExternalEmptyValues(app App, result map[string]any) error {
+	var columns map[string]*TableInfoRow
+
+	for name, value := range result {
+		empty := false
+		switch v := value.(type) {
+		case string:
+			empty = v == ""
+		case types.DateTime:
+			empty = v.IsZero()
+		}
+		if !empty {
+			continue
+		}
+
+		if columns == nil {
+			info, err := app.TableInfo(m.Collection().Name)
+			if err != nil {
+				return err
+			}
+			columns = make(map[string]*TableInfoRow, len(info))
+			for _, row := range info {
+				columns[row.Name] = row
+			}
+		}
+
+		column := columns[name]
+		if column == nil || (isTextColumnType(column.Type) && !strings.HasSuffix(column.Type, "[]")) {
+			continue
+		}
+		if column.NotNull && m.IsNew() {
+			delete(result, name) // the default of the column applies
+		} else {
+			result[name] = nil
+		}
+	}
+
+	return nil
 }
 
 func (m *Record) dbExport() (map[string]any, error) {
